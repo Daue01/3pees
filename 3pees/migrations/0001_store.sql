@@ -1,0 +1,17 @@
+PRAGMA foreign_keys = ON;
+CREATE TABLE products (id TEXT PRIMARY KEY, name TEXT NOT NULL, category INTEGER NOT NULL CHECK(category BETWEEN 0 AND 7), size TEXT NOT NULL, price INTEGER NOT NULL CHECK(price BETWEEN 0 AND 100000000), stock INTEGER NOT NULL DEFAULT 0 CHECK(stock >= 0), image TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', ingredients TEXT NOT NULL DEFAULT '', storage TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','archived')), created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX products_status ON products(status,created_at);
+CREATE TABLE media (id TEXT PRIMARY KEY, filename TEXT NOT NULL, mime TEXT NOT NULL, bytes INTEGER NOT NULL, alt TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published')), created_at TEXT NOT NULL);
+CREATE TABLE orders (id TEXT PRIMARY KEY, user_id TEXT, tracking_hash TEXT NOT NULL, customer_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL, area TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', subtotal INTEGER NOT NULL CHECK(subtotal>=0), delivery INTEGER NOT NULL DEFAULT 0 CHECK(delivery>=0), status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','confirmed','processing','dispatched','delivered','cancelled')), payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK(payment_status IN ('unpaid','paid')), payment_reference TEXT NOT NULL DEFAULT '', carrier TEXT NOT NULL DEFAULT '', tracking_reference TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX orders_created ON orders(created_at);
+CREATE INDEX orders_user ON orders(user_id,created_at);
+CREATE TABLE order_items (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), product_id TEXT NOT NULL REFERENCES products(id), name TEXT NOT NULL, size TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity BETWEEN 1 AND 20), price INTEGER NOT NULL CHECK(price>=0));
+CREATE INDEX items_order ON order_items(order_id);
+CREATE TABLE order_events (id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), status TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+CREATE INDEX events_order ON order_events(order_id,created_at);
+CREATE TABLE audit (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, action TEXT NOT NULL, record_id TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE order_requests (key TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id));
+CREATE TRIGGER reserve_stock_before BEFORE INSERT ON order_items BEGIN SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM products WHERE id=NEW.product_id AND status='published' AND stock>=NEW.quantity) THEN RAISE(ABORT,'insufficient_stock') END; END;
+CREATE TRIGGER reserve_stock_after AFTER INSERT ON order_items BEGIN UPDATE products SET stock=stock-NEW.quantity WHERE id=NEW.product_id; END;
+CREATE TRIGGER cancel_restock AFTER UPDATE OF status ON orders WHEN NEW.status='cancelled' AND OLD.status!='cancelled' BEGIN UPDATE products SET stock=stock+COALESCE((SELECT SUM(quantity) FROM order_items WHERE order_id=NEW.id AND product_id=products.id),0) WHERE id IN (SELECT product_id FROM order_items WHERE order_id=NEW.id); END;
+CREATE TABLE rate_limits (key TEXT NOT NULL, window INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(key,window));

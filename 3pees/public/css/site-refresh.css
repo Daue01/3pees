@@ -1,0 +1,753 @@
+/* Shared page rhythm: compact introductions, clear section breaks and calmer cards. */
+#main > .page-hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 82% 35%, rgba(255, 255, 255, 0.75), transparent 25rem),
+    linear-gradient(120deg, #d5eeea 0%, #eef3e9 55%, #e2efde 100%);
+}
+
+.page-hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(20rem, 1.1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 5rem);
+  min-height: clamp(20rem, 34vw, 28rem);
+  padding-block: clamp(1.8rem, 4vw, 3.4rem);
+}
+
+.page-hero .page-intro {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.page-hero .breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: clamp(2rem, 4vw, 3.4rem);
+  color: #60736a;
+  font-size: 0.77rem;
+}
+
+.page-hero .breadcrumbs a {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+
+.page-hero .page-intro .eyebrow {
+  margin-bottom: 0.75rem;
+}
+
+.page-hero .page-intro h1 {
+  max-width: 16ch;
+  font-size: clamp(2.65rem, 5.2vw, 4.6rem);
+  line-height: 1.01;
+  letter-spacing: -0.045em;
+}
+
+.page-hero .page-intro > p {
+  max-width: 62ch;
+  margin-top: 1rem;
+  line-height: 1.62;
+}
+
+.page-hero-art {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: clamp(15rem, 27vw, 23rem);
+  align-items: center;
+  justify-content: center;
+  perspective: 900px;
+  isolation: isolate;
+}
+
+.page-hero-art::before {
+  position: absolute;
+  inset: 8% 3%;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 42% 58% 55% 45% / 48% 41% 59% 52%;
+  background: radial-gradient(ellipse at 50% 78%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.12) 65%, transparent 70%);
+  content: "";
+  transform: rotate(-6deg);
+}
+
+.page-hero-orb {
+  position: absolute;
+  top: 6%;
+  right: 16%;
+  width: 4.7rem;
+  aspect-ratio: 1;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 50%;
+  background: rgba(242, 185, 75, 0.74);
+  box-shadow: -21rem 10rem 0 -1.5rem rgba(231, 137, 126, 0.8);
+}
+
+.page-hero-pack {
+  position: absolute;
+  z-index: 1;
+  bottom: 7%;
+  display: grid;
+  width: 30%;
+  height: 83%;
+  place-items: center;
+  padding: 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 1.4rem;
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1rem 2rem rgba(39, 72, 55, 0.12);
+}
+
+.page-hero-pack--0 {
+  left: 4%;
+  transform: rotate(-8deg) translateY(1rem);
+}
+
+.page-hero-pack--1 {
+  z-index: 2;
+  width: 34%;
+  height: 96%;
+  transform: translateY(-0.25rem);
+}
+
+.page-hero-pack--2 {
+  right: 4%;
+  transform: rotate(8deg) translateY(1rem);
+}
+
+.page-hero-pack img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0.65rem 0.45rem rgba(26, 77, 79, 0.14));
+}
+
+.catalogue-preview-note {
+  margin: 0 0 1.2rem;
+  padding: 0.85rem 1rem;
+  border-left: 3px solid #b84b39;
+  border-radius: 0.2rem 0.65rem 0.65rem 0.2rem;
+  background: #f6eee0;
+  color: #55483b;
+  font-size: 0.9rem;
+}
+
+.track-shell > .track-page-hero {
+  width: 100%;
+  margin: 0 0 1.8rem;
+  border-radius: 1.4rem;
+  background: linear-gradient(120deg, #d5eeea 0%, #eef3e9 55%, #e2efde 100%);
+}
+
+.track-page-hero .page-hero-inner {
+  min-height: 16rem;
+  gap: 0.6rem;
+  padding: 1.15rem 1.5rem;
+}
+
+.track-page-hero .track-intro {
+  padding: 0;
+}
+
+.track-page-hero .page-hero-art {
+  height: 14rem;
+}
+
+.track-page-hero .breadcrumbs {
+  margin-bottom: 1.1rem;
+}
+
+#main > .section,
+#main > .featured-section > .wrap.section {
+  padding-block: clamp(2.3rem, 4.5vw, 4rem);
+}
+
+#main .section-head {
+  gap: 1rem 1.5rem;
+  margin-bottom: clamp(1.2rem, 2.5vw, 1.8rem);
+}
+
+#main .section-head h2,
+#main .section > h2 {
+  letter-spacing: -0.035em;
+}
+
+#main .section-head > p {
+  max-width: 52ch;
+}
+
+#main .products {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  gap: clamp(0.9rem, 1.8vw, 1.35rem);
+}
+
+#main .card {
+  overflow: hidden;
+  border-radius: 1rem;
+  box-shadow: 0 0.5rem 1.8rem rgba(26, 42, 37, 0.055);
+}
+
+#main .card .product-image {
+  min-height: 13rem;
+  border-radius: 0.8rem;
+}
+
+#main .card .card-body {
+  padding: 1rem 1rem 1.1rem;
+}
+
+#main .detail.brief-detail {
+  align-items: start;
+  gap: clamp(1.5rem, 4vw, 3.25rem);
+  padding-block: 1rem clamp(2.5rem, 5vw, 4rem);
+}
+
+#main .product-photo-stage {
+  border-radius: 1.25rem;
+}
+
+#main .brief-product-info {
+  gap: clamp(1.3rem, 3vw, 2.4rem);
+}
+
+#main .brief-product-info details {
+  padding: 1.1rem 0;
+}
+
+#main .recipes {
+  gap: clamp(0.9rem, 1.8vw, 1.35rem);
+}
+
+#main .recipe-card,
+#main .range-sample-card,
+#main .buy-card {
+  border-radius: 1rem;
+}
+
+#main .form-card {
+  border-radius: 1.15rem;
+  padding: clamp(1.15rem, 2.4vw, 1.8rem);
+}
+
+#main .form-grid {
+  gap: 1rem;
+}
+
+#main .form-grid input,
+#main .form-grid select,
+#main .form-grid textarea {
+  min-height: 2.85rem;
+  border-radius: 0.6rem;
+}
+
+.pastry-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 4.2rem);
+  min-height: clamp(31rem, 47vw, 40rem);
+  padding: clamp(2rem, 4.5vw, 4.5rem) max(5vw, calc((100vw - 1280px) / 2));
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 75% 48%, rgba(255, 255, 255, 0.72), transparent 42%),
+    linear-gradient(118deg, #a9e1e1 0%, #c0ebea 56%, #a7dcdd 100%);
+}
+
+.pastry-hero-copy {
+  max-width: 42rem;
+}
+
+.pastry-hero-copy .eyebrow {
+  margin-bottom: 0.9rem;
+  color: #24474a;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.pastry-hero h1 {
+  max-width: 9ch;
+  margin: 0;
+  color: #111;
+  font-size: clamp(3.4rem, 6vw, 5.7rem);
+  font-weight: 820;
+  line-height: 0.96;
+  letter-spacing: -0.06em;
+}
+
+.pastry-hero h1 em {
+  color: #20565a;
+  font-style: normal;
+}
+
+.pastry-hero-copy > p:not(.pastry-hero-note) {
+  max-width: 45ch;
+  margin: 1.25rem 0 1.55rem;
+  color: #2c4243;
+  font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+  line-height: 1.62;
+}
+
+.pastry-hero .hero-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+
+.pastry-hero .hero-buttons .btn {
+  min-height: 3.15rem;
+  padding: 0.75rem 1.35rem;
+  border-radius: 999px;
+}
+
+.pastry-hero .hero-buttons .btn.outline {
+  border: 1px solid rgba(17, 17, 17, 0.45);
+  background: rgba(255, 255, 255, 0.16);
+  color: #111;
+}
+
+.pastry-hero-note {
+  margin: 1rem 0 0;
+  color: #436365;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.pastry-hero-visual {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  aspect-ratio: 1.48;
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  border-radius: clamp(1.2rem, 2.6vw, 2rem);
+  background: #a9e1e1;
+  box-shadow: 0 1.2rem 3.2rem rgba(22, 79, 80, 0.12);
+  isolation: isolate;
+}
+
+.pastry-hero-poster,
+.pastry-hero-video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pastry-hero-poster {
+  z-index: 0;
+  opacity: 1;
+  transition: opacity 0.24s ease;
+}
+
+.pastry-hero-video {
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+
+.pastry-hero-visual.is-playing .pastry-hero-video {
+  opacity: 1;
+}
+
+.pastry-hero-visual.is-playing .pastry-hero-poster {
+  opacity: 0;
+}
+
+.pastry-video-toggle {
+  position: absolute;
+  z-index: 3;
+  top: 1rem;
+  right: 1rem;
+  min-height: 2.35rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid rgba(25, 74, 76, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  color: #21494c;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.pastry-video-toggle:focus-visible {
+  outline: 3px solid #1b5f63;
+  outline-offset: 3px;
+}
+
+.pastry-video-caption {
+  position: absolute;
+  z-index: 3;
+  right: 1rem;
+  bottom: 1rem;
+  left: 1rem;
+  width: fit-content;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid rgba(255, 255, 255, 0.46);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.76);
+  color: #24474a;
+  font-size: 0.79rem;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.pastry-range-section {
+  padding-block: clamp(2.5rem, 5vw, 4.5rem);
+}
+
+.pastry-range-section > .section-head {
+  margin-bottom: clamp(1.2rem, 2.4vw, 1.8rem);
+}
+
+.pastry-range-section .section-head h2 {
+  margin: 0.25rem 0 0.45rem;
+  font-size: clamp(2rem, 3.8vw, 3.3rem);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+
+.pastry-range-section .section-head p {
+  max-width: 54ch;
+  margin: 0;
+}
+
+.pastry-range-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.9rem, 1.8vw, 1.3rem);
+}
+
+.pastry-range-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #e8e9e4;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 0.5rem 1.8rem rgba(26, 42, 37, 0.055);
+}
+
+.pastry-range-photo {
+  display: grid;
+  min-height: 16rem;
+  place-items: center;
+  padding: 1rem;
+  background: #e9f6f4;
+}
+
+.pastry-range-photo img {
+  width: 100%;
+  height: 14rem;
+  object-fit: contain;
+  filter: drop-shadow(0 0.55rem 0.55rem rgba(20, 54, 55, 0.12));
+}
+
+.pastry-range-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.15rem 1.2rem 1.25rem;
+}
+
+.pastry-range-copy .eyebrow {
+  margin-bottom: 0.45rem;
+  color: #557576;
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pastry-range-copy h3 {
+  margin: 0;
+  color: #1a2828;
+  font-size: clamp(1.2rem, 1.7vw, 1.45rem);
+  line-height: 1.15;
+}
+
+.pastry-range-copy > p {
+  margin: 0.6rem 0 0.8rem;
+  color: #606969;
+  font-size: 0.91rem;
+  line-height: 1.5;
+}
+
+.pastry-pack-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  margin: 0 0 0.8rem;
+  padding: 0;
+  color: #526363;
+  font-size: 0.79rem;
+  list-style: none;
+}
+
+.pastry-pack-facts li + li::before {
+  margin-right: 0.7rem;
+  color: #c1c8c4;
+  content: "·";
+}
+
+.pastry-range-price {
+  display: flex;
+  align-items: baseline;
+  gap: 0.42rem;
+  margin-top: auto;
+  margin-bottom: 0.7rem;
+}
+
+.pastry-range-price strong {
+  color: #172e2e;
+  font-size: 1.18rem;
+}
+
+.pastry-range-price span {
+  color: #677171;
+  font-size: 0.78rem;
+}
+
+.pastry-range-note {
+  max-width: 84ch;
+  margin: 1.1rem 0 0;
+  color: #686f6e;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.pastry-quote-section {
+  background: #f5f5f0;
+}
+
+.pastry-quote-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  align-items: start;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+}
+
+.pastry-quote-copy {
+  padding-top: 0.4rem;
+}
+
+.pastry-quote-copy h2 {
+  max-width: 12ch;
+  margin: 0.5rem 0 0.9rem;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+}
+
+.pastry-quote-copy > p {
+  max-width: 48ch;
+  color: #535e5d;
+  line-height: 1.62;
+}
+
+.pastry-quote-points {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1.15rem 0 1.3rem;
+}
+
+.pastry-quote-points span::before {
+  margin-right: 0.55rem;
+  color: #b44935;
+  content: "✓";
+  font-weight: 800;
+}
+
+.pastry-contact-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+}
+
+@media (max-width: 900px) {
+  .pastry-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    min-height: 0;
+    padding-block: 3rem 2rem;
+  }
+
+  .pastry-hero-copy {
+    max-width: 52rem;
+  }
+
+  .pastry-hero h1 {
+    max-width: 11ch;
+    font-size: clamp(3.2rem, 8vw, 4.9rem);
+  }
+
+  .pastry-hero-visual {
+    width: min(100%, 52rem);
+    justify-self: center;
+  }
+
+  .pastry-quote-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .page-hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    min-height: 0;
+    padding-block: 1.6rem 1rem;
+  }
+
+  .page-hero .breadcrumbs {
+    margin-bottom: 1.5rem;
+  }
+
+  .page-hero .page-intro h1 {
+    font-size: clamp(2.4rem, 9vw, 3.4rem);
+  }
+
+  .page-hero-art {
+    width: min(100%, 36rem);
+    height: clamp(13rem, 54vw, 19rem);
+    margin-inline: auto;
+  }
+
+  .page-hero-pack {
+    border-radius: 1rem;
+  }
+
+  .page-hero-orb {
+    width: 3rem;
+  }
+
+  #main > .section,
+  #main > .featured-section > .wrap.section {
+    padding-block: 2.2rem;
+  }
+
+  #main .products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  #main .card .product-image {
+    min-height: 9.5rem;
+  }
+
+  #main .card .card-body {
+    padding: 0.8rem;
+  }
+
+  .pastry-hero {
+    gap: 1.2rem;
+    padding: 2.2rem 1rem 1.3rem;
+  }
+
+  .pastry-hero h1 {
+    font-size: clamp(2.8rem, 12vw, 4rem);
+  }
+
+  .pastry-hero-copy > p:not(.pastry-hero-note) {
+    margin: 0.95rem 0 1.1rem;
+    font-size: 1rem;
+  }
+
+  .pastry-hero .hero-buttons .btn {
+    min-height: 2.95rem;
+    padding-inline: 1rem;
+    font-size: 0.9rem;
+  }
+
+  .pastry-hero-visual {
+    aspect-ratio: 1.16;
+    border-radius: 1.2rem;
+  }
+
+  .pastry-video-toggle {
+    top: 0.65rem;
+    right: 0.65rem;
+    min-height: 2.1rem;
+    font-size: 0.72rem;
+  }
+
+  .pastry-video-caption {
+    right: 0.65rem;
+    bottom: 0.65rem;
+    left: 0.65rem;
+    padding: 0.55rem 0.7rem;
+    font-size: 0.7rem;
+  }
+
+  .pastry-range-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  .pastry-range-photo {
+    min-height: 11rem;
+    padding: 0.65rem;
+  }
+
+  .pastry-range-photo img {
+    height: 10rem;
+  }
+
+  .pastry-range-copy {
+    padding: 0.85rem 0.75rem 1rem;
+  }
+
+  .pastry-range-copy h3 {
+    font-size: 1.05rem;
+  }
+
+  .pastry-range-copy > p {
+    font-size: 0.82rem;
+  }
+
+  .pastry-pack-facts {
+    display: grid;
+    gap: 0.25rem;
+    font-size: 0.72rem;
+  }
+
+  .pastry-pack-facts li + li::before {
+    content: none;
+  }
+
+  .pastry-range-price {
+    display: grid;
+    gap: 0.05rem;
+  }
+
+  .pastry-range-price strong {
+    font-size: 1rem;
+  }
+
+  .pastry-quote-section {
+    padding-block: 2.4rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .pastry-range-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pastry-hero-video,
+  .pastry-hero-poster {
+    transition: none;
+  }
+}
