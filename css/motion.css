@@ -1,0 +1,195 @@
+/* Pack photographs float above their labels without a tile or frame. */
+.packshot-section > h2 {
+  margin-bottom: clamp(1.2rem, 2.4vw, 2rem);
+  text-align: center;
+}
+
+.category-grid.category-grid--packshots {
+  --category-gap: clamp(.65rem, 1.5vw, 1.25rem);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.45rem var(--category-gap);
+}
+
+.category-grid--packshots > a {
+  display: flex;
+  flex: 0 1 calc((100% - 6 * var(--category-gap)) / 7);
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  gap: .4rem;
+  color: var(--ink, #111);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.category-grid--packshots > a:focus-visible {
+  outline-offset: 8px;
+  border-radius: 8px;
+}
+
+.category-shot {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: 13rem;
+  height: clamp(6.5rem, 10vw, 8.75rem);
+  isolation: isolate;
+}
+
+.category-grid .category-pack {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  padding: 0;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  object-fit: contain;
+  pointer-events: none;
+  transition: none;
+}
+
+.category-grid .category-pack:first-child:not(:only-child) {
+  z-index: 2;
+  inset: 5% auto auto 16%;
+  width: 68%;
+  height: 94%;
+}
+
+.category-grid .category-pack:first-child:nth-last-child(2) {
+  left: 7%;
+}
+
+.category-grid .category-pack:nth-child(2) {
+  z-index: 1;
+  inset: 15% auto auto 0;
+  width: 58%;
+  height: 78%;
+  rotate: -15deg;
+}
+
+.category-grid .category-pack:nth-child(2):last-child,
+.category-grid .category-pack:nth-child(3) {
+  inset: 15% 0 auto auto;
+  width: 58%;
+  height: 78%;
+  rotate: 15deg;
+}
+
+.category-label {
+  font-family: var(--heading-font, inherit);
+  font-size: clamp(.98rem, 1.35vw, 1.2rem);
+  font-weight: 700;
+  line-height: 1.16;
+}
+
+.category-grid--packshots > a:is(:hover, :focus-visible) .category-label {
+  color: var(--red, #d52518);
+}
+
+.category-grid--packshots .category-note {
+  display: flex;
+  align-items: baseline;
+  gap: .3rem;
+  color: var(--muted, #62666a);
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.category-note::before {
+  content: "↗" / "";
+  color: var(--red, #d52518);
+  font-size: .95rem;
+  font-weight: 700;
+}
+
+/* Translucent highlights without a real-time backdrop filter. */
+.store-hero-copy {
+  position: relative;
+  margin: clamp(1rem, 2.7vw, 2.35rem);
+  border: 1px solid #ffffffb3;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ffffff89, #ffffff27);
+}
+
+.card > .product-image {
+  background: var(--cool-grey, #f3f5f6);
+}
+
+.card > .tag,
+.product-photo-stage .photo-corner {
+  background: #ffffffeb;
+}
+
+.catalogue-tools {
+  padding: .5rem;
+  border: 1px solid var(--line, #e2e5e7);
+  border-radius: 10px;
+  background: #ffffffd9;
+}
+
+#main > .store-hero ~ .section,
+#main > .store-hero ~ :is(.featured-section, .home-channels, .store-business) > .section {
+  padding-block: clamp(1.8rem, 3.1vw, 3rem);
+}
+
+/* CSS provides a small fallback tilt when GSAP is unavailable. */
+.card .product-image img {
+  transition: none;
+}
+
+.card .product-image:hover img {
+  transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not(.has-gsap) :is(.category-grid--packshots > a, .card .product-image, .product-photo-stage) {
+    perspective: 900px;
+  }
+
+  html:not(.has-gsap) .category-shot,
+  html:not(.has-gsap) .card .product-image img,
+  html:not(.has-gsap) .detail-photo {
+    transition: transform .25s ease;
+  }
+
+  html:not(.has-gsap) .category-grid--packshots > a:is(:hover, :focus-visible) .category-shot {
+    transform: translateY(-5px) rotateX(4deg) rotateY(-7deg);
+  }
+
+  html:not(.has-gsap) .card .product-image:is(:hover, :focus-visible) img {
+    transform: translateY(-3px) rotateY(-6deg) scale(1.025);
+  }
+
+  html:not(.has-gsap) .product-photo-stage:hover .detail-photo {
+    transform: rotateY(-4deg) scale(1.018);
+  }
+}
+
+@media (max-width: 1140px) {
+  .category-grid--packshots > a {
+    flex-basis: calc((100% - 3 * var(--category-gap)) / 4);
+  }
+}
+
+@media (max-width: 700px) {
+  .category-grid.category-grid--packshots { row-gap: 1.15rem; }
+  .category-grid--packshots > a {
+    flex-basis: calc((100% - 2 * var(--category-gap)) / 3);
+  }
+}
+
+@media (max-width: 370px) {
+  .category-grid--packshots > a {
+    flex-basis: calc((100% - var(--category-gap)) / 2);
+  }
+}
+

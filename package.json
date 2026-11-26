@@ -1,0 +1,15 @@
+{
+  "name": "threepees",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/dev.mjs",
+    "dev": "node tools/dev.mjs",
+    "build": "node tools/build.mjs",
+    "test": "node tests/store.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  }
+}

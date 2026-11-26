@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en-NG">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Track your order | 3PeEs Foods</title>
+    <link rel="icon" href="images/favicon.svg" />
+    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/admin.css" />
+    <script src="js/tracking.js" defer></script>
+    <link rel="stylesheet" href="css/responsive.css?v=brief-1" />
+    <script src="js/responsive.js" defer></script>
+      <link rel="stylesheet" href="css/site-refresh.css?v=site-3" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="tracking-header">
+        <a href="/" class="brand"
+          ><img
+            class="brand-logo"
+            src="images/threepees-logo.png"
+            alt="3PEES — Three Pees Foods"
+            width="1774"
+            height="887" /></a
+        ><a href="/shop.html" class="text-link">Back to the shop ↗</a>
+      </header>
+      <main class="track-shell">
+        <section class="page-hero track-page-hero" aria-labelledby="track-heading">
+          <div class="page-hero-inner">
+            <div class="page-intro track-intro">
+              <div class="breadcrumbs"><a href="index.html">Home</a><span aria-hidden="true">/</span>Track an order</div>
+              <div class="eyebrow">Every step, a little clearer</div>
+              <h1 id="track-heading">Your order’s journey.</h1>
+              <p>Follow your order from the kitchen to dispatch and delivery.</p>
+            </div>
+            <div class="page-hero-art" aria-hidden="true">
+              <span class="page-hero-orb"></span>
+              <span class="page-hero-pack page-hero-pack--0"><img src="images/parboiled-rice-2kg.webp" alt=""></span>
+              <span class="page-hero-pack page-hero-pack--1"><img src="images/crushed-tomatoes-450g.webp" alt=""></span>
+              <span class="page-hero-pack page-hero-pack--2"><img src="images/frozen-meat-pie-150g.webp" alt=""></span>
+            </div>
+          </div>
+        </section>
+        <form class="track-form" id="track-form">
+          <div class="form-grid">
+            <label
+              >Order reference<input
+                id="track-id"
+                name="id"
+                required
+                maxlength="50"
+                placeholder="3P-…"
+                autocomplete="off" /></label
+            ><label
+              >Private tracking key<input
+                id="track-key"
+                name="token"
+                type="password"
+                required
+                pattern="[a-f0-9]{64}"
+                maxlength="64"
+                placeholder="The key from your tracking link"
+                autocomplete="off"
+            /></label>
+          </div>
+          <button type="submit" class="btn green">Track my order ↗</button>
+          <p class="track-note">
+            Your tracking link contains a private key. Share it only with people
+            who should see your order’s status. Updates are provided by the
+            store; this is not live courier GPS.
+          </p>
+          <p id="track-error" class="track-error" role="alert"></p>
+        </form>
+        <section id="tracking-result" aria-live="polite"></section>
+        <section id="my-orders" class="my-orders"></section>
+      </main>
+    </div>
+  </body>
+</html>

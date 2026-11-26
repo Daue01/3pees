@@ -1,0 +1,72 @@
+[
+  {
+    "id": "white-flour",
+    "name": "White Flour",
+    "category": 1,
+    "size": "1 kg / 2 kg",
+    "image": "images/white-flour-1kg.webp",
+    "description": "An all-purpose flour for the everyday baking and cooking that brings your kitchen to life.",
+    "ingredients": "Wheat flour. Contains wheat and gluten. Confirm the complete ingredient and allergen statement on the pack.",
+    "storage": "Keep sealed in a cool, dry place. Transfer opened flour to a clean, airtight food container."
+  },
+  {
+    "id": "white-garri",
+    "name": "White Garri",
+    "category": 0,
+    "size": "1 kg / 2 kg",
+    "image": "images/white-garri-1kg.webp",
+    "description": "A familiar cassava staple for the meals, sides and everyday traditions you enjoy at home.",
+    "ingredients": "Cassava-based garri. Confirm full ingredients, processing information and any allergen statements on the pack.",
+    "storage": "Keep dry, tightly sealed and away from moisture. Use a clean, dry scoop when serving."
+  },
+  {
+    "id": "dates",
+    "name": "Dates",
+    "category": 5,
+    "size": "250 g",
+    "image": "images/whole-dates-250g.webp",
+    "description": "A naturally sweet pantry favourite to enjoy as a snack or add to your next kitchen creation.",
+    "ingredients": "Dates. Naturally sweet dried dates.",
+    "storage": "Keep sealed in a cool, dry place and follow any refrigeration guidance on the final pack."
+  },
+  {
+    "id": "zobo-leaves",
+    "name": "Zobo Leaves",
+    "category": 6,
+    "size": "Pack of 500 g",
+    "image": "images/zobo-leaves-150g.webp",
+    "description": "Dried hibiscus leaves for preparing your own zobo drink, with the flavours and sweetness you prefer.",
+    "ingredients": "Dried hibiscus leaves; confirm the final pack for the complete ingredient statement.",
+    "storage": "Keep the dried leaves sealed and dry. Refrigerate prepared drinks promptly and follow safe food handling guidance."
+  },
+  {
+    "id": "tigernuts",
+    "name": "Tigernuts",
+    "category": 5,
+    "size": "250 g",
+    "image": "images/tigernut-seeds-250g.webp",
+    "description": "A versatile pantry ingredient for familiar snacks and homemade drinks.",
+    "ingredients": "Tigernuts. Confirm processing, ingredients and cross-contact information on the final pack.",
+    "storage": "Store sealed in a cool, dry place. Refrigerate prepared drinks promptly."
+  },
+  {
+    "id": "popcorn-kernels",
+    "name": "Popcorn Kernels",
+    "category": 4,
+    "size": "500 g",
+    "image": "images/popcorn-kernels-300g.webp",
+    "description": "Make your own warm, freshly popped snack for sharing, movie nights and little moments at home.",
+    "ingredients": "Popcorn maize kernels. Confirm the final pack for complete product information.",
+    "storage": "Keep tightly sealed in a cool, dry place, away from moisture and direct heat."
+  },
+  {
+    "id": "ofada-rice",
+    "name": "Ofada Brown Rice",
+    "category": 0,
+    "size": "1 kg / 2 kg",
+    "image": "images/ofada-brown-rice-2kg.webp",
+    "description": "A rice staple for the comforting dishes and familiar flavours of your everyday table.",
+    "ingredients": "Ofada brown rice. Confirm the final product label and any relevant allergen information.",
+    "storage": "Store dry rice in a sealed container in a cool, dry place. Cool and refrigerate cooked rice promptly."
+  }
+]

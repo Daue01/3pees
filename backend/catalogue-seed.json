@@ -1,0 +1,183 @@
+[
+  {
+    "id": "ofada-rice",
+    "name": "Ofada Rice",
+    "category": 0,
+    "size": "1 kg",
+    "price": 4200,
+    "image": "rice",
+    "tag": "Pantry favourite",
+    "desc": "Bring a taste of home to the table. Our Ofada rice is a versatile staple for everyday lunches, family dinners and your favourite pepper sauce.",
+    "ingredients": "Ofada rice",
+    "storage": "Store in a cool, dry place. Transfer to an airtight container after opening."
+  },
+  {
+    "id": "oat-flour",
+    "name": "Oat Flour",
+    "category": 1,
+    "size": "500 g",
+    "price": 2800,
+    "image": "oats",
+    "tag": "Everyday essential",
+    "desc": "A little more possibility for your pantry. Use oat flour in pancakes, baking and comforting everyday meals.",
+    "ingredients": "Milled oats. May contain gluten; check the final pack for allergen information.",
+    "storage": "Keep sealed in a cool, dry place away from sunlight."
+  },
+  {
+    "id": "crushed-tomatoes",
+    "name": "Crushed Tomatoes",
+    "category": 2,
+    "size": "500 g",
+    "price": 2500,
+    "image": "tomatoes",
+    "tag": "Kitchen shortcut",
+    "desc": "The start of something delicious. A convenient tomato base for rich stews, warming sauces and your family’s jollof recipe.",
+    "ingredients": "Tomatoes. Confirm full ingredients on the product label before purchase.",
+    "storage": "Follow the pack’s refrigeration and use-by instructions."
+  },
+  {
+    "id": "plantain-chips",
+    "name": "Ripe Plantain Chips",
+    "category": 4,
+    "size": "200 g",
+    "price": 1800,
+    "image": "chips",
+    "tag": "Snack-time favourite",
+    "desc": "Golden, crisp and made for the moments in between. Enjoy plantain chips with lunch, on the move or straight from the bowl.",
+    "ingredients": "Plantain, vegetable oil. Confirm seasoning and allergens on the pack.",
+    "storage": "Store in a cool, dry place and reseal after opening."
+  },
+  {
+    "id": "groundnut-oil",
+    "name": "Groundnut Oil",
+    "category": 3,
+    "size": "1 litre",
+    "price": 6500,
+    "image": "oil",
+    "desc": "A dependable addition to your everyday cooking. For frying, sautéing and bringing your favourite meals together.",
+    "ingredients": "Groundnut oil. Contains peanuts.",
+    "storage": "Keep tightly closed, away from direct sunlight and heat."
+  },
+  {
+    "id": "cashew-nuts",
+    "name": "Cashew Nuts",
+    "category": 5,
+    "size": "200 g",
+    "price": 3500,
+    "image": "nuts",
+    "desc": "A simple snack with plenty of crunch. Add to your snack bowl or use to finish salads and homemade favourites.",
+    "ingredients": "Cashews. Contains tree nuts.",
+    "storage": "Store sealed in a cool, dry place."
+  },
+  {
+    "id": "white-flour",
+    "name": "White Flour",
+    "category": 1,
+    "size": "1 kg",
+    "price": 2400,
+    "image": "oats",
+    "desc": "From your first batch of pancakes to your next weekend bake, keep this versatile flour close at hand.",
+    "ingredients": "Wheat flour. Contains wheat and gluten.",
+    "storage": "Store in an airtight container in a cool, dry place."
+  },
+  {
+    "id": "frozen-meat-pie",
+    "name": "Frozen Meat Pies",
+    "category": 7,
+    "size": "Pack of 12",
+    "price": 18000,
+    "image": "pastry",
+    "tag": "For your business",
+    "desc": "Less prep, more serving. A freezer-ready pastry option for busy cafés, caterers and restaurant kitchens. Request a quote for recurring supply.",
+    "ingredients": "Wheat, beef and other fillings. Full ingredients and allergen specifications must be confirmed before ordering.",
+    "storage": "Keep frozen. Follow the supplier’s validated cooking and storage instructions."
+  },
+  {
+    "id": "white-garri",
+    "name": "White Garri",
+    "category": 0,
+    "size": "1 kg",
+    "price": 2200,
+    "image": "rice",
+    "desc": "An everyday pantry staple for familiar meals. Final grade and product specifications must be confirmed.",
+    "ingredients": "Cassava. Check the final pack for full ingredient and allergen information.",
+    "storage": "Keep sealed in a cool, dry place."
+  },
+  {
+    "id": "yellow-garri",
+    "name": "Yellow Garri",
+    "category": 0,
+    "size": "1 kg",
+    "price": 2400,
+    "image": "rice",
+    "desc": "A familiar favourite for a well-stocked pantry. Product details require confirmation before purchase.",
+    "ingredients": "Cassava, palm oil. Confirm ingredients on the pack.",
+    "storage": "Keep sealed in a cool, dry place."
+  },
+  {
+    "id": "pepper-relish",
+    "name": "Pepper Relish",
+    "category": 2,
+    "size": "350 g",
+    "price": 3000,
+    "image": "tomatoes",
+    "desc": "Bring a little heat to your everyday cooking. A convenient companion for your favourite meals.",
+    "ingredients": "Peppers and other ingredients to be confirmed on the final product label.",
+    "storage": "Follow refrigeration instructions on the pack."
+  },
+  {
+    "id": "palm-oil",
+    "name": "Palm Oil",
+    "category": 3,
+    "size": "1 litre",
+    "price": 5000,
+    "image": "oil",
+    "desc": "For soups, stews and the flavours of home. Final product specifications require confirmation.",
+    "ingredients": "Palm oil. Verify the final product label.",
+    "storage": "Keep sealed, away from direct sunlight."
+  },
+  {
+    "id": "plantain-chips-large",
+    "name": "Ripe Plantain Chips",
+    "category": 4,
+    "size": "Family pack · 500 g",
+    "price": 3800,
+    "image": "chips",
+    "desc": "A bigger bag of golden crunch for sharing. Illustrative pack size and price.",
+    "ingredients": "Plantain, vegetable oil. Check final seasoning and allergens on the pack.",
+    "storage": "Store in a cool, dry place and reseal after opening."
+  },
+  {
+    "id": "cashew-nuts-large",
+    "name": "Cashew Nuts",
+    "category": 5,
+    "size": "Family pack · 500 g",
+    "price": 8000,
+    "image": "nuts",
+    "desc": "Crunch for the snack bowl, your next salad or a little treat between meals.",
+    "ingredients": "Cashew nuts. Contains tree nuts.",
+    "storage": "Store sealed in a cool, dry place."
+  },
+  {
+    "id": "zobo-drink",
+    "name": "Zobo Drink",
+    "category": 6,
+    "size": "500 ml",
+    "price": 1500,
+    "image": "drink",
+    "desc": "A refreshing addition to your table. Photograph is illustrative; final recipe and packaging require confirmation.",
+    "ingredients": "Hibiscus and additional ingredients to be confirmed before purchase.",
+    "storage": "Follow the final pack’s refrigeration and use-by guidance."
+  },
+  {
+    "id": "frozen-spring-rolls",
+    "name": "Frozen Spring Rolls",
+    "category": 7,
+    "size": "Pack of 20",
+    "price": 14000,
+    "image": "pastry",
+    "desc": "A freezer-ready option for professional kitchens. Photo illustrates the pastry category, not the final spring rolls.",
+    "ingredients": "Full filling, wheat and allergen specifications must be confirmed with the business.",
+    "storage": "Keep frozen. Follow validated cooking instructions supplied with the product."
+  }
+]

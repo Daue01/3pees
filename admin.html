@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en-NG">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Store admin | 3PeEs Foods</title>
+    <link rel="icon" href="images/favicon.svg" />
+    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/admin.css" />
+    <script src="js/product-range.js" defer></script>
+    <script src="js/admin.js?v=brief-1" defer></script>
+    <link rel="stylesheet" href="css/responsive.css?v=brief-1" />
+    <script src="js/responsive.js" defer></script>
+  </head>
+  <body class="admin-body">
+    <a class="skip" href="#admin-main">Skip to dashboard</a>
+    <aside class="admin-sidebar">
+      <a href="/" class="brand"
+        ><img
+          class="brand-logo"
+          src="images/threepees-logo.png"
+          alt="3PEES — Three Pees Foods administration"
+          width="1774"
+          height="887"
+      /></a>
+      <div class="admin-nav" role="navigation" aria-label="Admin sections">
+        <button data-view="overview" class="selected">
+          ◈ <span>Overview</span></button
+        ><button data-view="products">▦ <span>Products</span></button
+        ><button data-view="media">▧ <span>Image library</span></button
+        ><button data-view="orders">▤ <span>Orders</span></button>
+      </div>
+      <div class="sidebar-bottom">
+        <span class="owner-badge">Owner access</span
+        ><a href="/" target="_blank" rel="noopener">View storefront ↗</a
+        ><a href="/track.html" target="_blank" rel="noopener"
+          >Order tracking ↗</a
+        ><a href="/signout-with-chatgpt?return_to=%2F" target="_top"
+          >Sign out</a
+        >
+      </div>
+    </aside>
+    <div class="admin-workspace">
+      <header class="admin-topbar">
+        <div>
+          <span class="eyebrow">3PeEs Foods · Lagos</span
+          ><span class="admin-security">Authenticated administration</span>
+        </div>
+        <button id="refresh-admin" class="btn outline">Refresh ↻</button>
+      </header>
+      <main id="admin-main" class="admin-main" tabindex="-1">
+        <div class="admin-title">
+          <div>
+            <div class="eyebrow">Your store, thoughtfully managed</div>
+            <h1>Welcome to your workspace.</h1>
+            <p>Manage your catalogue, imagery and every step of an order.</p>
+          </div>
+        </div>
+        <div id="admin-content" aria-live="polite">
+          <div class="loading-card">Loading your store…</div>
+        </div>
+      </main>
+    </div>
+    <dialog id="admin-dialog" class="admin-dialog">
+      <button class="dialog-close" aria-label="Close editor">×</button>
+      <div id="dialog-content"></div>
+    </dialog>
+    <div id="admin-toast" class="admin-toast" role="status" hidden></div>
+    <noscript>JavaScript is required to manage your store.</noscript>
+  </body>
+</html>
