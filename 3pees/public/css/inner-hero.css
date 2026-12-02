@@ -1,0 +1,109 @@
+/* The smaller heroes echo the homepage orbit without moving the page title. */
+.page-hero-art {
+  width: min(100%, 36rem);
+  justify-self: center;
+}
+
+.page-hero-art::before {
+  inset: 15% 2%;
+  border: 1px solid rgb(17 17 17 / 19%);
+  border-radius: 50%;
+  background: transparent;
+  transform: rotate(-13deg);
+}
+
+.page-hero-art .page-hero-orb {
+  inset: 14% auto auto 21%;
+  width: min(58%, 15rem);
+  max-height: 75%;
+  border: 0;
+  border-radius: 50%;
+  background: #a6e2e4;
+}
+
+.page-hero-art .page-hero-pack {
+  border-radius: 10px;
+}
+
+.page-hero-pack--0 {
+  --fan-x: -5%;
+  --fan-y: -4%;
+  --fan-turn: -4deg;
+}
+
+.page-hero-pack--1 {
+  --fan-x: 0%;
+  --fan-y: -5%;
+  --fan-turn: 2deg;
+}
+
+.page-hero-pack--2 {
+  --fan-x: 5%;
+  --fan-y: -3%;
+  --fan-turn: 4deg;
+}
+
+/* Hover, keyboard focus and a touch press share the same short response.
+   Individual transforms preserve the existing angle of each product card. */
+@media (prefers-reduced-motion: no-preference) {
+  .page-hero-pack,
+  .page-hero-art::before,
+  .product-photo-stage .detail-photo,
+  .pastry-hero-visual .pastry-hero-poster {
+    transition: translate 380ms ease-out, rotate 380ms ease-out, scale 380ms ease-out,
+      opacity 240ms ease;
+  }
+
+  .page-hero-art::before {
+    rotate: var(--orbit-turn, 0deg);
+  }
+
+  .page-hero-pack {
+    translate: var(--shift-x, 0) var(--shift-y, 0);
+    rotate: var(--turn, 0deg);
+  }
+
+  .page-hero:is(:active, :focus-within) {
+    --orbit-turn: 8deg;
+  }
+
+  .page-hero:is(:active, :focus-within) .page-hero-pack {
+    --shift-x: var(--fan-x);
+    --shift-y: var(--fan-y);
+    --turn: var(--fan-turn);
+  }
+
+  .retail-detail:is(:active, :focus-within) .detail-photo,
+  .pastry-hero:is(:active, :focus-within) .pastry-hero-visual:not(.is-playing) .pastry-hero-poster {
+    scale: 1.035;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .page-hero:hover {
+    --orbit-turn: 8deg;
+  }
+
+  .page-hero:hover .page-hero-pack {
+    --shift-x: var(--fan-x);
+    --shift-y: var(--fan-y);
+    --turn: var(--fan-turn);
+  }
+
+  .product-photo-stage:hover .detail-photo,
+  .pastry-hero-visual:not(.is-playing):hover .pastry-hero-poster {
+    scale: 1.035;
+  }
+}
+
+@media (max-width: 700px) {
+  .page-hero .page-hero-art {
+    width: min(100%, 24rem);
+    height: clamp(8rem, 38vw, 12rem);
+    margin-block: .5rem .25rem;
+  }
+
+  .page-hero .page-hero-pack {
+    padding: .3rem;
+  }
+}

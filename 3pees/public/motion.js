@@ -15,6 +15,8 @@
   const tiltArtwork = ".category-shot, .product-image img, .detail-photo, img";
   const revealSelector = [
     ".store-hero-copy",
+    ".product-hero-copy",
+    ".product-hero-art",
     ".reference-hero-content",
     ".page-intro",
     ".category-grid--packshots",
@@ -22,6 +24,10 @@
     ".buy-grid",
     ".feature-pair",
     ".store-business-copy",
+    ".pastry-hero-copy",
+    ".pastry-hero-visual",
+    ".pastry-range-card",
+    ".pastry-quote-copy",
     ".story-strip",
   ].join(", ");
 

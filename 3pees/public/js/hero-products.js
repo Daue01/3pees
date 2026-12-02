@@ -19,24 +19,6 @@ globalThis.PRODUCT_SHOWCASE_FRAMES = [
         "name": "Crushed Tomatoes",
         "role": "Cooking ingredient",
         "image": "images/crushed-tomatoes-450g.webp"
-      },
-      {
-        "id": "ofada-brown-rice-2kg",
-        "name": "Ofada Brown Rice",
-        "role": "Pantry staple",
-        "image": "images/ofada-brown-rice-2kg.webp"
-      },
-      {
-        "id": "zobo-drink-500ml",
-        "name": "Zobo Drink",
-        "role": "Drinks and zobo",
-        "image": "images/zobo-drink-500ml.webp"
-      },
-      {
-        "id": "ripe-plantain-chips-200g",
-        "name": "Ripe Plantain Chips",
-        "role": "Snack",
-        "image": "images/ripe-plantain-chips-200g.webp"
       }
     ]
   },
@@ -60,24 +42,6 @@ globalThis.PRODUCT_SHOWCASE_FRAMES = [
         "name": "Pepper Relish",
         "role": "Cooking ingredient",
         "image": "images/pepper-relish-450g.webp"
-      },
-      {
-        "id": "brown-beans-2kg",
-        "name": "Brown Beans",
-        "role": "Pantry staple",
-        "image": "images/brown-beans-2kg.webp"
-      },
-      {
-        "id": "dates-powder-150g",
-        "name": "Dates Powder",
-        "role": "Pantry staple",
-        "image": "images/dates-powder-150g.webp"
-      },
-      {
-        "id": "palm-oil-1l",
-        "name": "Palm Oil",
-        "role": "Cooking ingredient",
-        "image": "images/palm-oil-1l.webp"
       }
     ]
   },
@@ -101,24 +65,6 @@ globalThis.PRODUCT_SHOWCASE_FRAMES = [
         "name": "Palm Oil",
         "role": "Cooking ingredient",
         "image": "images/palm-oil-1l.webp"
-      },
-      {
-        "id": "parboiled-rice-2kg",
-        "name": "Parboiled Rice",
-        "role": "Pantry staple",
-        "image": "images/parboiled-rice-2kg.webp"
-      },
-      {
-        "id": "tigernut-seeds-250g",
-        "name": "Tigernut Seeds",
-        "role": "Pantry staple",
-        "image": "images/tigernut-seeds-250g.webp"
-      },
-      {
-        "id": "whole-dates-250g",
-        "name": "Whole Dates",
-        "role": "Pantry staple",
-        "image": "images/whole-dates-250g.webp"
       }
     ]
   }

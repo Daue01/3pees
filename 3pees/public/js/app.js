@@ -26,13 +26,13 @@ const categories = [
   "Nuts & Dates",
   "Drinks & Zobo",
 ];
-const products = Array.isArray(globalThis.STORE_PRODUCTS)
+let products = Array.isArray(globalThis.STORE_PRODUCTS)
   ? globalThis.STORE_PRODUCTS
   : [];
 const bundledPackshots = new Map(
   (globalThis.STATIC_CATALOGUE_FALLBACK ?? []).map((product) => [product.id, product.image]),
 );
-const onlinePayment = globalThis.STORE_ONLINE_PAYMENT === true;
+let onlinePayment = globalThis.STORE_ONLINE_PAYMENT === true;
 const purchasable = (p) => !p.catalogueOnly && p.price > 0 && p.stock > 0;
 const imageSrc = (p) =>
   p.image
@@ -53,7 +53,7 @@ const recipeData = [
     title: "Nigerian Party Jollof Rice",
     image: "images/recipe-party-jollof.webp",
     imageAlt: "Party jollof rice topped with chicken alongside 3PeEs rice and crushed tomatoes",
-    meta: "60–70 mins · Serves 4–5",
+    meta: "60–70 mins Serves 4–5",
     intro: "The rice that always has a place at the table. Here's how to make a pot of jollof for your next family lunch.",
     ingredients: [
       "2 cups 3 Pees Parboiled Rice",
@@ -84,7 +84,7 @@ const recipeData = [
     title: "Asun Rice",
     image: "images/recipe-asun-rice.webp",
     imageAlt: "Asun rice with pieces of goat meat and 3PeEs rice, crushed tomatoes and groundnut oil",
-    meta: "90 mins · Serves 4",
+    meta: "90 mins Serves 4",
     intro: "Love asun? Bring that smoky, spicy goat-meat flavour into a pot of rice. A weekend recipe worth trying.",
     ingredients: [
       "2 cups 3 Pees Parboiled Rice",
@@ -116,7 +116,7 @@ const recipeData = [
     title: "Nigerian Moi Moi",
     image: "images/recipe-moi-moi.webp",
     imageAlt: "Moi moi served on a platter with 3PeEs brown beans",
-    meta: "75–90 mins · Makes 5–6 portions",
+    meta: "75–90 mins Makes 5–6 portions",
     intro: "Nothing quite like soft, well-seasoned moi moi alongside rice—or with pap on a Saturday morning.",
     ingredients: [
       "1½ cups 3 Pees Brown Beans",
@@ -143,7 +143,7 @@ const recipeData = [
     title: "Soft Nigerian Puff-Puff",
     image: "images/recipe-puff-puff.webp",
     imageAlt: "Golden puff-puff with 3PeEs white flour and groundnut oil",
-    meta: "75–90 mins · Makes about 16–20 small pieces",
+    meta: "75–90 mins Makes about 16–20 small pieces",
     intro: "Warm puff-puff straight from the frying pan? That's a snack nobody needs convincing to try.",
     ingredients: [
       "2 cups 3 Pees White Flour",
@@ -383,16 +383,17 @@ const navigation = [
   ["Recipes", "recipes.html", ["recipes", "recipe"]],
   ["About Us", "about.html", ["about"]],
 ];
+const homeAnchors = ["shop.html", "#quote-form", "where-to-buy.html", "#recipes", "#about"];
 const nav = navigation
-  .map(([label, href, pages]) => {
-    return `<a href="${href}"${pages.includes(page) ? ' class="active" aria-current="page"' : ""}>${label}</a>`;
+  .map(([label, href, pages], index) => {
+    return `<a href="${page === "index" ? homeAnchors[index] : href}"${pages.includes(page) ? ' class="active" aria-current="page"' : ""}>${label}</a>`;
   })
   .join("");
 const glovoUrl = "https://glovoapp.com/ng/en/lagos/";
 const announcements = [
   ["Glovo", "Your pantry favourites, without the grocery run.", "Shop on Glovo ↗", glovoUrl],
   ["Mall Availability", "On your next grocery run, look out for 3 Pees.", "Find a Store ↗", "where-to-buy.html#find-in-stores"],
-  ["B2B Orders", "You run the kitchen. We’ll handle the pastries.", "Request a Quote ↗", "business.html#quote-form"],
+  ["B2B Orders", "You run the kitchen. We’ll handle the pastries.", "Request a Quote ↗", page === "index" ? "#quote-form" : "business.html#quote-form"],
 ];
 $("header").innerHTML = `
   <div class="announcement-bar" role="region" aria-label="Store announcements">
@@ -492,11 +493,15 @@ const packDetails = (p) =>
 const categoryName = (category) => categories[category] || "Frozen Pastry Supply";
 const familyKey = (p) => p.family || p.id;
 const productFamilies = new Map();
-for (const p of products) {
-  const key = familyKey(p);
-  if (!productFamilies.has(key)) productFamilies.set(key, []);
-  productFamilies.get(key).push(p);
+function indexProductFamilies() {
+  productFamilies.clear();
+  for (const p of products) {
+    const key = familyKey(p);
+    if (!productFamilies.has(key)) productFamilies.set(key, []);
+    productFamilies.get(key).push(p);
+  }
 }
+indexProductFamilies();
 const variantsFor = (p) => productFamilies.get(familyKey(p)) || [p];
 const productUrl = (p) => `product.html?id=${encodeURIComponent(p.id)}`;
 const pictureFor = (p) => p.image ? p : variantsFor(p).find((variant) => variant.image) || p;
@@ -521,7 +526,7 @@ function card(p) {
 };
 const buySection = () =>
   `<div class="buy-grid">
-    <article class="buy-card"><h3>WhatsApp</h3><p>Ask about product availability and prices.</p><a href="${whatsappHref("Hello 3PeEs Foods, I’d like to enquire about your products.")}" class="text-link" target="_blank" rel="noopener noreferrer">Open WhatsApp</a></article>
+    <article class="buy-card"><h3>Frozen Pastry Supply</h3><p>You run the kitchen. We’ll handle the pastries.</p><a href="${page === "index" ? "#quote-form" : "business.html#quote-form"}" class="text-link">Request a Quote</a></article>
     <article class="buy-card"><h3>Glovo</h3><p>Check what’s available for delivery in your part of Lagos.</p><a href="${glovoUrl}" class="text-link">Browse Glovo in Lagos</a></article>
     <article class="buy-card"><h3>Find in Stores</h3><p>Find out where to look for 3PeEs on your next grocery run.</p><a href="${page === "where-to-buy" ? "#find-in-stores" : "where-to-buy.html#find-in-stores"}" class="text-link">Find a stockist</a></article>
   </div>`;
@@ -532,12 +537,13 @@ const recipeCard = (recipe) => {
     <div class="recipe-body">
       <span class="recipe-meta">${esc(recipe.meta)}</span>
       <h3><a href="${href}">${esc(recipe.title)}</a></h3>
+      <p>${recipe.productIds.map(id => globalThis.STATIC_CATALOGUE_FALLBACK?.find(p => p.id === id)).filter(Boolean).map(p => `<a href="${productUrl(p)}">${esc(p.name)}</a>`).join(", ")}</p>
       <a href="${href}" class="text-link" aria-label="View recipe for ${esc(recipe.title)}">View recipe</a>
     </div>
   </article>`;
 };
 const galleryUrls = new Set();
-const galleryImages = page === "gallery" ? [
+let galleryImages = page === "gallery" ? [
   ...(globalThis.STORE_MEDIA ?? []).map((m) => ({
     url: m.url,
     title: m.alt || "A little goodness from 3PeEs",
@@ -575,15 +581,17 @@ const categoryPacks = [
   { images: ["whole-dates-250g.png"], note: "Naturally sweet bites" },
   { images: ["zobo-drink-500ml.png"], note: "Sip something cool" },
 ];
-const categoryTile = ({ images, note }, index) => `
-  <a href="shop.html?category=${index}">
+const categoryTile = ({ images }, index) => `
+  <a href="#featured-products" data-home-category="${index}">
     <span class="category-shot">
       ${images.map((image) => `<img class="category-pack" src="images/${image.replace(".png", "-tile.webp")}" alt="" loading="lazy" decoding="async">`).join("")}
     </span>
     <span class="category-label">${categories[index]}</span>
-    <span class="category-note">${note}</span>
+    
   </a>`;
+let homeCategory = null;
 const featuredProducts = () => {
+  if (homeCategory !== null) return products.filter(p => p.category === homeCategory).slice(0, 6);
   const ids = [
     "parboiled-rice-2kg",
     "crushed-tomatoes-450g",
@@ -595,46 +603,13 @@ const featuredProducts = () => {
 
 function home() {
   const featured = featuredProducts();
-  const heroProducts = Array.isArray(globalThis.PRODUCT_SHOWCASE_FRAMES?.[0]?.products)
-    ? globalThis.PRODUCT_SHOWCASE_FRAMES[0].products
-    : [];
-  return `<section class="store-hero product-hero product-hero--editorial" aria-labelledby="home-heading">
-    <div class="product-hero-copy">
-      <div class="eyebrow">Good food, made easy</div>
-      <h1 id="home-heading">Good food should<br><em>be the easy part.</em></h1>
-      <p>Pantry favourites for the meals you make. Frozen pastries for the customers you serve.</p>
-      <div class="hero-buttons">
-        <a href="#featured-products" class="btn">Shop Products</a>
-        <a href="business.html#quote-form" class="btn outline">Supply My Business</a>
-      </div>
-    </div>
-    <div class="product-hero-art">
-      <div class="product-stage" id="home-product-carousel" data-product-scene role="region" aria-roledescription="carousel" aria-label="Featured 3PeEs products" aria-describedby="home-carousel-help">
-        <div class="product-stage-products" data-showcase-products>
-          ${heroProducts.map((product, index) => `<a class="showcase-pack showcase-pack--${index}" data-stage-pack href="product.html?id=${encodeURIComponent(product.id)}" aria-label="Explore ${esc(product.name)}"><span class="showcase-pack-role">${esc(product.role)}</span><img src="${esc(product.image)}" alt="" decoding="async"><span class="showcase-pack-name">${esc(product.name)}</span><span class="showcase-pack-link">Explore product <span aria-hidden="true">↗</span></span></a>`).join("")}
-        </div>
-      </div>
-      <div class="hero-showcase-controls" aria-label="Featured product scenes">
-        <button type="button" class="hero-showcase-arrow" data-showcase-prev aria-label="Previous featured products">‹</button>
-        <div class="hero-showcase-dots" role="group" aria-label="Choose a featured product scene">
-          <button type="button" class="hero-showcase-dot" data-showcase-frame="0" aria-label="Show scene 1: the everyday table" aria-current="true" aria-pressed="true">01</button>
-          <button type="button" class="hero-showcase-dot" data-showcase-frame="1" aria-label="Show scene 2: a little spice" aria-pressed="false">02</button>
-          <button type="button" class="hero-showcase-dot" data-showcase-frame="2" aria-label="Show scene 3: ready to serve" aria-pressed="false">03</button>
-        </div>
-        <button type="button" class="hero-showcase-toggle" data-showcase-toggle aria-label="Pause automatic carousel rotation" aria-pressed="false"><span aria-hidden="true">Ⅱ</span><span data-showcase-toggle-label>Pause</span></button>
-        <button type="button" class="hero-showcase-arrow" data-showcase-next aria-label="Next featured products">›</button>
-        <span class="hero-showcase-status" data-showcase-status aria-live="polite">01 / 03 · The everyday table</span>
-      </div>
-      <p class="product-stage-description" id="home-carousel-help">Three gentle product scenes change automatically. Use the previous and next buttons or numbered pagination to choose a scene, or select a pack to explore it.</p>
-    </div>
-  </section>
-  <section class="wrap section category-section packshot-section" id="products" aria-labelledby="category-heading">
+  return `<section class="wrap section category-section packshot-section" id="products" aria-labelledby="category-heading">
     <div class="eyebrow">Shop by Category</div>
     <h2 id="category-heading">What’s on your list?</h2>
     <div class="category-grid category-grid--packshots">${categoryPacks.map(categoryTile).join("")}</div>
   </section>
   <section class="featured-section" id="featured-products" aria-labelledby="featured-heading"><div class="wrap section">
-    <div class="section-head"><h2 id="featured-heading">Featured Products</h2><a class="text-link" href="shop.html">View all products</a></div>
+    <div class="section-head"><h2 id="featured-heading">Featured Products</h2><a class="text-link" href="shop.html">View All Products</a></div>
     ${catalogueStatusNote()}
     <div class="products">${featured.map(card).join("")}</div>
   </div></section>
@@ -645,18 +620,20 @@ function home() {
       <div class="store-business-copy">
         <div class="eyebrow">Frozen Pastry Supply</div>
         <h2 id="business-heading">Less prep. More serving.</h2>
-        <p>Frozen pies, samosas and spring rolls for bakeries, restaurants and caterers.</p>
-        <a href="business.html#quote-form" class="btn">Request a Quote</a>
+        <p>Frozen pies, samosas and spring rolls for bakeries, restaurants and more.</p>
+        <ul>${frozenPastryRange.map(p => `<li><a href="product.html?id=${p.id}">${esc(p.name)}</a> · ${p.weight} · ${p.pack} · ${money(p.price)}</li>`).join("")}</ul>
+        <a href="#quote-form" class="btn">Request a Quote</a>
       </div>
     </div>
   </div></section>
 
+  <section class="pastry-quote-section"><div class="wrap section">${quoteForm()}</div></section>
   <section class="home-channels" id="where-to-buy" aria-labelledby="channels-heading"><div class="wrap section">
     <div class="section-head"><h2 id="channels-heading">Where to Buy</h2></div>
     ${buySection()}
   </div></section>
-  <section class="wrap section" id="recipes"><div class="section-head"><h2>Recipes &amp; Food Inspiration</h2><a href="recipes.html" class="text-link">All recipes</a></div><div class="recipes">${recipeData.slice(0, 3).map(recipeCard).join("")}</div></section>
-  <section class="wrap section" id="about"><div class="story-strip"><img src="images/chef.jpg" alt="Preparing everyday ingredients in the kitchen" loading="lazy"><div><h2>Our Story</h2><p>From our Lagos kitchen to yours, we bring everyday staples, cooking ingredients and frozen pastries together.</p><a href="about.html" class="text-link">Meet 3PeEs</a></div></div></section>`;
+  <section class="wrap section" id="recipes"><div class="section-head"><h2>Recipes &amp; Food Inspiration</h2><a href="recipes.html" class="text-link">All recipes</a></div><div class="recipes">${recipeData.map(recipeCard).join("")}</div></section>
+  <section class="wrap section" id="about"><div class="story-strip"><img src="images/chef.jpg" alt="Preparing everyday ingredients in the kitchen" loading="lazy"><div><h2>Our Story</h2><p>We’re a Nigerian food-processing company bringing everyday pantry essentials, cooking ingredients, snacks and drinks to households, while supplying frozen pastries to businesses that need to keep their kitchens moving.</p><a href="about.html" class="text-link">Meet 3PeEs</a></div></div></section>`;
 }
 
 function gallery() {
@@ -695,15 +672,14 @@ function intro(kicker, title, desc = "") {
   return `<section class="page-hero" aria-labelledby="page-heading"><div class="wrap page-hero-inner"><div class="page-intro"><div class="breadcrumbs"><a href="index.html">Home</a><span aria-hidden="true">/</span>${esc(title)}</div><div class="eyebrow">${esc(kicker)}</div><h1 id="page-heading">${esc(title)}</h1>${desc ? `<p>${esc(desc)}</p>` : ""}</div>${pageHeroArt()}</div></section>`;
 }
 function catalogueStatusNote() {
-  return globalThis.STORE_USING_FALLBACK
-    ? '<p class="catalogue-preview-note" role="status">Product photos and details are here. Ask us to confirm current pricing and availability.</p>'
-    : "";
+  return "";
 }
 function setupPastryVideo() {
   const video = document.querySelector("[data-pastry-video]");
   const toggle = document.querySelector("[data-video-toggle]");
   if (!video) return;
   const visual = video.closest(".pastry-hero-visual");
+  const source = video.querySelector("source[data-src]");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   video.muted = true;
   video.defaultMuted = true;
@@ -719,15 +695,17 @@ function setupPastryVideo() {
   };
   const play = () => {
     if (reducedMotion.matches) return update();
+    if (source && !source.src) {
+      source.src = source.dataset.src;
+      video.load();
+    }
     const attempt = video.play();
     attempt?.catch?.(update);
     update();
   };
   toggle?.addEventListener("click", () => {
-    if (video.paused) {
-      const attempt = video.play();
-      attempt?.catch?.(update);
-    } else {
+    if (video.paused) play();
+    else {
       video.pause();
     }
     update();
@@ -737,10 +715,8 @@ function setupPastryVideo() {
   );
   reducedMotion.addEventListener?.("change", (event) => {
     if (event.matches) video.pause();
-    else play();
   });
   update();
-  play();
 }
 function shop() {
   return `<div class="shop-catalogue">
@@ -846,6 +822,13 @@ function product() {
   const related = (p.related || []).map((id) => products.find((item) => item.id === id)).filter(Boolean);
   const familyIds = new Set(variants.map((variant) => variant.id));
   const recipes = recipeData.filter((r) => r.productIds?.some((id) => familyIds.has(id)));
+  if (!related.length) {
+    const paired = new Set(recipes.flatMap(recipe => recipe.productIds));
+    for (const id of paired) {
+      const match = products.find(item => item.id === id);
+      if (match && !familyIds.has(id)) related.push(match);
+    }
+  }
   const sizeOptions =
     variants.length > 1
       ? `<div class="product-size-picker"><span>Choose your size</span><div>${variants
@@ -873,7 +856,7 @@ function product() {
         ${sizeOptions || `<div class="product-pack"><span>Pack size</span><strong>${packDetails(p)}</strong></div>`}
         ${frozen ? '<p class="product-order-note">Sold in full packs.</p>' : ""}
         <div class="purchase ${canPurchase ? "" : "pending-purchase"}">
-          ${canPurchase ? `<div class="quantity-picker"><span class="quantity-label">${quantityLabel}</span><div class="quantity"><button type="button" data-detail-qty="-1" aria-label="Decrease quantity">−</button><span id="detail-quantity" data-max="${Math.min(20, p.stock)}">1</span><button type="button" data-detail-qty="1" aria-label="Increase quantity">+</button></div></div>` : ""}
+          ${`<div class="quantity-picker"><span class="quantity-label">${quantityLabel}</span><div class="quantity"><button type="button" data-detail-qty="-1" aria-label="Decrease quantity"${canPurchase ? "" : " disabled"}>−</button><span id="detail-quantity" data-max="${Math.min(20, p.stock)}">1</span><button type="button" data-detail-qty="1" aria-label="Increase quantity"${canPurchase ? "" : " disabled"}>+</button></div></div>`}
           <button class="btn add-to-basket" type="button" id="detail-add" data-id="${esc(p.id)}"${canPurchase ? "" : " disabled"}>${icon.bag} Add to Basket</button>
           <p class="${canPurchase ? 'secure-payment-note' : 'pending-note'}">${canPurchase ? (onlinePayment ? "Pay securely with Paystack at checkout." : "Send your order request from the basket.") : availability}</p>
         </div>
@@ -952,10 +935,16 @@ async function startPaystack(orderId) {
   if (!response.ok)
     throw Error(result.error || "Paystack could not start the payment.");
   if (result.paid) return result;
-  if (!result.authorization_url)
-    throw Error("Paystack did not return a checkout link. Please retry.");
-  location.assign(result.authorization_url);
-  return { redirecting: true };
+  if (!window.PaystackPop) throw Error("The payment window could not load. Refresh checkout to retry your saved order.");
+  const verify = () => location.assign("checkout.html?" + new URLSearchParams({payment: "paystack", reference: result.reference}));
+  new window.PaystackPop().newTransaction({
+      key: result.public_key, email: result.email, amount: result.amount,
+      currency: result.currency, reference: result.reference,
+      onSuccess: verify,
+      onCancel: verify,
+      onError: verify,
+    });
+  return { popupOpened: true };
 }
 function completePaystackPurchase(orderId, status) {
   const pending = readPendingPaymentOrder();
@@ -1126,7 +1115,7 @@ function business() {
   const pastryCard = (pastry) => {
     const liveProduct = products.find((product) => product.id === pastry.id);
     const price = liveProduct?.price > 0 ? liveProduct.price : pastry.price;
-    return `<article class="pastry-range-card">
+    return `<article class="pastry-range-card" data-pastry-id="${esc(pastry.id)}">
       <a class="pastry-range-photo" href="#quote-form" data-quote-product="${esc(pastry.name)}" aria-label="Request ${esc(pastry.name)} in a quote"><img src="${esc(pastry.image)}" alt="${esc(pastry.name)} packaging" loading="lazy" decoding="async"></a>
       <div class="pastry-range-copy"><div class="eyebrow">Frozen pastry supply</div><h3>${esc(pastry.name)}</h3><p>${esc(pastry.desc)}</p>
         <ul class="pastry-pack-facts"><li>${esc(pastry.weight)} per piece</li><li>${esc(pastry.pack)}</li></ul>
@@ -1144,7 +1133,7 @@ function business() {
     </div>
     <div class="pastry-hero-visual">
       <img class="pastry-hero-poster" src="images/frozen-pastry-hero.webp" alt="" aria-hidden="true" fetchpriority="high">
-      <video class="pastry-hero-video" data-pastry-video muted loop playsinline preload="auto" poster="images/frozen-pastry-hero.webp" aria-hidden="true"><source src="images/frozen-pastry-hero.mp4" type="video/mp4"></video>
+      <video class="pastry-hero-video" data-pastry-video muted loop playsinline preload="none" poster="images/frozen-pastry-hero.webp" aria-hidden="true"><source data-src="images/frozen-pastry-hero.mp4" type="video/mp4"></video>
       <button type="button" class="pastry-video-toggle" data-video-toggle aria-pressed="false" aria-label="Play pastry animation">Play animation</button>
       <span class="pastry-video-caption">Meat pies · samosas · spring rolls</span>
     </div>
@@ -1165,7 +1154,7 @@ function contact() {
     intro(
       "3 Pees Foods",
       "Get in Touch",
-      "We’re here to help with products, stockists and frozen pastry supply.",
+      "Whether you’re shopping for your home, ordering frozen pastries for your business or simply want to learn more about our products, we’re here to help.",
     ) +
     `<section class="wrap content-grid">
       <div><h2>Contact details</h2>${contactDetails()}</div>
@@ -1201,42 +1190,51 @@ function about() {
       <img src="images/chef.jpg" alt="Preparing fresh ingredients in a kitchen">
       <div>
         <h2 id="our-story">Our Story</h2>
-        <p>Every kitchen has its own demands. At home, you’re getting a meal on the table. In a bakery or restaurant, you’re keeping up with orders while making sure your customers get the quality they expect.</p>
-        <p>We’re a Nigerian food processing company bringing pantry essentials, cooking ingredients, snacks and drinks to households, and supplying frozen pastries to businesses. From the rice you cook for Sunday lunch to the meat pies a bakery serves, we want to make it easier to get what you need.</p>
+        <p>Every kitchen has its own demands.</p>
+<p>At home, there’s the question of what to cook, what ingredients to buy and how to get a good meal on the table.</p>
+<p>For a bakery or restaurant, there’s another challenge: keeping up with orders while making sure customers get the quality they expect.</p>
+<p>Either way, the food you buy should make things easier, not harder.</p>
+<p>That’s where 3 Pees Foods comes in.</p>
+<p>We’re a Nigerian food-processing company bringing everyday pantry essentials, cooking ingredients, snacks and drinks to households, while supplying frozen pastries to businesses that need to keep their kitchens moving.</p>
+<p>From the rice you cook for Sunday lunch to the meat pies a bakery serves its customers, we understand that the little things matter.</p>
+<p>The quality of your ingredients. The consistency of what you’re serving. And knowing you can get what you need without unnecessary stress.</p>
+<p>That’s what we’re committed to delivering.</p>
+<p>Because good food isn’t just about what ends up on the plate. It’s also about making everything that comes before it a little easier.</p>
       </div>
     </div></section>
     <section class="values-section"><div class="wrap content-grid">
-      <div><h2>Our Mission</h2><p>We deliver food processing and pastry solutions with a focus on quality, innovation and sustainability. We aim to make products customers enjoy while taking care in how we source and prepare them.</p></div>
-      <div><h2>Our Vision</h2><p>We aim to be a global leader in food processing and pastries, known for innovation, quality and sustainability.</p></div>
+      <div><h2>Our Mission</h2><p>At 3 Pees Foods, Our mission is to deliver exceptional food processing and pastry solutions that prioritize quality, innovation, and sustainability. We aim to delight customers with products that combine culinary excellence and eco-conscious practices, enhancing lives and protecting the environment.</p></div>
+      <div><h2>Our Vision</h2><p>Is to be a global leader in food processing and pastries, known for innovation, quality, and sustainability.</p></div>
     </div></section>
     <section class="wrap section" aria-labelledby="our-values">
       <div class="section-head"><h2 id="our-values">What Matters to Us</h2></div>
       <div class="buy-grid">
-        <div class="buy-card"><h3>Good ingredients</h3><p>We care about the quality of the ingredients we source and the products we prepare.</p></div>
-        <div class="buy-card"><h3>Consistency</h3><p>We want you to know what to expect each time you choose our products, whether you’re cooking at home or serving customers.</p></div>
-        <div class="buy-card"><h3>Your time</h3><p>Our products help you spend less time preparing food and more time enjoying the meal or serving your customers.</p></div>
-        <div class="buy-card"><h3>Better ways of working</h3><p>We look for improvements in how food is processed, prepared and delivered that make a difference in your kitchen.</p></div>
-        <div class="buy-card"><h3>Responsibility</h3><p>We’re committed to building a food business that serves people and takes its impact on the environment seriously.</p></div>
+        <div class="buy-card"><h3>Good food starts with good ingredients.</h3><p>We believe what goes into your food matters just as much as what comes out of your kitchen. That’s why quality is central to everything we do, from the ingredients we source to the products we prepare.</p></div>
+<div class="buy-card"><h3>Consistency builds trust.</h3><p>Whether you’re cooking for your family or serving paying customers, you want to know what to expect from the food you buy. We care about creating products you can confidently choose again.</p></div>
+<div class="buy-card"><h3>Your time matters.</h3><p>Not everything has to be made from scratch. Sometimes, a little less preparation makes a big difference. We want our products to help you spend less time worrying about food preparation and more time enjoying the meal or serving your customers.</p></div>
+<div class="buy-card"><h3>There’s always a better way.</h3><p>We believe in improving how food is processed, prepared and delivered. Innovation, to us, should make a real difference to the people using our products.</p></div>
+<div class="buy-card"><h3>Our responsibility goes beyond food.</h3><p>The choices we make as a food company matter. We’re committed to quality and sustainability as we work towards building a business that serves people while being mindful of the environment.</p></div>
       </div>
     </section>
     <section class="values-section" aria-labelledby="what-we-make"><div class="wrap">
       <div class="section-head"><h2 id="what-we-make">What We Make</h2></div>
       <div class="content-grid">
         <div>
-          <h3>For the meals you make at home</h3>
-          <p>Rice, beans, garri, flour, oats, cooking oils, crushed tomatoes, pepper relish, plantain chips, dates and zobo for everyday meals.</p>
-          <a class="text-link" href="shop.html">Shop Products</a>
+          <h3>For the meals you make at home.</h3><p>From Sunday jollof to weekday breakfast, we bring you the pantry essentials and cooking ingredients that make everyday meals possible.</p>
+<p>Explore our rice, beans, garri, flour, oats, cooking oils, crushed tomatoes, pepper relish, plantain chips, dates, zobo and more.</p>
+<p>Whether you’re cooking a family favourite, trying something new or simply stocking your kitchen, there’s something for you.</p><a class="text-link" href="shop.html">Shop Products</a>
         </div>
         <div>
-          <h3>For the customers you serve</h3>
-          <p>We supply frozen meat, chicken and fish pies, beef samosas and vegetable spring rolls in full packs to bakeries, restaurants, caterers and fast food businesses.</p>
-          <a class="text-link" href="business.html">Shop Frozen Pastries</a>
+          <h3>For the customers you serve.</h3><p>Running a food business comes with enough work already.</p>
+<p>That’s why we supply frozen meat pies, chicken pies, fish pies, beef samosas and vegetable spring rolls in bulk to bakeries, restaurants, caterers and fast-food businesses.</p>
+<p>Our pastries are prepared and stocked frozen, helping you spend less time on preparation and more time getting orders ready for your customers.</p><a class="text-link" href="business.html">Shop Frozen Pastries</a>
         </div>
       </div>
     </div></section>
     <section class="wrap section" aria-labelledby="stay-connected">
       <h2 id="stay-connected">Let’s Stay Connected</h2>
-      <p>Get in touch about your home shop, frozen pastries for your business or any product question.</p>
+      <p>Have a question? We’d love to hear from you.</p>
+<p>Whether you’re shopping for your home, ordering frozen pastries for your business or simply want to learn more about our products, we’re here to help.</p>
       ${contactDetails()}
       <a class="btn" href="contact.html">Get in Touch</a>
     </section>`
@@ -1380,7 +1378,7 @@ const views = {
   contact,
   about,
   "where-to-buy": () =>
-    intro("Where to Buy", "Your Favourites. Your Way.", "Ask us on WhatsApp, browse Glovo in Lagos or find a shop near you.") +
+    intro("Where to Buy", "Your Favourites. Your Way.", "Your pantry favourites, without the grocery run.") +
     `<section class="wrap section no-margin">
       ${buySection()}
       <section class="store-locator" id="find-in-stores" aria-labelledby="stockists-heading">
@@ -1402,16 +1400,8 @@ const views = {
   privacy: () => policy("privacy"),
   terms: () => policy("terms"),
 };
-$("#main").innerHTML = (views[page] || home)();
+$("#main").insertAdjacentHTML("beforeend", (views[page] || home)());
 setupPastryVideo();
-if (page === "index") {
-  const stage = document.querySelector("[data-product-scene]");
-  if (stage && Array.isArray(globalThis.PRODUCT_SHOWCASE_FRAMES)) {
-    import("/js/hero-scene.js?v=hero-5")
-      .then(({ mountProductStage }) => mountProductStage(stage, globalThis.PRODUCT_SHOWCASE_FRAMES))
-      .catch(() => stage.classList.add("is-fallback"));
-  }
-}
 if (page === "product" || page === "learn-product") renderWhatsAppQuoteAction();
 if (page === "checkout" && $("#checkout-form")) {
   const consent = $("#checkout-form .order-consent span");
@@ -1441,7 +1431,7 @@ if (page === "checkout" && $("#checkout-form")) {
 }
 if (page === "checkout" && new URLSearchParams(location.search).get("payment") === "paystack")
   verifyPaystackReturn();
-if (page === "business") {
+if ($("#quote-form")) {
   document.querySelectorAll("[data-quote-product]").forEach((link) => {
     link.addEventListener("click", () => {
       const select = document.querySelector('#quote-form select[name="Product"]');
@@ -1570,10 +1560,11 @@ document.addEventListener("click", (e) => {
     add(detailAdd.dataset.id, Number($("#detail-quantity").textContent));
   if (page === "cart") renderWhatsAppQuoteAction();
 });
-$("#checkout-form")?.addEventListener("submit", async (e) => {
+document.addEventListener("submit", async (e) => {
+  const form = e.target.closest("#checkout-form");
+  if (!form) return;
   e.preventDefault();
-  const form = e.currentTarget,
-    button = form.querySelector('[type="submit"]'),
+  const button = form.querySelector('[type="submit"]'),
     status = $("#checkout-status");
   button.disabled = true;
   status.textContent = onlinePayment ? "Starting secure checkout…" : "Sending your order request…";
@@ -1620,7 +1611,7 @@ $("#checkout-form")?.addEventListener("submit", async (e) => {
     } catch {}
     if (result.onlinePayment) {
       const payment = await startPaystack(result.id);
-      if (payment.redirecting) return;
+      if (payment.popupOpened) return;
       if (payment.paid) {
         completePaystackPurchase(result.id, status);
         return;
@@ -1752,6 +1743,16 @@ function openGallery(index) {
   }
 }
 document.addEventListener("click", (e) => {
+  const category = e.target.closest("[data-home-category]");
+  if (category) {
+    homeCategory = Number(category.dataset.homeCategory);
+    document.querySelectorAll("[data-home-category]").forEach(link => {
+      if (link === category) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    });
+    $("#featured-heading").textContent = categories[homeCategory];
+    $("#featured-products .products").innerHTML = featuredProducts().map(card).join("");
+  }
   const galleryButton = e.target.closest("[data-gallery]");
   if (galleryButton) openGallery(Number(galleryButton.dataset.gallery));
   const filter = e.target.closest("[data-gallery-filter]");
@@ -1769,6 +1770,95 @@ document.addEventListener("click", (e) => {
       b.classList.toggle("active", active);
       b.setAttribute("aria-pressed", String(active));
     });
+  }
+});
+
+globalThis.addEventListener("store-data-ready", () => {
+  const liveProducts = globalThis.STORE_PRODUCTS;
+  if (!globalThis.STORE_USING_FALLBACK && Array.isArray(liveProducts) && liveProducts.length) {
+    products = liveProducts;
+    onlinePayment = globalThis.STORE_ONLINE_PAYMENT === true;
+    indexProductFamilies();
+    updateCount();
+
+    if (page === "shop" || page === "our-products") {
+      renderProducts();
+    } else if (page === "index") {
+      const featuredGrid = $("#featured-products .products");
+      if (featuredGrid) featuredGrid.innerHTML = featuredProducts().map(card).join("");
+      $("#featured-products .catalogue-preview-note")?.remove();
+    } else if (page === "product" || page === "learn-product") {
+      const quantity = Number($("#detail-quantity")?.textContent || 1);
+      $("#main").innerHTML = product();
+      const quantityLabel = $("#detail-quantity");
+      if (quantityLabel)
+        quantityLabel.textContent = Math.min(quantity, Number(quantityLabel.dataset.max));
+      renderWhatsAppQuoteAction();
+    } else if (page === "cart") {
+      renderCart();
+      renderWhatsAppQuoteAction();
+    } else if (page === "checkout") {
+      const introCopy = $("#main .page-intro > p");
+      if (introCopy)
+        introCopy.textContent = onlinePayment
+          ? "Pay your product subtotal securely with Paystack. Delivery charges are confirmed separately."
+          : "Send your order request. The store will confirm payment and delivery.";
+      const oldSummary = $("#main .summary-box");
+      if (oldSummary) {
+        const freshCheckout = document.createElement("div");
+        freshCheckout.innerHTML = checkout();
+        const freshSummary = freshCheckout.querySelector(".summary-box");
+        if (freshSummary) oldSummary.replaceWith(freshSummary);
+      }
+      const summaryBox = $("#main .summary-box");
+      const consent = $("#checkout-form .order-consent span");
+      const note = $("#checkout-form .form-note");
+      const submit = $("#checkout-form [type=submit]");
+      const summaryNote = summaryBox?.querySelector("p");
+      if (consent && onlinePayment)
+        consent.innerHTML = 'I understand the product subtotal is paid securely with Paystack. Delivery charges and fulfilment are confirmed separately. I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.';
+      if (note && onlinePayment)
+        note.textContent = "Paystack handles payment securely. This site does not store your card details.";
+      if (submit && onlinePayment) submit.textContent = "Continue to Paystack";
+      if (summaryNote && onlinePayment)
+        summaryNote.textContent = "Pay the product subtotal with Paystack. Delivery charges are confirmed separately.";
+      if (summaryBox && onlinePayment && !summaryBox.querySelector("[data-whatsapp-basket]")) {
+        const link = document.createElement("a");
+        link.href = whatsappHref(basketQuoteMessage());
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className = "btn outline";
+        link.dataset.whatsappBasket = "true";
+        link.textContent = "Request this basket quote via WhatsApp";
+        summaryBox.append(link);
+      }
+    } else if (page === "business") {
+      document.querySelectorAll("[data-pastry-id]").forEach((card) => {
+        const product = products.find((item) => item.id === card.dataset.pastryId);
+        const price = card.querySelector(".pastry-range-price strong");
+        if (product?.price > 0 && price) price.textContent = money(product.price);
+      });
+    }
+  }
+
+  if (page === "gallery" && Array.isArray(globalThis.STORE_MEDIA)) {
+    const productImages = galleryImages.filter((item) => item.label !== "From our image library");
+    const mediaImages = globalThis.STORE_MEDIA.map((media) => ({
+      url: media.url,
+      title: media.alt || "A little goodness from 3PeEs",
+      label: "From our image library",
+      type: "food",
+    }));
+    const seen = new Set();
+    galleryImages = [...mediaImages, ...productImages].filter((item) => {
+      if (!item.url || seen.has(item.url)) return false;
+      seen.add(item.url);
+      return true;
+    });
+    const selectedFilter = $("#main [data-gallery-filter].active")?.dataset.galleryFilter || "all";
+    $("#main").innerHTML = gallery();
+    if (selectedFilter !== "all")
+      $("#main [data-gallery-filter=" + selectedFilter + "]")?.click();
   }
 });
 

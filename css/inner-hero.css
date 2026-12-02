@@ -1,0 +1,181 @@
+/* The smaller heroes echo the homepage orbit without moving the page title. */
+.page-hero-art {
+  width: min(100%, 36rem);
+  justify-self: center;
+}
+
+.page-hero-art::before {
+  inset: 15% 2%;
+  border: 1px solid rgb(17 17 17 / 19%);
+  border-radius: 50%;
+  background: transparent;
+  transform: rotate(-13deg);
+}
+
+.page-hero-art .page-hero-orb {
+  inset: 14% auto auto 21%;
+  width: min(58%, 15rem);
+  max-height: 75%;
+  border: 0;
+  border-radius: 50%;
+  background: #a6e2e4;
+}
+
+.page-hero-art .page-hero-pack {
+  border-radius: 10px;
+}
+
+.page-hero-pack--0 {
+  --fan-x: -5%;
+  --fan-y: -4%;
+  --fan-turn: -4deg;
+}
+
+.page-hero-pack--1 {
+  --fan-x: 0%;
+  --fan-y: -5%;
+  --fan-turn: 2deg;
+}
+
+.page-hero-pack--2 {
+  --fan-x: 5%;
+  --fan-y: -3%;
+  --fan-turn: 4deg;
+}
+
+/* Hover, keyboard focus and a touch press share the same short response.
+   Individual transforms preserve the existing angle of each product card. */
+@media (prefers-reduced-motion: no-preference) {
+  .page-hero-pack,
+  .page-hero-art::before,
+  .product-photo-stage .detail-photo,
+  .pastry-hero-visual .pastry-hero-poster {
+    transition: translate 380ms ease-out, rotate 380ms ease-out, scale 380ms ease-out,
+      opacity 240ms ease;
+  }
+
+  .page-hero-art::before {
+    rotate: var(--orbit-turn, 0deg);
+  }
+
+  .page-hero-pack {
+    translate: var(--shift-x, 0) var(--shift-y, 0);
+    rotate: var(--turn, 0deg);
+  }
+
+  .page-hero:is(:active, :focus-within) {
+    --orbit-turn: 8deg;
+  }
+
+  .page-hero:is(:active, :focus-within) .page-hero-pack {
+    --shift-x: var(--fan-x);
+    --shift-y: var(--fan-y);
+    --turn: var(--fan-turn);
+  }
+
+  .retail-detail:is(:active, :focus-within) .detail-photo,
+  .pastry-hero:is(:active, :focus-within) .pastry-hero-visual:not(.is-playing) .pastry-hero-poster {
+    scale: 1.035;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .page-hero:hover {
+    --orbit-turn: 8deg;
+  }
+
+  .page-hero:hover .page-hero-pack {
+    --shift-x: var(--fan-x);
+    --shift-y: var(--fan-y);
+    --turn: var(--fan-turn);
+  }
+
+  .product-photo-stage:hover .detail-photo,
+  .pastry-hero-visual:not(.is-playing):hover .pastry-hero-poster {
+    scale: 1.035;
+  }
+}
+
+@media (max-width: 700px) {
+  .page-hero .page-hero-art {
+    width: min(100%, 24rem);
+    height: clamp(8rem, 38vw, 12rem);
+    margin-block: .5rem .25rem;
+  }
+
+  .page-hero .page-hero-pack {
+    padding: .3rem;
+  }
+}
+
+/* Contact: product packs float directly on the brand blue. */
+#main > .page-hero--contact {
+  background: var(--aqua);
+  border: 0;
+}
+#main .page-hero--contact .page-intro :is(h1, p, .breadcrumbs, .breadcrumbs a) { color: var(--ink); }
+#main .page-hero--contact .page-hero-art::before { display: none; }
+#main .page-hero--contact .page-hero-orb {
+  inset: 8% auto auto 19%;
+  width: 56%;
+  max-height: none;
+  background: rgba(255, 255, 255, .24);
+  box-shadow: none;
+}
+#main .page-hero--contact .page-hero-pack {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+#main .page-hero--contact .page-hero-pack img {
+  filter: drop-shadow(0 1rem .75rem rgba(22, 71, 74, .22));
+}
+#main .page-hero--contact .page-hero-pack--0 { transform: rotate(-12deg); }
+#main .page-hero--contact .page-hero-pack--1 { transform: rotate(4deg) translateY(-.5rem); }
+#main .page-hero--contact .page-hero-pack--2 { transform: rotate(12deg); }
+@media (prefers-reduced-motion: no-preference) {
+  #main .page-hero--contact .page-hero-pack--0 { animation: contact-pack-left 8s ease-in-out infinite; }
+  #main .page-hero--contact .page-hero-pack--1 { animation: contact-pack-centre 9s ease-in-out -2s infinite; }
+  #main .page-hero--contact .page-hero-pack--2 { animation: contact-pack-right 8.5s ease-in-out -4s infinite; }
+  @keyframes contact-pack-left {
+    0%, 100% { transform: translateY(.4rem) rotate(-12deg); }
+    50% { transform: translateY(-.65rem) rotate(-4deg); }
+  }
+  @keyframes contact-pack-centre {
+    0%, 100% { transform: translateY(-.5rem) rotate(4deg); }
+    50% { transform: translateY(.45rem) rotate(-5deg); }
+  }
+  @keyframes contact-pack-right {
+    0%, 100% { transform: translateY(.4rem) rotate(12deg); }
+    50% { transform: translateY(-.8rem) rotate(3deg); }
+  }
+}
+
+/* About: one food scene leads the story, followed by three product views. */
+#main .about-image-row {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: clamp(.75rem, 2vw, 1.5rem);
+  padding-top: 0;
+}
+#main .about-image-row img {
+  display: block;
+  width: 100%;
+  height: clamp(12rem, 25vw, 19rem);
+  padding: clamp(.75rem, 2vw, 1.5rem);
+  border-radius: 16px;
+  background: #f3f5f6;
+  object-fit: contain;
+}
+#main .about-image-row img:first-child { padding: 0; object-fit: cover; }
+#main .about-image-row img:nth-child(2) { background: #f8edf0; }
+#main .about-image-row img:nth-child(3) { background: #f3f4d9; }
+@media (max-width: 700px) {
+  #main .page-hero--contact .page-hero-art { height: clamp(12rem, 48vw, 18rem); }
+  #main .about-image-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #main .about-image-row img { height: clamp(11rem, 42vw, 16rem); }
+  #main .about-image-row img:first-child { grid-column: 1 / -1; height: clamp(15rem, 58vw, 21rem); }
+}

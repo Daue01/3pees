@@ -1,38 +1,41 @@
 import * as THREE from "./vendor/three.module.js";
 
-const rows = [6, 6, 7, 6];
-const shelfTop = [1.55, 0.2, -1.15, -2.5];
-const shelfDepth = [-1.55, -1.05, -0.55, -0.05];
+const AUTOPLAY_DELAY = 7600;
+const SWIPE_THRESHOLD = 48;
 
-function makeShelf(scene, count, top, depth) {
-  const width = Math.max(5.8, count * 1.25 + 1.1);
-  const height = 0.32;
-  const side = new THREE.MeshStandardMaterial({ color: "#e7f1f0", roughness: 0.62 });
-  const topMaterial = new THREE.MeshStandardMaterial({ color: "#fffefd", roughness: 0.5 });
-  const shelf = new THREE.Mesh(
-    new THREE.BoxGeometry(width, height, 1.85),
-    [side, side, topMaterial, side, side, side],
-  );
-  shelf.position.set(0, top - height / 2, depth);
-  shelf.castShadow = false;
-  shelf.receiveShadow = false;
-  scene.add(shelf);
+export function mountProductStage(host, frames) {
+  if (!host || !Array.isArray(frames) || frames.length !== 3) return;
+  if (frames.some((frame) => !Array.isArray(frame.products) || frame.products.length !== 3)) return;
 
-  const front = new THREE.Mesh(
-    new THREE.BoxGeometry(width - 0.06, 0.055, 0.035),
-    new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35 }),
-  );
-  front.position.set(0, top - height + 0.01, depth + 0.94);
-  scene.add(front);
-}
-
-export function mountProductStage(host, products) {
-  if (!host || !Array.isArray(products) || !products.length) return;
-
+  const gsap = globalThis.gsap;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = host.querySelector("canvas");
-  if (!canvas) return;
+  const cardLayer = host.querySelector("[data-showcase-products]");
+  const cards = cardLayer ? [...cardLayer.querySelectorAll("[data-stage-pack]")] : [];
+  const controls = host.parentElement?.querySelector(".hero-showcase-controls");
+  const status = controls?.querySelector("[data-showcase-status]");
+  const dots = controls ? [...controls.querySelectorAll("[data-showcase-frame]")] : [];
+  const toggle = controls?.querySelector("[data-showcase-toggle]");
+  const toggleLabel = toggle?.querySelector("[data-showcase-toggle-label]");
+  if (!canvas || cards.length !== 3 || dots.length !== frames.length) return;
 
-  let renderer;
+  let renderer = null;
+  let scene = null;
+  let camera = null;
+  let stage = null;
+  let visible = true;
+  let disposed = false;
+  let active = 0;
+  let transition = null;
+  let autoTimer = null;
+  let fallbackTransitionTimer = null;
+  let cardFloats = [];
+  let parallaxX = null;
+  let parallaxY = null;
+  let swipeStart = null;
+  let suppressClick = false;
+  let userPaused = false;
+
   try {
     renderer = new THREE.WebGLRenderer({
       canvas,
@@ -40,227 +43,388 @@ export function mountProductStage(host, products) {
       antialias: true,
       powerPreference: "low-power",
     });
-  } catch {
-    host.classList.add("is-fallback");
-    return;
-  }
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
+    camera.position.set(0, 0.08, 8.2);
+    camera.lookAt(0, -0.2, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setClearColor(0x000000, 0);
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-  camera.position.set(0, 0.9, 13);
-  camera.lookAt(0, -0.25, 0);
+    scene.add(new THREE.HemisphereLight(0xfffdf5, 0x8c9a82, 1.8));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
+    keyLight.position.set(-2.5, 4, 6);
+    scene.add(keyLight);
 
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
-  renderer.setClearColor(0x000000, 0);
-
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8bb9b7, 2.1));
-  const keyLight = new THREE.DirectionalLight(0xffffff, 2.6);
-  keyLight.position.set(-3, 7, 10);
-  scene.add(keyLight);
-
-  const display = new THREE.Group();
-  scene.add(display);
-
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(3.8, 0.035, 8, 96),
-    new THREE.MeshBasicMaterial({ color: "#f3b84a", transparent: true, opacity: 0.48 }),
-  );
-  ring.scale.set(1.2, 0.64, 1);
-  ring.position.set(0, -0.22, -2.25);
-  ring.rotation.z = -0.16;
-  display.add(ring);
-
-  const secondRing = new THREE.Mesh(
-    new THREE.TorusGeometry(2.7, 0.022, 8, 80),
-    new THREE.MeshBasicMaterial({ color: "#f28d80", transparent: true, opacity: 0.37 }),
-  );
-  secondRing.scale.set(1.16, 0.68, 1);
-  secondRing.position.set(0.15, 0.08, -2.55);
-  secondRing.rotation.z = 0.18;
-  display.add(secondRing);
-
-  const sparkles = [];
-  [
-    [-4.45, 2.55, "#f0b63c"],
-    [4.48, 2.05, "#f28d80"],
-    [-4.72, -1.58, "#ef8b7c"],
-    [4.48, -2.35, "#e7ad36"],
-  ].forEach(([x, y, color], index) => {
-    const sparkle = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(index % 2 ? 0.16 : 0.12, 0),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.05 }),
-    );
-    sparkle.position.set(x, y, -0.45);
-    sparkle.rotation.set(index * 0.3, index * 0.45, index * 0.2);
-    display.add(sparkle);
-    sparkles.push(sparkle);
-  });
-
-  const offsets = [];
-  let productStart = 0;
-  rows.forEach((count, row) => {
-    makeShelf(display, count, shelfTop[row], shelfDepth[row]);
-    for (let column = 0; column < count && productStart < products.length; column += 1) {
-      offsets.push({
-        product: products[productStart],
-        row,
-        column,
-        count,
-        x: (column - (count - 1) / 2) * 1.25,
-      });
-      productStart += 1;
-    }
-  });
-
-  // Any products beyond the display's normal 25 slots continue on a fifth row.
-  for (; productStart < products.length; productStart += 1) {
-    const index = productStart - 25;
-    offsets.push({
-      product: products[productStart],
-      row: 3,
-      column: index,
-      count: products.length - 25,
-      x: (index - (products.length - 26) / 2) * 1.05,
+    stage = new THREE.Group();
+    scene.add(stage);
+    [-4.2, 0, 4.2].forEach((x, index) => {
+      const platform = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.9, 0.98, 0.13, 56),
+        new THREE.MeshStandardMaterial({
+          color: index === 1 ? "#eee4d1" : "#e9e1d2",
+          roughness: 0.82,
+          metalness: 0,
+        }),
+      );
+      platform.position.set(x, -1.57, -0.42);
+      stage.add(platform);
     });
+  } catch {
+    host.classList.add("is-2d");
+    renderer = null;
   }
 
-  const loaders = new THREE.TextureLoader();
-  const productGroups = [];
-  let settled = 0;
-  let loadedTextures = 0;
-  const settle = (loaded = false) => {
-    settled += 1;
-    if (loaded) loadedTextures += 1;
-    if (settled >= offsets.length) {
-      host.classList.add(loadedTextures ? "is-ready" : "is-fallback");
+  const render = () => {
+    if (!disposed && renderer && scene && camera && visible && !document.hidden) {
+      renderer.render(scene, camera);
     }
   };
 
-  offsets.forEach(({ product, row, x }, index) => {
-    const group = new THREE.Group();
-    const ground = new THREE.Mesh(
-      new THREE.CircleGeometry(0.46, 24),
-      new THREE.MeshBasicMaterial({ color: "#236164", transparent: true, opacity: 0.12, depthWrite: false }),
-    );
-    ground.scale.set(1.12, 0.22, 1);
-    ground.position.set(x, shelfTop[row] + 0.045, shelfDepth[row] + 0.45);
-    display.add(ground);
-    group.position.set(x, shelfTop[row] + 0.68, shelfDepth[row] + 0.63);
-    group.rotation.y = ((index % 5) - 2) * 0.045;
-    group.rotation.z = ((index % 4) - 1.5) * 0.018;
-    display.add(group);
+  const clearAutoAdvance = () => {
+    window.clearTimeout(autoTimer);
+    autoTimer = null;
+  };
 
-    productGroups.push({ group, baseY: group.position.y, phase: index * 0.62 });
-    loaders.load(
-      product.image,
-      (texture) => {
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-        const material = new THREE.MeshBasicMaterial({
-          map: texture,
-          transparent: true,
-          alphaTest: 0.015,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          toneMapped: false,
-        });
-        const pack = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.38), material);
-        pack.renderOrder = row * 10 + columnOrder(index, row);
-        pack.userData.label = product.name;
-        group.add(pack);
-        settle(true);
-      },
-      undefined,
-      () => settle(),
+  const hasPointerInteraction = () => host.matches(":hover") || Boolean(controls?.matches(":hover"));
+  const hasKeyboardFocus = () => host.matches(":focus-within") || Boolean(controls?.matches(":focus-within"));
+  const canAutoAdvance = () => !disposed
+    && !userPaused
+    && !reducedMotion.matches
+    && visible
+    && !document.hidden
+    && !hasPointerInteraction()
+    && !hasKeyboardFocus();
+
+  const updateControls = () => {
+    dots.forEach((dot, index) => {
+      const selected = index === active;
+      dot.setAttribute("aria-pressed", String(selected));
+      if (selected) dot.setAttribute("aria-current", "true");
+      else dot.removeAttribute("aria-current");
+      dot.setAttribute("aria-label", `Show scene ${index + 1}: ${frames[index].title}`);
+    });
+    if (status) status.textContent = `${String(active + 1).padStart(2, "0")} / ${String(frames.length).padStart(2, "0")} · ${frames[active].title}`;
+  };
+
+  const updateToggle = () => {
+    if (!toggle) return;
+    const reduced = reducedMotion.matches;
+    toggle.disabled = reduced;
+    toggle.setAttribute("aria-pressed", String(userPaused || reduced));
+    toggle.setAttribute(
+      "aria-label",
+      reduced
+        ? "Automatic carousel rotation is off because reduced motion is enabled"
+        : userPaused
+          ? "Resume automatic carousel rotation"
+          : "Pause automatic carousel rotation",
     );
-  });
+    if (toggleLabel) toggleLabel.textContent = userPaused || reduced ? "Play" : "Pause";
+  };
+
+  const updateRotationState = () => {
+    const running = canAutoAdvance();
+    controls?.setAttribute("data-rotation", running ? "running" : "paused");
+    dots.forEach((dot, index) => dot.classList.toggle("is-running", running && index === active));
+    updateToggle();
+  };
+
+  const scheduleAdvance = () => {
+    clearAutoAdvance();
+    updateRotationState();
+    if (!canAutoAdvance()) return;
+    autoTimer = window.setTimeout(() => {
+      autoTimer = null;
+      switchFrame(active + 1);
+    }, AUTOPLAY_DELAY);
+  };
+
+  const applyFrame = (index) => {
+    frames[index].products.forEach((product, slot) => {
+      const card = cards[slot];
+      const image = card.querySelector("img");
+      const role = card.querySelector(".showcase-pack-role");
+      const name = card.querySelector(".showcase-pack-name");
+      card.href = `product.html?id=${encodeURIComponent(product.id)}`;
+      card.setAttribute("aria-label", `Explore ${product.name}`);
+      card.dataset.productId = product.id;
+      if (image) {
+        image.src = product.image;
+        image.alt = "";
+        image.decoding = "async";
+      }
+      if (role) role.textContent = product.role;
+      if (name) name.textContent = product.name;
+    });
+    active = index;
+    updateControls();
+    render();
+  };
+
+  const stopCardFloats = () => {
+    cardFloats.forEach((tween) => tween.kill());
+    cardFloats = [];
+  };
+
+  const startCardFloats = () => {
+    stopCardFloats();
+    if (!gsap || reducedMotion.matches || !visible || document.hidden || hasPointerInteraction() || hasKeyboardFocus()) return;
+    cards.forEach((card, index) => {
+      cardFloats.push(gsap.to(card, {
+        y: index === 1 ? -2.8 : -1.6,
+        duration: 5.4 + index * 0.35,
+        delay: index * 0.12,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut",
+      }));
+    });
+  };
+
+  function switchFrame(index) {
+    const next = (index + frames.length) % frames.length;
+    clearAutoAdvance();
+    updateRotationState();
+    transition?.kill();
+    window.clearTimeout(fallbackTransitionTimer);
+    fallbackTransitionTimer = null;
+    stopCardFloats();
+    if (gsap) gsap.set(cards, { clearProps: "opacity" });
+
+    if (next === active || disposed) {
+      startCardFloats();
+      scheduleAdvance();
+      return;
+    }
+
+    if (gsap && !reducedMotion.matches) {
+      transition = gsap.timeline({
+        onComplete: () => {
+          startCardFloats();
+          scheduleAdvance();
+        },
+      });
+      transition.to(cards, {
+        opacity: 0,
+        duration: 0.34,
+        stagger: 0.035,
+        ease: "sine.inOut",
+      }, 0);
+      transition.call(() => applyFrame(next), null, 0.36);
+      transition.fromTo(
+        cards,
+        { opacity: 0 },
+        { opacity: 1, duration: 0.52, stagger: 0.045, ease: "sine.inOut" },
+        0.37,
+      );
+      return;
+    }
+
+    if (reducedMotion.matches) {
+      applyFrame(next);
+      scheduleAdvance();
+      return;
+    }
+
+    cardLayer.classList.add("is-fading");
+    fallbackTransitionTimer = window.setTimeout(() => {
+      applyFrame(next);
+      window.requestAnimationFrame(() => cardLayer.classList.remove("is-fading"));
+      scheduleAdvance();
+    }, 300);
+  }
 
   const resize = () => {
+    if (!renderer || !camera) return;
     const width = Math.max(1, host.clientWidth);
     const height = Math.max(1, host.clientHeight);
     camera.aspect = width / height;
-    camera.fov = width < 460 ? 36 : 32;
+    camera.fov = width < 520 ? 39 : 34;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
-    renderer.render(scene, camera);
+    render();
   };
 
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let visible = true;
-  let animation = 0;
-  let pointerX = 0;
-  let pointerY = 0;
-  let lastTime = 0;
+  const onPointerMove = (event) => {
+    if (!gsap || !stage || reducedMotion.matches || event.pointerType !== "mouse") return;
+    const bounds = host.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+    const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+    parallaxX ||= gsap.quickTo(stage.rotation, "y", { duration: 0.7, ease: "power2.out" });
+    parallaxY ||= gsap.quickTo(stage.rotation, "x", { duration: 0.7, ease: "power2.out" });
+    parallaxX(x * 0.035);
+    parallaxY(-y * 0.025);
+  };
 
-  const render = (time = 0) => {
-    if (!visible || document.hidden) return;
-    const delta = Math.min((time - lastTime) / 1000, 0.05);
-    lastTime = time;
-    if (!reduced.matches) {
-      display.rotation.y += (pointerX * 0.055 - display.rotation.y) * 0.035;
-      display.rotation.x += (pointerY * 0.035 - display.rotation.x) * 0.035;
-      productGroups.forEach(({ group, baseY, phase }) => {
-        const t = time / 1000 + phase;
-        group.position.y = baseY + Math.sin(t * 0.8) * 0.045;
-        group.rotation.y += (Math.sin(t * 0.52) * 0.065 - group.rotation.y) * Math.max(delta, 0.01) * 1.7;
-      });
-      ring.rotation.z = -0.16 + Math.sin(time / 10000) * 0.035;
-      secondRing.rotation.z = 0.18 - Math.sin(time / 12000) * 0.03;
-      sparkles.forEach((sparkle, index) => {
-        sparkle.rotation.x += 0.003 + index * 0.0003;
-        sparkle.rotation.y += 0.004 + index * 0.0002;
-        sparkle.position.y = [2.55, 2.05, -1.58, -2.35][index] + Math.sin(time / 1000 + index) * 0.055;
-      });
+  const onStagePointerEnter = () => {
+    clearAutoAdvance();
+    stopCardFloats();
+    updateRotationState();
+  };
+
+  const onStagePointerLeave = () => {
+    parallaxX?.(0);
+    parallaxY?.(0);
+    startCardFloats();
+    scheduleAdvance();
+  };
+
+  const onFocusIn = () => {
+    clearAutoAdvance();
+    stopCardFloats();
+    updateRotationState();
+  };
+
+  const onFocusOut = () => {
+    window.setTimeout(() => {
+      if (hasKeyboardFocus()) return;
+      startCardFloats();
+      scheduleAdvance();
+    }, 0);
+  };
+
+  cards.forEach((card) => {
+    card.addEventListener("pointerenter", () => {
+      if (gsap && !reducedMotion.matches) {
+        gsap.to(card, { y: -5, scale: 1.02, duration: 0.28, ease: "power2.out", overwrite: true });
+      }
+    });
+    card.addEventListener("pointerleave", () => {
+      if (gsap && !reducedMotion.matches) {
+        gsap.to(card, { y: 0, scale: 1, duration: 0.3, ease: "power2.out", overwrite: true });
+      }
+    });
+  });
+
+  controls?.querySelector("[data-showcase-prev]")?.addEventListener("click", () => switchFrame(active - 1));
+  controls?.querySelector("[data-showcase-next]")?.addEventListener("click", () => switchFrame(active + 1));
+  dots.forEach((dot) => dot.addEventListener("click", () => switchFrame(Number(dot.dataset.showcaseFrame))));
+  toggle?.addEventListener("click", () => {
+    userPaused = !userPaused;
+    updateToggle();
+    if (userPaused) {
+      clearAutoAdvance();
+      stopCardFloats();
+      transition?.pause();
+    } else {
+      transition?.resume();
+      startCardFloats();
+      scheduleAdvance();
     }
-    renderer.render(scene, camera);
-    if (!reduced.matches) animation = requestAnimationFrame(render);
-  };
+    updateRotationState();
+  });
+  controls?.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") { event.preventDefault(); switchFrame(active - 1); }
+    if (event.key === "ArrowRight") { event.preventDefault(); switchFrame(active + 1); }
+  });
 
-  const start = () => {
-    cancelAnimationFrame(animation);
-    if (!visible || document.hidden) return;
-    if (reduced.matches) {
-      renderer.render(scene, camera);
-      return;
-    }
-    lastTime = 0;
-    animation = requestAnimationFrame(render);
-  };
+  host.addEventListener("pointerenter", onStagePointerEnter, { passive: true });
+  host.addEventListener("pointerleave", onStagePointerLeave, { passive: true });
+  host.addEventListener("pointermove", onPointerMove, { passive: true });
+  controls?.addEventListener("pointerenter", onStagePointerEnter, { passive: true });
+  controls?.addEventListener("pointerleave", onStagePointerLeave, { passive: true });
+  host.addEventListener("focusin", onFocusIn);
+  host.addEventListener("focusout", onFocusOut);
+  controls?.addEventListener("focusin", onFocusIn);
+  controls?.addEventListener("focusout", onFocusOut);
+
+  host.addEventListener("pointerdown", (event) => {
+    swipeStart = event.clientX;
+  }, { passive: true });
+  host.addEventListener("pointerup", (event) => {
+    if (swipeStart === null) return;
+    const distance = event.clientX - swipeStart;
+    swipeStart = null;
+    if (Math.abs(distance) <= SWIPE_THRESHOLD) return;
+    suppressClick = true;
+    window.setTimeout(() => { suppressClick = false; }, 0);
+    switchFrame(active + (distance < 0 ? 1 : -1));
+  }, { passive: true });
+  host.addEventListener("pointercancel", () => { swipeStart = null; }, { passive: true });
+  host.addEventListener("click", (event) => {
+    if (!suppressClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+    suppressClick = false;
+  }, true);
 
   const observer = "IntersectionObserver" in window
     ? new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting;
-        if (visible) start();
-        else cancelAnimationFrame(animation);
-      }, { threshold: 0.05 })
+        if (visible) {
+          render();
+          startCardFloats();
+          scheduleAdvance();
+        } else {
+          clearAutoAdvance();
+          stopCardFloats();
+          updateRotationState();
+        }
+      }, { threshold: 0.12 })
     : null;
   observer?.observe(host);
   const resizeObserver = "ResizeObserver" in window ? new ResizeObserver(resize) : null;
   resizeObserver?.observe(host);
   if (!resizeObserver) window.addEventListener("resize", resize, { passive: true });
-  document.addEventListener("visibilitychange", start);
-  reduced.addEventListener?.("change", start);
-  host.addEventListener("pointermove", (event) => {
-    const bounds = host.getBoundingClientRect();
-    pointerX = (event.clientX - bounds.left) / bounds.width - 0.5;
-    pointerY = (event.clientY - bounds.top) / bounds.height - 0.5;
-  }, { passive: true });
-  host.addEventListener("pointerleave", () => {
-    pointerX = 0;
-    pointerY = 0;
-  }, { passive: true });
-  window.addEventListener("pagehide", () => {
-    cancelAnimationFrame(animation);
+
+  const onVisibility = () => {
+    if (document.hidden) {
+      clearAutoAdvance();
+      stopCardFloats();
+      updateRotationState();
+    } else {
+      render();
+      startCardFloats();
+      scheduleAdvance();
+    }
+  };
+  const onMotionPreference = (event) => {
+    if (event.matches) {
+      clearAutoAdvance();
+      transition?.kill();
+      transition = null;
+      window.clearTimeout(fallbackTransitionTimer);
+      fallbackTransitionTimer = null;
+      cardLayer.classList.remove("is-fading");
+      stopCardFloats();
+      if (gsap) gsap.set(cards, { clearProps: "all" });
+      stage?.rotation.set(0, 0, 0);
+    } else {
+      startCardFloats();
+      scheduleAdvance();
+    }
+    updateRotationState();
+  };
+  document.addEventListener("visibilitychange", onVisibility);
+  reducedMotion.addEventListener?.("change", onMotionPreference);
+
+  const cleanup = () => {
+    disposed = true;
+    clearAutoAdvance();
+    transition?.kill();
+    window.clearTimeout(fallbackTransitionTimer);
+    stopCardFloats();
     observer?.disconnect();
     resizeObserver?.disconnect();
-    renderer.dispose();
-  }, { once: true });
+    window.removeEventListener("resize", resize);
+    document.removeEventListener("visibilitychange", onVisibility);
+    reducedMotion.removeEventListener?.("change", onMotionPreference);
+    if (renderer) {
+      scene?.traverse((object) => {
+        object.geometry?.dispose();
+        if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+        else object.material?.dispose();
+      });
+      renderer.dispose();
+    }
+  };
+  window.addEventListener("pagehide", cleanup, { once: true });
 
+  applyFrame(0);
+  updateToggle();
   resize();
-  start();
-}
-
-function columnOrder(index, row) {
-  return row * 10 + index;
+  startCardFloats();
+  scheduleAdvance();
+  if (gsap && renderer) gsap.ticker.add(render);
 }

@@ -57,6 +57,8 @@ if (orderColumns.size) {
   );
 }
 
+sql.exec(fs.readFileSync(path.join(dbDir, "0003_document_prices.sql"), "utf8"));
+
 // D1 Database Interface
 function statement(query, args = []) {
   return {
@@ -318,7 +320,7 @@ for (const e of fs.readdirSync(root, { withFileTypes: true })) {
   if (e.isFile() && e.name.endsWith(".html")) assetsSet.add("/" + e.name);
 }
 
-const env = { DB, BUCKET, PAYSTACK_SECRET_KEY: process.env.PAYSTACK_SECRET_KEY };
+const env = { DB, BUCKET, PAYSTACK_PUBLIC_KEY: process.env.PAYSTACK_PUBLIC_KEY, PAYSTACK_WEBHOOK_SECRET: process.env.PAYSTACK_WEBHOOK_SECRET, PAYSTACK_SECRET_KEY: process.env.PAYSTACK_SECRET_KEY };
 
 // 3. HTTP Server
 const server = http.createServer(async (req, res) => {

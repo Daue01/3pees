@@ -121,6 +121,7 @@ const briefProducts = catalogueBrief.families.flatMap(({ variants, ...family }) 
 );
 const briefIds = new Set(briefProducts.map(({ id }) => id));
 const legacyIds = new Set(catalogueBrief.legacyIds);
+const approvedById = new Map(briefProducts.map(product => [product.id, product]));
 
 function bundledProductImage(image, assets) {
   return /^(images|assets)\//.test(image || "") && assets.has("/" + image);
@@ -137,11 +138,9 @@ function catalogueProducts(rows, assets) {
       || /^\/media\/[a-f0-9-]{36}$/.test(savedImage);
     return [{
       ...brief,
-      name: published ? stored.name : brief.name,
-      category: published ? stored.category : brief.category,
-      size: published ? stored.size : brief.size,
-      price: published ? stored.price / 100 : brief.price,
+      price: brief.price,
       stock: published ? stored.stock : 0,
+      created_at: published ? stored.created_at : null,
       ingredients: published ? stored.ingredients : (brief.ingredients || ""),
       image: validSavedImage
         ? savedImage
@@ -154,6 +153,10 @@ function catalogueProducts(rows, assets) {
     .filter(({ id, status }) => status === "published" && !briefIds.has(id) && !legacyIds.has(id))
     .map((row) => ({ ...pubProduct(row), pricePending: row.price === 0 }));
   return [...approved, ...otherPublished];
+}
+function paymentsEnabled(env) {
+  const mode = /^pk_(test|live)_/.exec(env.PAYSTACK_PUBLIC_KEY || "")?.[1];
+  return Boolean(mode && env.PAYSTACK_SECRET_KEY?.startsWith("sk_" + mode + "_"));
 }
 const pubOrder = (o) => ({
   ...o,
@@ -190,32 +193,12 @@ function secureEqual(a, b) {
 }
 async function markPaystackPaid(db, order, actor, reference) {
   const t = now();
-  const result = await db
-    .prepare(
-      "UPDATE orders SET payment_status='paid',updated_at=? WHERE id=? AND payment_provider='paystack' AND payment_status='unpaid'",
-    )
-    .bind(t, order.id)
-    .run();
-  if (result.meta.changes) {
-    await db.batch([
-      db
-        .prepare(
-          "UPDATE payment_attempts SET status='success' WHERE reference=? AND order_id=? AND provider='paystack'",
-        )
-        .bind(reference, order.id),
-      db
-        .prepare(
-          "INSERT INTO order_events(id,order_id,status,note,created_at) VALUES(?,?,?,?,?)",
-        )
-        .bind(uuid(), order.id, order.status, "Paystack payment verified.", t),
-      db
-        .prepare(
-          "INSERT INTO audit(id,user_id,action,record_id,created_at) VALUES(?,?,?,?,?)",
-        )
-        .bind(uuid(), actor, "paystack_payment_verified", order.id, t),
-    ]);
-    return true;
-  }
+  await db.batch([
+    db.prepare("UPDATE orders SET payment_status='paid',payment_reference=?,updated_at=? WHERE id=? AND payment_provider='paystack' AND payment_status='unpaid'").bind(reference,t,order.id),
+    db.prepare("UPDATE payment_attempts SET status='success' WHERE reference=? AND order_id=?").bind(reference,order.id),
+    db.prepare("INSERT OR IGNORE INTO order_events(id,order_id,status,note,created_at) VALUES(?,?,?,?,?)").bind("paid:"+order.id,order.id,order.status,"Paystack payment verified.",t),
+    db.prepare("INSERT OR IGNORE INTO audit(id,user_id,action,record_id,created_at) VALUES(?,?,?,?,?)").bind("paystack:"+reference,actor,"paystack_payment_verified",order.id,t),
+  ]);
   const current = await db
     .prepare("SELECT payment_status FROM orders WHERE id=?")
     .bind(order.id)
@@ -365,53 +348,21 @@ async function route(req, env, assets) {
       fail(400, "The order total is too small to pay online.");
     if (order.payment_provider && order.payment_provider !== "paystack")
       fail(409, "This order uses a different payment method.");
-    const reference = "3P-" + crypto.randomUUID().replaceAll("-", ""),
-      callback = new URL("/checkout.html?payment=paystack", url).toString();
-    let initialized;
-    try {
-      const response = await fetch("https://api.paystack.co/transaction/initialize", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + env.PAYSTACK_SECRET_KEY,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: order.email,
-          amount: String(order.subtotal),
-          currency: "NGN",
-          reference,
-          callback_url: callback,
-          metadata: { order_id: order.id },
-        }),
-        signal: AbortSignal.timeout(12000),
-      });
-      initialized = await response.json();
-      if (!response.ok || !initialized.status || !initialized.data?.authorization_url)
-        fail(502, "Paystack could not start the payment. Please try again.");
-    } catch (error) {
-      if (error instanceof Problem) throw error;
-      fail(502, "Paystack is unavailable right now. Please try again.");
-    }
-    const createdAt = now(),
-      saved = await db.batch([
-        db
-          .prepare(
-            "INSERT INTO payment_attempts(reference,order_id,provider,status,created_at) SELECT ?,id,'paystack','initialized',? FROM orders WHERE id=? AND user_id=? AND payment_status='unpaid' AND status!='cancelled'",
-          )
-          .bind(reference, createdAt, id, uid),
-        db
-          .prepare(
-            "UPDATE orders SET payment_provider='paystack',payment_reference=?,updated_at=? WHERE id=? AND user_id=? AND payment_status='unpaid' AND status!='cancelled' AND EXISTS(SELECT 1 FROM payment_attempts WHERE reference=? AND order_id=orders.id)",
-          )
-          .bind(reference, createdAt, id, uid, reference),
-      ]);
-    if (!saved[1].meta.changes)
-      fail(409, "The order changed while payment was starting. Please retry.");
-    return json({
-      authorization_url: initialized.data.authorization_url,
-      reference,
-      order_id: id,
-    });
+    if (!paymentsEnabled(env)) fail(503, "Online payment is not configured yet.");
+    // Reserve one reference before opening Inline. Conditional SQL also covers concurrent retries.
+    const candidate = "3P-" + crypto.randomUUID().replaceAll("-", "");
+    const t = now();
+    await db.batch([
+      db.prepare("UPDATE orders SET payment_provider='paystack',payment_reference=?,updated_at=? WHERE id=? AND payment_status='unpaid' AND status!='cancelled' AND (payment_reference='' OR EXISTS (SELECT 1 FROM payment_attempts WHERE reference=orders.payment_reference AND status IN ('failed','abandoned')))")
+        .bind(candidate, t, id),
+      db.prepare("INSERT OR IGNORE INTO payment_attempts(reference,order_id,provider,status,created_at) SELECT payment_reference,id,'paystack','initialized',? FROM orders WHERE id=? AND payment_reference=?")
+        .bind(t, id, candidate),
+    ]);
+    const active = await db.prepare("SELECT * FROM orders WHERE id=?").bind(id).first();
+    if (active.payment_status === "paid") return json({ paid: true, order_id: id });
+    if (active.status === "cancelled") fail(409, "This order was cancelled.");
+    return json({ public_key: env.PAYSTACK_PUBLIC_KEY, amount: active.subtotal,
+      email: active.email, currency: "NGN", reference: active.payment_reference, order_id: id });
   }
   if (path === "/api/payments/paystack/verify" && method === "GET") {
     const uid = user(req),
@@ -448,8 +399,11 @@ async function route(req, env, assets) {
     const charge = verified.data;
     if (charge.reference !== reference)
       fail(409, "The payment reference did not match this order.");
-    if (charge.status !== "success")
+    if (charge.status !== "success") {
+      if (["failed", "abandoned"].includes(charge.status))
+        await db.prepare("UPDATE payment_attempts SET status=? WHERE reference=? AND status!='success'").bind(charge.status, reference).run();
       return json({ paid: false, order_id: order.id, status: charge.status });
+    }
     if (
       charge.currency !== "NGN" ||
       charge.amount !== order.subtotal ||
@@ -462,11 +416,25 @@ async function route(req, env, assets) {
   }
   if (path === "/api/payments/paystack/webhook" && method === "POST") {
     if (!env.PAYSTACK_SECRET_KEY) fail(503, "Payment webhook is not configured.");
-    const raw = await limitedBody(req, 40000),
-      signature = req.headers.get("x-paystack-signature") || "",
-      expected = await hmacSha512Hex(env.PAYSTACK_SECRET_KEY, raw);
-    if (!secureEqual(signature.toLowerCase(), expected))
-      fail(401, "Payment signature is invalid.");
+    const raw = await limitedBody(req, 40000);
+    const header = req.headers.get("paystack-signature");
+    let valid = false;
+    if (env.PAYSTACK_WEBHOOK_SECRET) {
+      const fields = (header || "").split(",").map(part => part.trim());
+      const times = fields.filter(part => /^t=\d+$/.test(part));
+      const time = times[0]?.slice(2);
+      if (times.length === 1 && Math.abs(Date.now() / 1000 - Number(time)) <= 300) {
+        const prefix = new TextEncoder().encode(time + ".");
+        const signed = new Uint8Array(prefix.length + raw.byteLength);
+        signed.set(prefix); signed.set(new Uint8Array(raw), prefix.length);
+        const expected = await hmacSha512Hex(env.PAYSTACK_WEBHOOK_SECRET, signed);
+        valid = fields.some(field => /^v1=whk_[^:]+:[a-f0-9]{128}$/.test(field) && secureEqual(field.split(":")[1], expected));
+      }
+    } else {
+      const expected = await hmacSha512Hex(env.PAYSTACK_SECRET_KEY, raw);
+      valid = secureEqual(req.headers.get("x-paystack-signature") || "", expected);
+    }
+    if (!valid) fail(401, "Payment signature is invalid.");
     let event;
     try {
       event = JSON.parse(new TextDecoder().decode(raw));
@@ -561,7 +529,7 @@ async function route(req, env, assets) {
     const ids = [...briefIds];
     const { results } = await db
       .prepare(
-        `SELECT id,name,category,size,price,stock,image,description,ingredients,storage,status FROM products
+        `SELECT id,name,category,size,price,stock,image,description,ingredients,storage,status,created_at FROM products
          WHERE id IN (${ids.map(() => "?").join(",")})
             OR id IN (SELECT id FROM products WHERE status='published' ORDER BY created_at,id LIMIT 1000)
          ORDER BY created_at,id`,
@@ -570,7 +538,7 @@ async function route(req, env, assets) {
       .all();
     return json({
       products: catalogueProducts(results, assets),
-      onlinePayment: Boolean(env.PAYSTACK_SECRET_KEY),
+      onlinePayment: paymentsEnabled(env),
     });
   }
   if (path === "/api/admin/products" && method === "GET") {
@@ -586,30 +554,7 @@ async function route(req, env, assets) {
       .prepare("SELECT count(*) AS n FROM products")
       .first();
     if (count.n) fail(409, "Import is available only for an empty catalogue.");
-    const t = now();
-    await db.batch(
-      seed.map((p) =>
-        db
-          .prepare(
-            "INSERT INTO products(id,name,category,size,price,stock,image,description,ingredients,storage,status,created_at,updated_at) VALUES(?,?,?,?,?,0,?,?,?,?,'draft',?,?)",
-          )
-          .bind(
-            p.id,
-            p.name,
-            p.category,
-            p.size,
-            p.price * 100,
-            "images/" + p.image + ".jpg",
-            p.desc,
-            p.ingredients,
-            p.storage,
-            t,
-            t,
-          ),
-      ),
-    );
-    await audit(db, user(req), "import_draft_catalogue", "catalogue");
-    return json({ ok: true, count: seed.length });
+    return json(await importSupplied(db, user(req), assets));
   }
   if (path === "/api/admin/products" && method === "POST") {
     const b = await body(req),
@@ -803,7 +748,7 @@ async function route(req, env, assets) {
         {
           duplicate: true,
           id: previous.order_id,
-          onlinePayment: Boolean(env.PAYSTACK_SECRET_KEY),
+          onlinePayment: paymentsEnabled(env),
           message:
             "This order was already submitted. Please contact the store if you lost your tracking link.",
         },
@@ -834,11 +779,17 @@ async function route(req, env, assets) {
         .prepare("SELECT * FROM products WHERE id=? AND status='published'")
         .bind(id)
         .first();
-      if (!p || p.stock < quantity)
+      const approved = approvedById.get(id);
+      if (!p || p.stock < quantity || (!approved && (legacyIds.has(id) || p.price <= 0)))
         fail(
           409,
           "A product is unavailable or has insufficient stock. Please review your basket.",
         );
+      if (approved) {
+        p.price = currency(approved.price);
+        p.name = approved.name;
+        p.size = approved.size;
+      }
       if (!Number.isFinite(i.price) || Math.round(i.price * 100) !== p.price)
         fail(
           409,
@@ -914,7 +865,7 @@ async function route(req, env, assets) {
       {
         id,
         token,
-        onlinePayment: Boolean(env.PAYSTACK_SECRET_KEY),
+        onlinePayment: paymentsEnabled(env),
         subtotal: subtotal / 100,
         status: "new",
         payment_status: "unpaid",
@@ -1048,6 +999,8 @@ async function route(req, env, assets) {
           409,
           "Choose the next fulfilment step, or cancel before dispatch.",
         );
+      if (o.payment_provider === "paystack" && (payment !== o.payment_status || (b.payment_reference && b.payment_reference !== o.payment_reference)))
+        fail(409, "Paystack confirms this payment automatically.");
       if (o.payment_status === "paid" && payment === "unpaid")
         fail(409, "Paid orders cannot be reset to unpaid here.");
       const reference = str(

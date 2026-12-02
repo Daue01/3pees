@@ -1,4 +1,15 @@
 "use strict";
+// Load web fonts after the first paint so their remote stylesheet cannot delay page content.
+(() => {
+  const loadFonts = () => {
+    const fonts = document.createElement("link");
+    fonts.rel = "stylesheet";
+    fonts.href = "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap";
+    document.head.append(fonts);
+  };
+  if ("requestIdleCallback" in window) window.requestIdleCallback(loadFonts, { timeout: 2500 });
+  else window.setTimeout(loadFonts, 1200);
+})();
 // Keep the compact navigation usable with keyboard and touch input.
 (() => {
   const closeMenu = () => {

@@ -54,9 +54,10 @@ The server automatically initializes SQLite in `.data/store.db`, seeds sample ca
 
 The checkout sends the product subtotal to Paystack in NGN. The secret key is read only by the backend.
 
-For local testing, set a Paystack test secret before starting the server:
+For local testing, configure matching Paystack test keys before starting the server:
 
 ```powershell
+$env:PAYSTACK_PUBLIC_KEY = "pk_test_..."
 $env:PAYSTACK_SECRET_KEY = "sk_test_..."
 npm start
 ```
@@ -65,10 +66,11 @@ For a Cloudflare deployment, build first, then run the D1 migration and secret c
 
 ```sh
 wrangler d1 migrations apply threepees-store --remote
+wrangler secret put PAYSTACK_PUBLIC_KEY
 wrangler secret put PAYSTACK_SECRET_KEY
 ```
 
-Configure the Paystack dashboard webhook to call `https://your-domain.example/api/payments/paystack/webhook`. The checkout callback URL is built from the site origin automatically. Never add a Paystack secret key to browser JavaScript or commit it to this repository.
+Configure the Paystack dashboard webhook to call `https://your-domain.example/api/payments/paystack/webhook`. The endpoint must be reachable by Paystack without a visitor login. Set PAYSTACK_WEBHOOK_SECRET when using Paystack’s timestamped signing header. Checkout uses InlineJS v2 with the public key and a server-issued order reference. Never add a Paystack secret key to browser JavaScript or commit it to this repository.
 
 WhatsApp quote links prepare a message for the basket, product, or business quote form. Set `WHATSAPP_BUSINESS_NUMBER` near the top of `js/app.js` to the verified business number in international digits, without `+`, to route directly to the business. Until then, WhatsApp opens its recipient picker with the message prefilled.
 

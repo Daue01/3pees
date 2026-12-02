@@ -6,19 +6,19 @@ globalThis.PRODUCT_SHOWCASE_FRAMES = [
         "id": "oat-flour-500g",
         "name": "Oat Flour",
         "role": "Pantry staple",
-        "image": "assets/oat-flour-500g.webp"
+        "image": "images/oat-flour-500g.webp"
       },
       {
         "id": "frozen-meat-pie-150g",
         "name": "Frozen Meat Pie",
         "role": "Pastry supply",
-        "image": "assets/frozen-meat-pie-150g.webp"
+        "image": "images/frozen-meat-pie-150g.webp"
       },
       {
         "id": "crushed-tomatoes-450g",
         "name": "Crushed Tomatoes",
         "role": "Cooking ingredient",
-        "image": "assets/crushed-tomatoes-450g.webp"
+        "image": "images/crushed-tomatoes-450g.webp"
       }
     ]
   },
@@ -29,19 +29,19 @@ globalThis.PRODUCT_SHOWCASE_FRAMES = [
         "id": "ofada-brown-rice-2kg",
         "name": "Ofada Brown Rice",
         "role": "Pantry staple",
-        "image": "assets/ofada-brown-rice-2kg.webp"
+        "image": "images/ofada-brown-rice-2kg.webp"
       },
       {
         "id": "frozen-beef-samosa-40g",
         "name": "Frozen Beef Samosa",
         "role": "Pastry supply",
-        "image": "assets/frozen-beef-samosa-40g.webp"
+        "image": "images/frozen-beef-samosa-40g.webp"
       },
       {
         "id": "pepper-relish-450g",
         "name": "Pepper Relish",
         "role": "Cooking ingredient",
-        "image": "assets/pepper-relish-450g.webp"
+        "image": "images/pepper-relish-450g.webp"
       }
     ]
   },
@@ -52,19 +52,19 @@ globalThis.PRODUCT_SHOWCASE_FRAMES = [
         "id": "white-flour-2kg",
         "name": "White Flour",
         "role": "Pantry staple",
-        "image": "assets/white-flour-2kg.webp"
+        "image": "images/white-flour-2kg.webp"
       },
       {
         "id": "frozen-vegetable-spring-roll-50g",
         "name": "Frozen Vegetable Spring Roll",
         "role": "Pastry supply",
-        "image": "assets/frozen-vegetable-spring-roll-50g.webp"
+        "image": "images/frozen-vegetable-spring-roll-50g.webp"
       },
       {
         "id": "palm-oil-1l",
         "name": "Palm Oil",
         "role": "Cooking ingredient",
-        "image": "assets/palm-oil-1l.webp"
+        "image": "images/palm-oil-1l.webp"
       }
     ]
   }

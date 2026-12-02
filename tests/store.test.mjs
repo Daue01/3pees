@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 const schema = fs
   .readdirSync("database")
   .filter((f) => f.endsWith(".sql"))
@@ -75,11 +75,12 @@ code = code.replace(
     fs.readFileSync("backend/supplied-samples.json", "utf8") +
     ";",
 );
+code = code.replace(/^import catalogueBrief .+;$/m, () => "const catalogueBrief=" + fs.readFileSync("backend/catalogue-brief.json", "utf8") + ";");
 const { api, mediaResponse } = await import(
   "data:text/javascript;base64," + Buffer.from(code).toString("base64")
 );
 const env = { DB, BUCKET },
-  assets = new Set(["/images/rice.jpg"]);
+  assets = new Set(fs.readdirSync("images").map(name => "/images/" + name));
 function request(
   path,
   { method = "GET", data, auth = "admin", csrf = true, extra = {}, raw } = {},
@@ -111,13 +112,16 @@ await call("/api/admin/products", { auth: null }, 401);
 await call("/api/admin/products", { auth: "customer" }, 403);
 await call("/api/admin/import", { method: "POST", data: {}, csrf: false }, 403);
 assert.equal((await call("/api/session", { auth: "customer" })).admin, false);
+assert.equal(sql.prepare("SELECT count(*) AS n FROM products").get().n, 33);
+// Exercise the admin import path in an empty fixture as well as the migrated one.
+sql.exec("DELETE FROM products");
 await call("/api/admin/import", { method: "POST", data: {} });
-assert.equal((await call("/api/products")).products.length, 0);
+assert.equal((await call("/api/products")).products.length, 33);
 let ps = (await call("/api/admin/products")).products;
-assert.equal(ps.length, 16);
+assert.equal(ps.length, 33);
 assert(ps.every((p) => p.status === "draft" && p.stock === 0));
 await call("/api/admin/import", { method: "POST", data: {} }, 409);
-let p = ps.find((p) => p.id === "ofada-rice");
+let p = ps.find((p) => p.id === "parboiled-rice-1kg");
 const product = {
   ...p,
   status: "published",
@@ -126,7 +130,7 @@ const product = {
 };
 await call("/api/admin/products", { method: "POST", data: product });
 p = (await call("/api/products")).products[0];
-assert.equal(p.price, 4200);
+assert.equal(p.price, 3600);
 assert.equal(p.stock, 3);
 await call("/api/admin/products", { method: "POST", data: product }, 409);
 const orderData = {
@@ -136,7 +140,7 @@ const orderData = {
   address: "Test address",
   area: "Ikeja",
   notes: "No card details",
-  items: [{ id: p.id, quantity: 2, price: 4200 }],
+  items: [{ id: p.id, quantity: 2, price: 3600 }],
 };
 const key = crypto.randomUUID();
 const order = await call(
@@ -149,7 +153,7 @@ const order = await call(
   },
   201,
 );
-assert.equal(order.subtotal, 8400);
+assert.equal(order.subtotal, 7200);
 assert.equal(order.token.length, 64);
 assert.equal((await call("/api/products")).products[0].stock, 1);
 const duplicate = await call("/api/orders", {
@@ -240,10 +244,10 @@ try {
   await DB.batch([
     DB.prepare(
       "INSERT INTO order_items(id,order_id,product_id,name,size,quantity,price) VALUES(?,?,?,?,?,?,?)",
-    ).bind(crypto.randomUUID(), order.id, p.id, "Rice", "1kg", 1, 420000),
+    ).bind(crypto.randomUUID(), order.id, p.id, "Rice", "1kg", 1, 360000),
     DB.prepare(
       "INSERT INTO order_items(id,order_id,product_id,name,size,quantity,price) VALUES(?,?,?,?,?,?,?)",
-    ).bind(crypto.randomUUID(), order.id, p.id, "Rice", "1kg", 20, 420000),
+    ).bind(crypto.randomUUID(), order.id, p.id, "Rice", "1kg", 20, 360000),
   ]);
   assert.fail("batch should fail");
 } catch (e) {
@@ -324,7 +328,7 @@ const o2 = await call(
   {
     method: "POST",
     auth: "customer",
-    data: { ...orderData, items: [{ id: p.id, quantity: 1, price: 4200 }] },
+    data: { ...orderData, items: [{ id: p.id, quantity: 1, price: 3600 }] },
     extra: { "Idempotency-Key": crypto.randomUUID() },
   },
   201,
@@ -384,8 +388,8 @@ const added = await call("/api/admin/import-supplied", {
   method: "POST",
   data: {},
 });
-assert.equal(added.inserted + added.existing, 7);
-assert.equal(added.inserted, 4);
+assert.equal(added.inserted + added.existing, 33);
+assert.equal(added.inserted, 0);
 assert.deepEqual(
   sql
     .prepare("SELECT name,price,stock,status FROM products WHERE id=?")
@@ -398,7 +402,7 @@ const repeat = await call("/api/admin/import-supplied", {
 });
 assert.equal(repeat.inserted, 0);
 assert.equal(
-  sql.prepare("SELECT status FROM products WHERE id='zobo-leaves'").get()
+  sql.prepare("SELECT status FROM products WHERE id='zobo-leaves-150g'").get()
     .status,
   "draft",
 );
@@ -423,7 +427,7 @@ let profileImages = (await call("/api/range-images", { auth: null })).images;
 assert.equal(profileImages.length, 1);
 assert.equal(profileImages[0].profile_id, "dates");
 assert.equal(
-  sql.prepare("SELECT status FROM products WHERE id='dates'").get().status,
+  sql.prepare("SELECT status FROM products WHERE id='whole-dates-250g'").get().status,
   "draft",
 );
 await call(
@@ -441,3 +445,72 @@ assert(sql.prepare("SELECT id FROM media WHERE id=?").get(media.id));
 console.log(
   "PASS: profile-photo authorization, public visibility, independent product drafts, image-use protections and non-destructive removal.",
 );
+
+// Reference checkout, isolated database and simulated gateway. No network or real charges.
+Object.assign(env, {PAYSTACK_PUBLIC_KEY: "pk_test_fixture", PAYSTACK_SECRET_KEY: "sk_test_fixture"});
+const gatewayOrder = await call("/api/orders", {
+  method: "POST", auth: "customer", data: {...orderData, items: [{id:p.id,quantity:1,price:3600}]},
+  extra: {"Idempotency-Key":crypto.randomUUID()}
+}, 201);
+const start = () => call("/api/payments/paystack/initialize", {method:"POST",auth:"customer",data:{id:gatewayOrder.id}});
+const charge = await start();
+assert.equal(charge.amount, 360000);
+assert.equal(charge.public_key, env.PAYSTACK_PUBLIC_KEY);
+assert.equal((await start()).reference, charge.reference);
+const details = {status:"success", reference:charge.reference, currency:"NGN",amount:charge.amount,customer:{email:charge.email}};
+const verifyPath = "/api/payments/paystack/verify?reference=" + charge.reference;
+const nativeFetch = globalThis.fetch;
+try {
+  globalThis.fetch = async () => Response.json({status:true,data:{...details,amount:1}});
+  await call(verifyPath,{auth:"customer"},409);
+  const body = JSON.stringify({event:"charge.success",data:details});
+  const signed = createHmac("sha512",env.PAYSTACK_SECRET_KEY).update(body).digest("hex");
+  const webhook = expected => call("/api/payments/paystack/webhook",{
+    method:"POST",auth:null,csrf:false,raw:body,extra:{"x-paystack-signature":signed}
+  },expected);
+  globalThis.fetch = async () => Response.json({status:true,data:details});
+  assert.equal((await call(verifyPath,{auth:"customer"})).paid,true);
+  await webhook(200);
+  await webhook(200);
+  assert.equal(sql.prepare("SELECT count(*) AS n FROM order_events WHERE id=?").get("paid:"+gatewayOrder.id).n,1);
+} finally { globalThis.fetch = nativeFetch; }
+console.log("PASS: Parboiled Rice checkout, kobo amount, retry reference, verification and webhook reconciliation.");
+
+const custom = await call("/api/admin/products", {
+  method: "POST",
+  data: {
+    name: "Test Snack",
+    category: 4,
+    size: "200g",
+    price: 1250,
+    stock: 2,
+    image: "",
+    description: "Test catalogue product",
+    ingredients: "",
+    storage: "",
+    status: "draft",
+  },
+});
+assert(!(await call("/api/products")).products.some((item) => item.id === custom.id));
+let customRow = (await call("/api/admin/products")).products.find((item) => item.id === custom.id);
+await call("/api/admin/products", {
+  method: "POST",
+  data: { ...customRow, status: "published", original_stock: customRow.stock },
+});
+const customPublic = (await call("/api/products")).products.find((item) => item.id === custom.id);
+assert.equal(customPublic.price, 1250);
+assert.equal(customPublic.stock, 2);
+const customOrder = await call("/api/orders", {
+  method: "POST",
+  auth: "customer",
+  data: { ...orderData, items: [{ id: custom.id, quantity: 1, price: 1250 }] },
+  extra: { "Idempotency-Key": crypto.randomUUID() },
+}, 201);
+assert.equal(customOrder.subtotal, 1250);
+customRow = (await call("/api/admin/products")).products.find((item) => item.id === custom.id);
+await call("/api/admin/products", {
+  method: "POST",
+  data: { ...customRow, status: "archived", original_stock: customRow.stock },
+});
+assert(!(await call("/api/products")).products.some((item) => item.id === custom.id));
+console.log("PASS: a newly created product stays hidden as a draft, can be sold when published, and disappears when archived.");

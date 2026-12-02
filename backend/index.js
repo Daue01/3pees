@@ -30,7 +30,7 @@ export default {
         if (path === "/admin.html" && !(await isAdmin(req))) {
           const signed = !!req.headers.get("oai-authenticated-user-id");
           res = new Response(
-            `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin access | 3PeEs</title><link rel="stylesheet" href="css/styles.css"></head><body><main class="wrap section"><div class="eyebrow">3PeEs administration</div><h1 style="font-size:44px">${signed ? "Access restricted." : "Sign in to manage your store."}</h1><p style="margin:25px 0">${signed ? "This account is not authorized to manage the store. Use the store owner’s account." : "Administrator access requires the store owner’s authenticated account."}</p><a class="btn" target="_top" href="${signed ? "/signout-with-chatgpt?return_to=%2Fadmin.html" : "/signin-with-chatgpt?return_to=%2Fadmin.html"}">${signed ? "Switch account" : "Sign in with ChatGPT"} ↗</a><a class="text-link" href="/" style="margin-left:20px">Back to the shop</a></main></body></html>`,
+            `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin access | 3PeEs</title><link rel="stylesheet" href="css/styles.css"></head><body><main class="wrap section"><div class="eyebrow">3PeEs administration</div><h1 style="font-size:44px">${signed ? "Access restricted." : "Sign in to manage your store."}</h1><p style="margin:25px 0">${signed ? "This account is not authorized to manage the store. Use the store owner’s account." : "Administrator access requires the store owner’s authenticated account."}</p><a class="btn" target="_top" href="${signed ? "/signout-with-chatgpt?return_to=%2Fadmin.html" : "/signin-with-chatgpt?return_to=%2Fadmin.html"}">${signed ? "Switch account" : "Sign in with ChatGPT"}</a><a class="text-link" href="/" style="margin-left:20px">Back to the shop</a></main></body></html>`,
             {
               status: signed ? 403 : 401,
               headers: {
@@ -61,6 +61,8 @@ export default {
       }
       const h = new Headers(res.headers);
       for (const [k, v] of Object.entries(secureHeaders)) h.set(k, v);
+      if (url.pathname === "/checkout.html")
+        h.set("Content-Security-Policy", csp.replace("script-src 'self';", "script-src 'self' https://js.paystack.co; frame-src https://checkout.paystack.com https://*.paystack.co;").replace("connect-src 'self';", "connect-src 'self' https://api.paystack.co https://checkout.paystack.com;"));
       return new Response(res.body, { status: res.status, headers: h });
     } catch (e) {
       console.error("Worker error", e?.message);

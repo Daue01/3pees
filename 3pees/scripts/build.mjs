@@ -39,9 +39,11 @@ let api = read("worker/api.js")
 let auth = read("worker/auth-config.js").replace("export const", "const");
 let worker = read("worker/index.js").replace(
   "// __SERVER_IMPORTS__",
-  auth +
+  () => auth +
     "\nconst suppliedSamples=" +
     read("worker/supplied-samples.json") +
+    ";\nconst catalogueBrief=" +
+    read("worker/catalogue-brief.json") +
     ";\nconst seed=" +
     read("worker/catalogue-seed.json") +
     ";\nconst ASSETS=" +

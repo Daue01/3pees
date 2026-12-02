@@ -14,7 +14,7 @@ Orders: customer checkout submits an unpaid request with validated customer deta
 
 Tracking: `/track.html` accepts an order reference and a 256-bit private key. Confirmation links put the key in the URL fragment so it is not sent in the URL to server logs; the tracking page removes the fragment after reading it. Only a hash is stored in the database. Tracking responses exclude customer email, phone and address. Signed-in customers can also see their own recent order statuses. Tracking is based on store updates, not live GPS or an automatic courier integration. No email/SMS notifications are sent.
 
-No online payment provider is connected. Paid status is an administrative record, not payment verification by a gateway. Quote/contact/newsletter preview forms remain local drafts, as labelled.
+Paystack InlineJS v2 is integrated for online checkout. Client callbacks are not trusted: the server verifies the transaction reference, NGN amount and customer email before recording payment, and signed charge.success webhooks reconcile payment idempotently. Configure PAYSTACK_PUBLIC_KEY and PAYSTACK_SECRET_KEY as environment bindings; the secret key is server-side only. Set PAYSTACK_WEBHOOK_SECRET to validate the timestamped webhook signature. The public webhook endpoint is /api/payments/paystack/webhook. Quote/contact/newsletter preview forms remain local drafts, as labelled.
 
 ## Source and hosting
 
