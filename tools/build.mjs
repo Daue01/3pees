@@ -56,32 +56,31 @@ let worker = read("backend/index.js").replace(
     read("backend/catalogue-brief.json") +
     ";\nconst seed=" +
     read("backend/catalogue-seed.json") +
-    ";\nconst ASSETS=" +
-    JSON.stringify(assets) +
+    ";\nconst ASSET_PATHS=" +
+    JSON.stringify(Object.keys(assets)) +
+    ";\nconst ASSETS={};" +
     ";\nconst ASSET_ALIASES=" +
     JSON.stringify(assetAliases) +
     ";\n" +
     api,
 );
 fs.mkdirSync("dist/server", { recursive: true });
+fs.rmSync(path.join(root, "dist/server/wrangler.json"), { force: true });
+const staticDir = path.join(root, "dist/site");
+fs.rmSync(staticDir, { recursive: true, force: true });
+for (const [assetPath, file] of Object.entries(assets)) {
+  const destination = path.join(staticDir, assetPath.slice(1));
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  fs.writeFileSync(destination, Buffer.from(file.body, "base64"));
+}
+for (const [assetPath, targetPath] of Object.entries(assetAliases)) {
+  const destination = path.join(staticDir, assetPath.slice(1));
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  fs.copyFileSync(path.join(staticDir, targetPath.slice(1)), destination);
+}
 fs.writeFileSync("dist/server/index.js", worker);
-const cfg = {
-  name: "threepees-store",
-  main: "index.js",
-  compatibility_date: "2026-11-01",
-  d1_databases: [
-    {
-      binding: "DB",
-      database_name: "threepees-store",
-      database_id: "00000000-0000-0000-0000-000000000000",
-      migrations_dir: "../../database",
-    },
-  ],
-  r2_buckets: [{ binding: "BUCKET", bucket_name: "threepees-media" }],
-};
-fs.writeFileSync("dist/server/wrangler.json", JSON.stringify(cfg, null, 2));
 fs.mkdirSync("dist/.openai", { recursive: true });
 fs.copyFileSync(".openai/hosting.json", "dist/.openai/hosting.json");
 console.log(
-  "Built Worker with " + Object.keys(assets).length + " embedded static files.",
+  "Built Worker with " + Object.keys(assets).length + " static files.",
 );

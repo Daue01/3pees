@@ -62,15 +62,39 @@ $env:PAYSTACK_SECRET_KEY = "sk_test_..."
 npm start
 ```
 
-For a Cloudflare deployment, build first, then run the D1 migration and secret commands from `dist/server`:
+## Cloudflare deployment
+
+The Cloudflare Worker serves the storefront through Cloudflare Static Assets and sends `/api/*` requests through the D1-backed backend. The production D1 database is `threepees-store`; the migrations in `database/` seed the catalogue and track future schema changes.
+
+Install the locked dependencies and deploy from the project root:
 
 ```sh
-wrangler d1 migrations apply threepees-store --remote
+npm ci
+npm run deploy
+```
+
+Apply future schema changes from the project root:
+
+```sh
+npx wrangler d1 migrations apply threepees-store --remote
+```
+
+For payment setup, add these secrets to the deployed Worker:
+
+```sh
 wrangler secret put PAYSTACK_PUBLIC_KEY
 wrangler secret put PAYSTACK_SECRET_KEY
 ```
 
 Configure the Paystack dashboard webhook to call `https://your-domain.example/api/payments/paystack/webhook`. The endpoint must be reachable by Paystack without a visitor login. Set PAYSTACK_WEBHOOK_SECRET when using Paystack’s timestamped signing header. Checkout uses InlineJS v2 with the public key and a server-issued order reference. Never add a Paystack secret key to browser JavaScript or commit it to this repository.
+
+Image uploads and the admin media library require an R2 bucket binding named `BUCKET`. Enable R2 for the Cloudflare account, create the `threepees-media` bucket, and add the binding before deploying to enable those features. Existing product photography is served as static assets and does not require R2.
+
+### Store admin and catalogue launch
+
+The admin portal at `/admin.html` only authorizes the configured owner identity. `backend/auth-config.js` contains the SHA-256 hash of the normalized owner email, not the email itself. If the owner account changes, update the hash before deploying. Only deploy behind the trusted Sites identity integration; a public proxy must not allow visitors to forge the `oai-authenticated-user-*` headers.
+
+Migration `0006_catalogue_live_stock.sql` publishes the 33 approved product variants with the owner-requested initial quantity of 5 each. The admin editor also defaults newly created products to 5 units; review inventory in the dashboard and adjust it as stock changes. Legacy illustrative entries are not included in this launch migration.
 
 WhatsApp quote links prepare a message for the basket, product, or business quote form. Set `WHATSAPP_BUSINESS_NUMBER` near the top of `js/app.js` to the verified business number in international digits, without `+`, to route directly to the business. Until then, WhatsApp opens its recipient picker with the message prefilled.
 

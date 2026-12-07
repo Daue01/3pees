@@ -35,22 +35,22 @@ const cats = [
   "Frozen Pastries",
 ];
 const builtinImages = [
-  { label: "White Flour (3PeEs Pack)", value: "images/white-flour.png" },
-  { label: "White Garri 1 kg (3PeEs Pack)", value: "images/white-garri-1kg.png" },
-  { label: "Brown Beans 2 kg (3PeEs Pack)", value: "images/brown-beans-2kg.png" },
-  { label: "Parboiled Rice 2 kg (3PeEs Pack)", value: "images/parboiled-rice-2kg.png" },
-  { label: "Dates (3PeEs Pack)", value: "images/dates.png" },
-  { label: "Whole Dates 250 g (3PeEs Pack)", value: "images/whole-dates-250g.png" },
-  { label: "Crushed Tomatoes 450 g (3PeEs Pack)", value: "images/crushed-tomatoes-450g.png" },
-  { label: "Pepper Relish 450 g (3PeEs Pack)", value: "images/pepper-relish-450g.png" },
-  { label: "Palm Oil 500 ml (3PeEs Pack)", value: "images/palm-oil-500ml.png" },
-  { label: "Groundnut Oil 1 litre (3PeEs Pack)", value: "images/groundnut-oil-1l.png" },
-  { label: "Ripe Plantain Chips (3PeEs Pack)", value: "images/ripe-plantain-chips-200g.png" },
-  { label: "Chilled Zobo Drink 500 ml (3PeEs Pack)", value: "images/zobo-drink-500ml.png" },
-  { label: "Zobo Leaves (3PeEs Pack)", value: "images/zobo-leaves.png" },
-  { label: "Tigernuts (3PeEs Pack)", value: "images/tigernuts.png" },
-  { label: "Popcorn Kernels (3PeEs Pack)", value: "images/popcorn-kernels.png" },
-  { label: "Ofada Brown Rice (3PeEs Pack)", value: "images/ofada-rice.png" },
+  { label: "White Flour (3Pees Pack)", value: "images/white-flour.png" },
+  { label: "White Garri 1 kg (3Pees Pack)", value: "images/white-garri-1kg.png" },
+  { label: "Brown Beans 2 kg (3Pees Pack)", value: "images/brown-beans-2kg.png" },
+  { label: "Parboiled Rice 2 kg (3Pees Pack)", value: "images/parboiled-rice-2kg.png" },
+  { label: "Dates (3Pees Pack)", value: "images/dates.png" },
+  { label: "Whole Dates 250 g (3Pees Pack)", value: "images/whole-dates-250g.png" },
+  { label: "Crushed Tomatoes 450 g (3Pees Pack)", value: "images/crushed-tomatoes-450g.png" },
+  { label: "Pepper Relish 450 g (3Pees Pack)", value: "images/pepper-relish-450g.png" },
+  { label: "Palm Oil 500 ml (3Pees Pack)", value: "images/palm-oil-500ml.png" },
+  { label: "Groundnut Oil 1 litre (3Pees Pack)", value: "images/groundnut-oil-1l.png" },
+  { label: "Ripe Plantain Chips (3Pees Pack)", value: "images/ripe-plantain-chips-200g.png" },
+  { label: "Chilled Zobo Drink 500 ml (3Pees Pack)", value: "images/zobo-drink-500ml.png" },
+  { label: "Zobo Leaves (3Pees Pack)", value: "images/zobo-leaves.png" },
+  { label: "Tigernuts (3Pees Pack)", value: "images/tigernuts.png" },
+  { label: "Popcorn Kernels (3Pees Pack)", value: "images/popcorn-kernels.png" },
+  { label: "Ofada Brown Rice (3Pees Pack)", value: "images/ofada-rice.png" },
   { label: "Rice illustration", value: "images/rice.jpg" },
   { label: "Oats illustration", value: "images/oats.jpg" },
   { label: "Tomatoes illustration", value: "images/tomatoes.jpg" },
@@ -125,11 +125,13 @@ function errorHTML(e) {
   return `<div class="admin-error" role="alert">${esc(e.message)}</div>`;
 }
 function dialog(html) {
+  document.body.classList.remove("receipt-open");
   $("#dialog-content").innerHTML = html;
   labelTables();
   $("#admin-dialog").showModal();
 }
 function closeDialog() {
+  document.body.classList.remove("receipt-open");
   $("#admin-dialog").close();
 }
 async function load() {
@@ -328,7 +330,7 @@ function editProduct(id) {
     category: 0,
     size: "",
     price: 0,
-    stock: 0,
+    stock: 5,
     status: "draft",
     image: "",
     description: "",
@@ -340,7 +342,7 @@ function editProduct(id) {
     ? [{ label: "Current product photo", value: p.image }, ...builtinImages]
     : builtinImages;
   dialog(
-    `<div class="eyebrow">Product editor</div><h2>${p.id ? "A little polish." : "Add something good."}</h2><p class="dialog-intro">Confirm product details and allergens before publishing. Prices are in Nigerian naira.</p><form id="product-form"><div class="editor-image"><img id="product-image-preview" src="${esc(p.image || "images/white-flour.png")}" alt="Product image preview"><label>Product photograph<select name="image" id="product-image-select"><option value="">No image selected</option><optgroup label="3PeEs Packaging & Products">${photoOptions.map((b) => `<option value="${esc(b.value)}" ${p.image === b.value ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</optgroup><optgroup label="Your uploaded images">${state.media.map((m) => `<option value="${m.url}" ${p.image === m.url ? "selected" : ""}>${esc(m.filename)} · ${m.status}</option>`).join("")}</optgroup></select></label><div style="margin-top:8px;display:flex;align-items:center;gap:10px;"><label class="btn outline" style="padding:6px 14px;font-size:0.875rem;cursor:pointer;"><span>📷 Upload photo from device</span><input type="file" id="product-file-upload" accept="image/jpeg,image/png,image/webp" style="display:none"></label><span id="product-file-upload-status" style="font-size:0.85rem;color:var(--muted)"></span></div></div><div class="form-grid"><label class="full">Product name<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>Category<select name="category">${cats.map((c, i) => `<option value="${i}" ${p.category === i ? "selected" : ""}>${c}</option>`).join("")}</select></label><label>Pack size<input name="size" value="${esc(p.size)}" required maxlength="80" placeholder="e.g. 500 g"></label><label>Price (₦)<input name="price" type="number" value="${p.price}" step="0.01" min="0" max="1000000" required></label><label>Available stock<input name="stock" type="number" value="${p.stock}" step="1" min="0" max="1000000" required></label><label class="full">Description<textarea name="description" maxlength="3000">${esc(p.description)}</textarea></label><label class="full">Ingredients & allergens<textarea name="ingredients" maxlength="2000">${esc(p.ingredients)}</textarea></label><label class="full">Storage instructions<textarea name="storage" maxlength="1000">${esc(p.storage)}</textarea></label><label class="full">Publishing state<select name="status">${["draft", "published", "archived"].map((x) => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div><div class="dialog-actions">${p.id ? `<button type="button" class="danger-button" id="delete-product">Delete product</button>` : '<span class="form-note">Draft products cannot be purchased.</span>'}<button class="btn green" type="submit">Save product</button></div></form>`,
+    `<div class="eyebrow">Product editor</div><h2>${p.id ? "A little polish." : "Add something good."}</h2><p class="dialog-intro">Confirm product details and allergens before publishing. Prices are in Nigerian naira.</p><form id="product-form"><div class="editor-image"><img id="product-image-preview" src="${esc(p.image || "images/white-flour.png")}" alt="Product image preview"><label>Product photograph<select name="image" id="product-image-select"><option value="">No image selected</option><optgroup label="3Pees Packaging & Products">${photoOptions.map((b) => `<option value="${esc(b.value)}" ${p.image === b.value ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</optgroup><optgroup label="Your uploaded images">${state.media.map((m) => `<option value="${m.url}" ${p.image === m.url ? "selected" : ""}>${esc(m.filename)} · ${m.status}</option>`).join("")}</optgroup></select></label><div style="margin-top:8px;display:flex;align-items:center;gap:10px;"><label class="btn outline" style="padding:6px 14px;font-size:0.875rem;cursor:pointer;"><span>📷 Upload photo from device</span><input type="file" id="product-file-upload" accept="image/jpeg,image/png,image/webp" style="display:none"></label><span id="product-file-upload-status" style="font-size:0.85rem;color:var(--muted)"></span></div></div><div class="form-grid"><label class="full">Product name<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>Category<select name="category">${cats.map((c, i) => `<option value="${i}" ${p.category === i ? "selected" : ""}>${c}</option>`).join("")}</select></label><label>Pack size<input name="size" value="${esc(p.size)}" required maxlength="80" placeholder="e.g. 500 g"></label><label>Price (₦)<input name="price" type="number" value="${p.price}" step="0.01" min="0" max="1000000" required></label><label>Available stock<input name="stock" type="number" value="${p.stock}" step="1" min="0" max="1000000" required></label><label class="full">Description<textarea name="description" maxlength="3000">${esc(p.description)}</textarea></label><label class="full">Ingredients & allergens<textarea name="ingredients" maxlength="2000">${esc(p.ingredients)}</textarea></label><label class="full">Storage instructions<textarea name="storage" maxlength="1000">${esc(p.storage)}</textarea></label><label class="full">Publishing state<select name="status">${["draft", "published", "archived"].map((x) => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div><div class="dialog-actions">${p.id ? `<button type="button" class="danger-button" id="delete-product">Delete product</button>` : '<span class="form-note">Draft products cannot be purchased.</span>'}<button class="btn green" type="submit">Save product</button></div></form>`,
   );
   $("#product-image-select").addEventListener(
     "change",
@@ -514,6 +516,18 @@ async function upload(files) {
     $("#admin-content").innerHTML = errorHTML(e);
   }
 }
+async function showReceipt(id) {
+  const { receipt: r } = await api("/api/admin/orders/" + encodeURIComponent(id) + "/receipt", {
+    method: "POST", data: {},
+  });
+  dialog(`<article id="receipt-preview" class="receipt"><header class="receipt-header"><div><span class="eyebrow">Three Pees Foods</span><h2>Payment receipt</h2></div><strong class="receipt-paid">PAID</strong></header>
+    <dl class="receipt-meta"><div><dt>Receipt number</dt><dd>${esc(r.number)}</dd></div><div><dt>Issued</dt><dd>${esc(date(r.issued_at))}</dd></div><div><dt>Order reference</dt><dd>${esc(r.order_id)}</dd></div><div><dt>Customer</dt><dd>${esc(r.customer_name)}<br>${esc(r.email)}</dd></div></dl>
+    <table class="receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>${r.items.map(i => `<tr><td>${esc(i.name)}<br><small>${esc(i.size)}</small></td><td>${i.quantity}</td><td>${money(i.price)}</td><td>${money(i.price * i.quantity)}</td></tr>`).join("")}</tbody></table>
+    <dl class="receipt-totals"><div><dt>Products</dt><dd>${money(r.subtotal)}</dd></div><div><dt>Delivery</dt><dd>${money(r.delivery)}</dd></div><div class="receipt-total"><dt>Total paid</dt><dd>${money(r.total)}</dd></div></dl>
+    <p><strong>Payment method:</strong> ${esc(r.payment_method)}<br><strong>Payment reference:</strong> ${esc(r.payment_reference)}</p><p>Thank you for choosing Three Pees Foods.</p>
+    <div class="receipt-actions"><button class="btn green" type="button" data-print-receipt>Print / Save as PDF</button><button class="btn outline" type="button" data-order="${esc(id)}">Back to order</button></div></article>`);
+  document.body.classList.add("receipt-open");
+}
 async function editOrder(id) {
   try {
     const {
@@ -539,6 +553,11 @@ async function editOrder(id) {
     dialog(
       `<div class="eyebrow">Order details</div><h2>${esc(o.id)}</h2><p class="dialog-intro">Received ${esc(date(o.created_at))} · ${pill(o.status)} ${pill(o.payment_status)}</p><div class="order-detail-grid"><div class="detail-box"><h3>Customer</h3><p>${esc(o.customer_name)}</p><p class="contact-value">${esc(o.email)}</p><p>${esc(o.phone)}</p></div><div class="detail-box"><h3>Delivery</h3><p>${esc(o.address)}</p><p>${esc(o.area)}</p>${o.notes ? `<p>${esc(o.notes)}</p>` : ""}</div></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>Quantity</th><th>Line total</th></tr></thead><tbody>${items.map((i) => `<tr><td>${esc(i.name)}<br><small>${esc(i.size)}</small></td><td>${i.quantity}</td><td>${money(i.price * i.quantity)}</td></tr>`).join("")}</tbody></table></div><div class="order-totals"><span>Products: <b>${money(o.subtotal)}</b></span><span>Delivery: <b>${money(o.delivery)}</b></span><span>Total: <b>${money(o.subtotal + o.delivery)}</b></span></div><form id="order-form"><h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:25px;margin-bottom:20px">Keep your customer in the loop.</h3><div class="form-grid"><label>Fulfilment status<select name="status">${[...new Set(allowed)].map((x) => `<option ${o.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><label>Payment record<select name="payment_status"><option value="unpaid" ${o.payment_status === "unpaid" ? "selected" : ""}>Unpaid</option><option value="paid" ${o.payment_status === "paid" ? "selected" : ""}>Paid — manually confirmed</option></select></label><label class="full">Payment reference (required when paid)<input name="payment_reference" maxlength="150" value="${esc(o.payment_reference)}" placeholder="Bank transfer or other verified reference"></label><label>Delivery charge (₦)<input name="delivery" type="number" min="0" max="1000000" step="0.01" value="${o.delivery}"></label><label>Courier / carrier<input name="carrier" maxlength="100" value="${esc(o.carrier)}"></label><label class="full">Courier tracking reference<input name="tracking_reference" maxlength="150" value="${esc(o.tracking_reference)}" placeholder="Required with the carrier before dispatch"></label><label class="full">Customer-visible update<textarea name="note" maxlength="500" placeholder="e.g. Your order has been packed and is ready for dispatch."></textarea></label></div><p class="form-note">Payment is recorded manually; this does not charge a card. Tracking follows these updates and is not live GPS. Paid orders cannot be cancelled here; refunds require a separate process.</p><div class="dialog-actions"><span class="form-note">Move through fulfilment one step at a time.</span><button class="btn green" type="submit">Save order update</button></div></form><h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:24px;margin-top:30px">Order history</h3><div class="order-timeline">${events.map((e) => `<div class="order-event"><b>${esc(e.status)}</b><p>${esc(e.note)}</p><small>${esc(date(e.created_at))}</small></div>`).join("")}</div>`,
     );
+    const receiptActions = document.createElement("div");
+    receiptActions.className = "receipt-order-actions";
+    const canReceipt = o.payment_status === "paid" && !["new", "cancelled"].includes(o.status);
+    receiptActions.innerHTML = `<button class="btn outline" type="button" data-generate-receipt="${esc(id)}"${canReceipt ? "" : " disabled"}>Generate / View receipt</button><p class="form-note">Save the confirmed order and full payment first. Set delivery charges before marking paid, and verify the total received in your bank account. Receipts are generated only when you click this button.</p>`;
+    $("#order-form").before(receiptActions);
     $("#order-form").addEventListener("submit", (e) => {
       e.preventDefault();
       saveForm(e.currentTarget, async () => {
@@ -559,6 +578,14 @@ async function editOrder(id) {
   }
 }
 document.addEventListener("click", async (e) => {
+  const receiptButton = e.target.closest("[data-generate-receipt]");
+  if (receiptButton) {
+    receiptButton.disabled = true;
+    try { await showReceipt(receiptButton.dataset.generateReceipt); }
+    catch (error) { toast(error.message); receiptButton.disabled = false; }
+    return;
+  }
+  if (e.target.closest("[data-print-receipt]")) { window.print(); return; }
   const view = e.target.closest("[data-view]");
   if (view) {
     state.view = view.dataset.view;
@@ -660,12 +687,12 @@ async function uploadProfilePhoto(profile, file, input) {
       headers: {
         "Content-Type": file.type,
         "X-Filename": encodeURIComponent(file.name),
-        "X-Alt": encodeURIComponent(label + " — 3PeEs product packaging"),
+        "X-Alt": encodeURIComponent(label + " — 3Pees product packaging"),
       },
     });
     await api("/api/admin/media/" + m.id, {
       method: "PATCH",
-      data: { status: "published", alt: label + " — 3PeEs product packaging" },
+      data: { status: "published", alt: label + " — 3Pees product packaging" },
     });
     await api("/api/admin/range-images", {
       method: "POST",

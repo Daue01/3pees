@@ -4,10 +4,17 @@ const homeHeroVideo = $(".video-hero-media");
 if (homeHeroVideo) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const syncHeroMotion = () => {
-    if (reducedMotion.matches) homeHeroVideo.pause();
-    else homeHeroVideo.play().catch(() => {});
+    if (reducedMotion.matches || document.visibilityState === "hidden") {
+      homeHeroVideo.pause();
+      return;
+    }
+    if (homeHeroVideo.paused)
+      homeHeroVideo.play().catch((error) => {
+        console.warn("Homepage hero video could not autoplay.", error);
+      });
   };
   reducedMotion.addEventListener?.("change", syncHeroMotion);
+  document.addEventListener("visibilitychange", syncHeroMotion);
   syncHeroMotion();
 }
 const money = (n) => "₦" + n.toLocaleString("en-NG");
@@ -19,14 +26,16 @@ const esc = (s) =>
         c
       ],
   );
-// Set the verified business WhatsApp number in international digits only.
-// An empty value opens WhatsApp's recipient picker with the message prefilled.
-const WHATSAPP_BUSINESS_NUMBER = "";
+// Verified business WhatsApp number in international digits only.
+const WHATSAPP_BUSINESS_NUMBER = "2349029796717";
 const whatsappTarget = /^\d{8,15}$/.test(WHATSAPP_BUSINESS_NUMBER)
   ? WHATSAPP_BUSINESS_NUMBER
   : "";
 const whatsappHref = (message) =>
   esc(`https://wa.me/${whatsappTarget}?text=${encodeURIComponent(message)}`);
+function buildWhatsAppLink(message, phone = "2349029796717") {
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
 const categories = [
   "Rice & Staples",
   "Flour & Oats",
@@ -42,7 +51,6 @@ let products = Array.isArray(globalThis.STORE_PRODUCTS)
 const bundledPackshots = new Map(
   (globalThis.STATIC_CATALOGUE_FALLBACK ?? []).map((product) => [product.id, product.image]),
 );
-let onlinePayment = globalThis.STORE_ONLINE_PAYMENT === true;
 const purchasable = (p) => !p.catalogueOnly && p.price > 0 && p.stock > 0;
 const imageSrc = (p) =>
   p.image
@@ -62,12 +70,12 @@ const recipeData = [
     id: "jollof",
     title: "Nigerian Party Jollof Rice",
     image: "images/recipe-party-jollof.webp",
-    imageAlt: "Party jollof rice topped with chicken alongside 3PeEs rice and crushed tomatoes",
+    imageAlt: "Party jollof rice topped with chicken alongside 3Pees rice and crushed tomatoes",
     meta: "60–70 mins Serves 4–5",
     intro: "The rice that always has a place at the table. Here's how to make a pot of jollof for your next family lunch.",
     ingredients: [
-      "2 cups 3 Pees Parboiled Rice",
-      "1 cup 3 Pees Crushed Tomatoes",
+      "2 cups 3Pees Parboiled Rice",
+      "1 cup 3Pees Crushed Tomatoes",
       "2 red bell peppers, 1 scotch bonnet and 1 onion",
       "2 tbsp tomato paste and ⅓ cup cooking oil",
       "2½–3 cups chicken stock or water",
@@ -93,13 +101,13 @@ const recipeData = [
     id: "asun-rice",
     title: "Asun Rice",
     image: "images/recipe-asun-rice.webp",
-    imageAlt: "Asun rice with pieces of goat meat and 3PeEs rice, crushed tomatoes and groundnut oil",
+    imageAlt: "Asun rice with pieces of goat meat and 3Pees rice, crushed tomatoes and groundnut oil",
     meta: "90 mins Serves 4",
     intro: "Love asun? Bring that smoky, spicy goat-meat flavour into a pot of rice. A weekend recipe worth trying.",
     ingredients: [
-      "2 cups 3 Pees Parboiled Rice",
+      "2 cups 3Pees Parboiled Rice",
       "400g boneless goat meat",
-      "½ cup 3 Pees Crushed Tomatoes",
+      "½ cup 3Pees Crushed Tomatoes",
       "2 red bell peppers, 1–2 scotch bonnets and 1 onion",
       "3 tbsp cooking oil",
       "2½–3 cups stock or water",
@@ -115,21 +123,17 @@ const recipeData = [
       "parboiled-rice-2kg",
       "crushed-tomatoes-450g",
       "groundnuts-oil-1l"
-    ],
-    reference: {
-      name: "BellaNaija",
-      url: "https://www.bellanaija.com/2025/05/asun-rice-recipe-raphiats-lifestyle/"
-    }
+    ]
   },
   {
     id: "moi-moi",
     title: "Nigerian Moi Moi",
     image: "images/recipe-moi-moi.webp",
-    imageAlt: "Moi moi served on a platter with 3PeEs brown beans",
+    imageAlt: "Moi moi served on a platter with 3Pees brown beans",
     meta: "75–90 mins Makes 5–6 portions",
     intro: "Nothing quite like soft, well-seasoned moi moi alongside rice—or with pap on a Saturday morning.",
     ingredients: [
-      "1½ cups 3 Pees Brown Beans",
+      "1½ cups 3Pees Brown Beans",
       "1 red bell pepper, 1 scotch bonnet and 1 onion",
       "¼ cup vegetable oil",
       "1 tbsp ground crayfish (optional)",
@@ -152,11 +156,11 @@ const recipeData = [
     id: "puff-puff",
     title: "Soft Nigerian Puff-Puff",
     image: "images/recipe-puff-puff.webp",
-    imageAlt: "Golden puff-puff with 3PeEs white flour and groundnut oil",
+    imageAlt: "Golden puff-puff with 3Pees white flour and groundnut oil",
     meta: "75–90 mins Makes about 16–20 small pieces",
     intro: "Warm puff-puff straight from the frying pan? That's a snack nobody needs convincing to try.",
     ingredients: [
-      "2 cups 3 Pees White Flour",
+      "2 cups 3Pees White Flour",
       "¼ cup sugar",
       "2 tsp instant yeast",
       "1¼ cups lukewarm water, approximately",
@@ -183,11 +187,11 @@ const recipeData = [
     id: "banana-oat-pancakes",
     title: "Fluffy Banana Oat Pancakes",
     image: "images/recipe-banana-oat-pancakes.webp",
-    imageAlt: "Banana oat pancakes with sliced banana and a pack of 3PeEs oat flour",
+    imageAlt: "Banana oat pancakes with sliced banana and a pack of 3Pees oat flour",
     meta: "20 mins · Makes 6 small pancakes",
     intro: "Got a ripe banana and some oat flour? Breakfast is practically sorted.",
     ingredients: [
-      "1 cup 3 Pees Oat Flour",
+      "1 cup 3Pees Oat Flour",
       "1 ripe banana, mashed",
       "1 egg",
       "⅔ cup milk",
@@ -216,8 +220,8 @@ const recipeData = [
     ingredients: [
       "300g chicken gizzards",
       "2 ripe plantains",
-      "2–3 tbsp 3 Pees Pepper Relish",
-      "⅓ cup 3 Pees Crushed Tomatoes",
+      "2–3 tbsp 3Pees Pepper Relish",
+      "⅓ cup 3Pees Crushed Tomatoes",
       "1 red bell pepper, diced",
       "1 small onion, chopped",
       "1 tbsp cooking oil, plus oil for frying",
@@ -242,11 +246,11 @@ const recipeData = [
     id: "oat-swallow",
     title: "Nigerian Oat Swallow",
     image: "images/recipe-oat-swallow.webp",
-    imageAlt: "Oat swallow served with soup alongside a pack of 3PeEs oat flour",
+    imageAlt: "Oat swallow served with soup alongside a pack of 3Pees oat flour",
     meta: "10–15 mins · Serves 2",
     intro: "Who says swallow has to be made from garri or semolina? Here's another way to enjoy your favourite soup.",
     ingredients: [
-      "1 cup 3 Pees Oat Flour",
+      "1 cup 3Pees Oat Flour",
       "Approximately 1½ cups water, adjusted for texture"
     ],
     steps: [
@@ -309,10 +313,30 @@ const previousRecipes = [
 let cart = {};
 try {
   const raw = JSON.parse(localStorage.getItem("3pees-cart") || "{}");
-  for (const p of products)
-    if (purchasable(p) && Number.isInteger(raw[p.id]) && raw[p.id] > 0 && raw[p.id] <= 20)
-      cart[p.id] = Math.min(p.stock, raw[p.id]);
+  cart = Object.fromEntries(Object.entries(raw).filter(([, quantity]) =>
+    Number.isInteger(quantity) && quantity > 0 && quantity <= 20));
 } catch {}
+function reconcileCart() {
+  const stock = new Map(products.filter(purchasable).map(p => [p.id, p.stock]));
+  let changed = false;
+  for (const [id, quantity] of Object.entries(cart)) {
+    const available = stock.get(id) || 0;
+    if (quantity <= available) continue;
+    if (available) cart[id] = available;
+    else delete cart[id];
+    changed = true;
+  }
+  if (changed) saveCart();
+}
+function inventoryNotice() {
+  return globalThis.STORE_LOAD_ERROR
+    ? "Stock is unavailable right now. Refresh to try again."
+    : "Checking stock…";
+}
+function basketNotice() {
+  return cartCount() && globalThis.STORE_USING_FALLBACK
+    ? `<p class="full" role="status">${inventoryNotice()}</p>` : "";
+}
 function saveCart() {
   try {
     sessionStorage.removeItem("3pees-checkout-key");
@@ -325,17 +349,6 @@ function saveCart() {
 const cartCount = () => Object.values(cart).reduce((a, b) => a + b, 0);
 const subtotal = () =>
   products.reduce((s, p) => s + p.price * (cart[p.id] || 0), 0);
-function basketQuoteMessage() {
-  const lines = products
-    .filter((p) => cart[p.id])
-    .map((p) => `• ${p.name} (${p.size}) — ${cart[p.id]} pack(s)`);
-  return [
-    "Hello 3PeEs Foods, please confirm availability and send me a quote for:",
-    ...lines,
-    `Current listed subtotal: ${money(subtotal())}`,
-    "Please confirm delivery charges and the final amount.",
-  ].join("\n");
-}
 function updateCount() {
   document
     .querySelectorAll(".count")
@@ -357,11 +370,16 @@ function add(id, n = 1) {
   const p = products.find((p) => p.id === id);
   if (!p) return;
   if (!purchasable(p)) {
-    toast("Please contact 3 Pees Foods for availability.");
+    toast("This product is not currently available online.");
     return;
   }
   const previousQuantity = cart[id] || 0;
-  cart[id] = Math.min(20, p.stock ?? 20, previousQuantity + n);
+  const limit = Math.min(20, p.stock);
+  if (previousQuantity >= limit) {
+    toast(`Your basket already contains the maximum available quantity of ${p.name}.`);
+    return;
+  }
+  cart[id] = Math.min(limit, previousQuantity + n);
   saveCart();
   toast(p.name + " added to your basket");
   if (cart[id] > previousQuantity)
@@ -372,9 +390,12 @@ const icon = {
   search:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>',
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.08 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.84.58 2.8.7A2 2 0 0 1 22 16.92Z"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
 };
 const brand =
-  '<img class="brand-logo" src="images/threepees-logo.png" alt="3PEES — Three Pees Foods" width="1774" height="887">';
+  '<span class="brand-symbol" aria-hidden="true"></span><span class="brand-wordmark">3Pees</span>';
 const businessContact = {
   location: "Canoe, Lagos, Nigeria",
   phone: "0902 979 6717",
@@ -382,10 +403,13 @@ const businessContact = {
   email: "info@3peesfoods.com.ng",
   website: "https://3peesfoods.com.ng",
 };
+const phoneIconLink = (className = "phone-icon-link") =>
+  `<a class="${className}" href="tel:${businessContact.telephone}" aria-label="Call 3Pees Foods">${icon.phone}</a>`;
 const page = (location.pathname.split("/").pop() || "index.html").replace(
   ".html",
   "",
 );
+if (page === "index") document.body.classList.add("page-home");
 const navigation = [
   ["Shop Products", "shop.html", ["shop", "product"]],
   ["For Businesses", "business.html", ["business"]],
@@ -402,20 +426,11 @@ const nav = navigation
 const glovoUrl = "https://glovoapp.com/ng/en/lagos/";
 const announcements = [
   ["Glovo", "Your pantry favourites, without the grocery run.", "Shop on Glovo", glovoUrl],
-  ["Mall Availability", "On your next grocery run, look out for 3 Pees.", "Find a Store", "where-to-buy.html#find-in-stores"],
-  ["B2B Orders", "You run the kitchen. We’ll handle the pastries.", "Request a Quote", "business.html#quote-form"],
+  ["Mall Availability", "On your next grocery run, look out for 3Pees.", "Find a Store", "where-to-buy.html#find-in-stores"],
+  ["B2B Orders", "You run the kitchen. We’ll handle the pastries.", "Shop frozen pastries", "business.html#frozen-range"],
 ];
 $("header").innerHTML = `
   <div class="announcement-bar" role="region" aria-label="Store announcements">
-    <button type="button" class="announcement-rotation" aria-controls="announcement-slides" aria-label="Pause announcements">
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path class="announcement-pause-icon" d="M6 3v10m4-10v10"/>
-        <path class="announcement-play-icon" d="m6 3 7 5-7 5z"/>
-      </svg>
-    </button>
-    <button type="button" class="announcement-previous" aria-controls="announcement-slides" aria-label="Previous announcement">
-      Prev
-    </button>
     <div class="announcement-track" id="announcement-slides">
       ${announcements.map(([label, copy, action, href]) => `
         <a class="announcement-slide" href="${href}">
@@ -424,15 +439,12 @@ $("header").innerHTML = `
           <span class="announcement-link">${action}</span>
         </a>`).join("")}
     </div>
-    <button type="button" class="announcement-next" aria-controls="announcement-slides" aria-label="Next announcement">
-      Next
-    </button>
   </div>
   <div class="wrap header ${page === "product" ? "product-header" : ""}">
-    <a href="index.html" class="brand" aria-label="3PeEs Foods home">${brand}</a>
+    <a href="index.html" class="brand" aria-label="3Pees home">${brand}</a>
     <nav class="nav" aria-label="Main navigation">${nav}</nav>
     <div class="header-actions">
-      <a class="iconbtn" href="shop.html?search=1" aria-label="Search products">${icon.search}</a>
+      <a class="iconbtn header-search" href="shop.html?search=1" aria-label="Search products">${icon.search}</a>
       <a class="iconbtn basket-pill" href="cart.html" aria-label="View basket"><span class="basket-label">Basket</span><span class="count" aria-label="${cartCount()} items in basket" aria-live="polite">${cartCount()}</span></a>
       <a class="btn green" href="shop.html">Start shopping</a>
       <button class="iconbtn menu" aria-label="Open navigation" aria-expanded="false">${icon.menu}</button>
@@ -441,7 +453,6 @@ $("header").innerHTML = `
   <nav class="mobile-nav" aria-label="Mobile navigation">${nav}</nav>`;
 const announcementBar = $(".announcement-bar");
 const announcementTrack = $("#announcement-slides");
-const announcementRotation = $(".announcement-rotation");
 const reducedAnnouncementMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const announcementInterval = 6000;
 let announcementsPaused = reducedAnnouncementMotion.matches;
@@ -457,26 +468,12 @@ function moveAnnouncement(direction) {
     behavior: Math.abs(next - current) > 1 ? "instant" : "auto",
   });
 }
-function updateAnnouncementRotation() {
-  const label = announcementsPaused ? "Play announcements" : "Pause announcements";
-  announcementRotation.setAttribute("aria-label", label);
-  announcementRotation.title = label;
-  announcementRotation.classList.toggle("is-paused", announcementsPaused);
-}
-$(".announcement-previous").addEventListener("click", () => moveAnnouncement(-1));
-$(".announcement-next").addEventListener("click", () => moveAnnouncement(1));
-announcementRotation.addEventListener("click", () => {
-  announcementsPaused = !announcementsPaused;
-  updateAnnouncementRotation();
-});
 reducedAnnouncementMotion.addEventListener("change", (event) => {
   announcementsPaused = event.matches;
-  updateAnnouncementRotation();
 });
 announcementTrack.addEventListener("scroll", () => {
   lastAnnouncementScroll = performance.now();
 }, { passive: true });
-updateAnnouncementRotation();
 setInterval(() => {
   if (
     !announcementsPaused &&
@@ -487,12 +484,16 @@ setInterval(() => {
 }, announcementInterval);
 $("footer").innerHTML = `<div class="footer"><div class="wrap">
   <div class="footer-grid">
-    <div><a href="index.html" class="brand">${brand}</a><p>${businessContact.location}</p><p><a href="tel:${businessContact.telephone}">${businessContact.phone}</a><br><a href="mailto:${businessContact.email}">${businessContact.email}</a></p></div>
+    <div><a href="index.html" class="brand">${brand}</a><div class="footer-contact">
+      <p class="footer-contact-row">${icon.pin}<span>${businessContact.location}</span></p>
+      <a class="footer-contact-row" href="tel:${businessContact.telephone}" aria-label="Call 3Pees Foods: ${businessContact.phone}">${icon.phone}<span>${businessContact.phone}</span></a>
+      <a class="footer-contact-row" href="mailto:${businessContact.email}">${icon.mail}<span>${businessContact.email}</span></a>
+    </div></div>
     <div><h4>Shop the range</h4><div class="footer-links"><a href="shop.html">All products</a><a href="shop.html?category=0">Rice & staples</a><a href="shop.html?category=4">Chips & snacks</a><a href="business.html">Business supply</a></div></div>
-    <div><h4>3PeEs Foods</h4><div class="footer-links"><a href="about.html">Our story</a><a href="our-products.html">Explore our products</a><a href="where-to-buy.html">Where to buy</a><a href="recipes.html">Recipes & inspiration</a><a href="gallery.html">Our gallery</a><a href="contact.html">Get in touch</a></div></div>
+    <div><h4>3Pees</h4><div class="footer-links"><a href="about.html">Our story</a><a href="our-products.html">Explore our products</a><a href="where-to-buy.html">Where to buy</a><a href="recipes.html">Recipes & inspiration</a><a href="gallery.html">Our gallery</a><a href="contact.html">Get in touch</a></div></div>
     <div><h4>Help with your order</h4><div class="footer-links" data-admin-links><a href="track.html">Track your order</a><a href="delivery.html">Delivery & returns</a><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms of use</a></div></div>
   </div>
-  <div class="footer-bottom"><span>© ${new Date().getFullYear()} 3PeEs Foods</span><span>Lagos, Nigeria · NGN ₦</span></div>
+  <div class="footer-bottom"><span>© ${new Date().getFullYear()} 3Pees</span><span>Lagos, Nigeria · NGN ₦</span></div>
 </div></div>`;
 $(".menu").addEventListener("click", (e) => {
   const open = $(".mobile-nav").classList.toggle("open");
@@ -542,21 +543,78 @@ function card(p) {
     </div>
   </article>`;
 };
-const buySection = () =>
-  `<div class="buy-grid">
-    <article class="buy-card"><h3>Frozen Pastry Supply</h3><p>You run the kitchen. We’ll handle the pastries.</p><a href="business.html#quote-form" class="text-link">Request a Quote</a></article>
-    <article class="buy-card"><h3>Glovo</h3><p>Check what’s available for delivery in your part of Lagos.</p><a href="${glovoUrl}" class="text-link">Browse Glovo in Lagos</a></article>
-    <article class="buy-card"><h3>Find in Stores</h3><p>Find out where to look for 3PeEs on your next grocery run.</p><a href="${page === "where-to-buy" ? "#find-in-stores" : "where-to-buy.html#find-in-stores"}" class="text-link">Find a stockist</a></article>
-  </div>`;
+function productShelf(items, label, gridClass = "products", renderItem = card) {
+  const pairs = [];
+  for (let i = 0; i < items.length; i += 2) {
+    pairs.push(`<div class="product-pair">${items.slice(i, i + 2).map(renderItem).join("")}</div>`);
+  }
+  const controls = pairs.length > 1 ? `<div class="product-pager" role="group" aria-label="${esc(label)} pages">
+    <span role="status">1–2 of ${items.length}</span>
+    <button type="button" data-step="-1" aria-label="Previous products in ${esc(label)}" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button type="button" data-step="1" aria-label="Next products in ${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  </div>` : "";
+  return `${controls}<div class="${gridClass} product-track" data-item-count="${items.length}">${pairs.join("")}</div>`;
+}
+
+// Each snap point is a full pair, including the final page when it has just one product.
+function productPageIndex(track) {
+  const stride = track.children[1].offsetLeft - track.children[0].offsetLeft;
+  return stride ? Math.max(0, Math.min(track.children.length - 1, Math.round(track.scrollLeft / stride))) : 0;
+}
+function syncProductPager(track) {
+  const pager = track.previousElementSibling;
+  if (!pager?.classList.contains("product-pager")) return;
+  const index = productPageIndex(track);
+  const first = index * 2 + 1;
+  const total = Number(track.dataset.itemCount);
+  const range = first === total ? first : `${first}–${first + 1}`;
+  const status = pager.querySelector('[role="status"]');
+  const message = `${range} of ${total}`;
+  if (status.textContent === message) return;
+  status.textContent = message;
+  pager.querySelector('[data-step="-1"]').setAttribute("aria-disabled", String(index === 0));
+  pager.querySelector('[data-step="1"]').setAttribute("aria-disabled", String(index === track.children.length - 1));
+}
+$("#main").addEventListener("scroll", (event) => {
+  if (event.target.classList.contains("product-track")) syncProductPager(event.target);
+}, true);
+$("#main").addEventListener("click", (event) => {
+  const button = event.target.closest(".product-pager button");
+  if (!button || button.getAttribute("aria-disabled") === "true") return;
+  const track = button.parentElement.nextElementSibling;
+  const pair = track.children[productPageIndex(track) + Number(button.dataset.step)];
+  if (pair) track.scrollTo({ left: pair.offsetLeft });
+});
+
+const stockistLogos = [
+  ["Sinomart", "stockist-sinomart.jpg"],
+  ["Jendol Superstores", "stockist-jendol.jpg"],
+  ["Glovo", "stockist-glovo.jpg"],
+  ["Food4Less", "stockist-food4less.jpg"],
+  ["Pick n Pay", "stockist-pick-n-pay.jpg"],
+  ["Shoprite", "stockist-shoprite.jpg"],
+];
+const stockistCarousel = () => `<section class="stockist-carousel" data-stockist-carousel aria-label="Places to buy 3Pees">
+  <div class="stockist-carousel-head"><div><span class="eyebrow">Where to buy</span><h2>Find 3Pees near you.</h2></div>
+    <div class="stockist-carousel-controls"><button type="button" data-stockist-prev aria-label="Show previous retailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" data-stockist-next aria-label="Show next retailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+  </div>
+  <div class="stockist-track" data-stockist-track role="group" aria-label="Retailer logos">
+    ${stockistLogos.map(([name, file]) => `<figure class="stockist-slide"><img src="images/${file}" alt="${esc(name)} logo" loading="lazy" decoding="async"><figcaption>${esc(name)}</figcaption></figure>`).join("")}
+  </div>
+</section>`;
 const recipeCard = (recipe) => {
   const href = `recipe.html?id=${encodeURIComponent(recipe.id)}`;
-  return `<article class="recipe-card">
-    <a href="${href}"><img src="${esc(recipe.image)}" alt="${esc(recipe.imageAlt)}" loading="lazy" decoding="async"></a>
-    <div class="recipe-body">
+  return `<article class="card retail-card recipe-card">
+    <a class="product-image" href="${href}" aria-label="View ${esc(recipe.title)}">
+      <img src="${esc(recipe.image)}" alt="${esc(recipe.imageAlt)}" loading="lazy" decoding="async">
+    </a>
+    <div class="card-body recipe-body">
       <span class="recipe-meta">${esc(recipe.meta)}</span>
       <h3><a href="${href}">${esc(recipe.title)}</a></h3>
-      <p>${recipe.productIds.map(id => globalThis.STATIC_CATALOGUE_FALLBACK?.find(p => p.id === id)).filter(Boolean).map(p => `<a href="${productUrl(p)}">${esc(p.name)}</a>`).join(", ")}</p>
-      <a href="${href}" class="text-link" aria-label="View recipe for ${esc(recipe.title)}">View recipe</a>
+      <p class="card-description">${recipe.productIds.map(id => globalThis.STATIC_CATALOGUE_FALLBACK?.find(p => p.id === id)).filter(Boolean).map(p => `<a href="${productUrl(p)}">${esc(p.name)}</a>`).join(", ")}</p>
+      <div class="card-purchase-row recipe-card-purchase">
+        <a href="${href}" class="btn small card-cta" aria-label="View recipe for ${esc(recipe.title)}"><span class="card-cta-full">View recipe</span><span class="card-cta-short" aria-hidden="true">View</span></a>
+      </div>
     </div>
   </article>`;
 };
@@ -564,7 +622,7 @@ const galleryUrls = new Set();
 let galleryImages = page === "gallery" ? [
   ...(globalThis.STORE_MEDIA ?? []).map((m) => ({
     url: m.url,
-    title: m.alt || "A little goodness from 3PeEs",
+    title: m.alt || "A little goodness from 3Pees",
     label: "From our image library",
     type: "food",
   })),
@@ -590,113 +648,80 @@ const gallerySrc = (g) => g.url || "images/" + g.image + ".jpg";
 
 const galleryTile = (g, i) =>
   `<article class="gallery-tile"><button class="gallery-open" data-gallery="${i}" aria-label="Enlarge image: ${esc(g.title)}"><img src="${esc(gallerySrc(g))}" alt="${esc(g.title)}" loading="lazy"></button><div class="gallery-caption"><span>${esc(g.label)}</span><h3>${esc(g.title)}</h3></div></article>`;
-const categoryPacks = [
-  { images: ["parboiled-rice-2kg.png", "brown-beans-2kg.png", "white-garri-1kg.png"], note: "Jollof starts here" },
-  { images: ["white-flour-2kg.webp", "white-flour-1kg.webp"], note: "Bake a little joy" },
-  { images: ["crushed-tomatoes-450g.png", "pepper-relish-450g.png"], note: "Give stew a head start" },
-  { images: ["groundnut-oil-1l.png", "palm-oil-500ml.png"], note: "From pan to plate" },
-  { images: ["ripe-plantain-chips-200g.png"], note: "Bring the crunch" },
-  { images: ["whole-dates-250g.png"], note: "Naturally sweet bites" },
-  { images: ["zobo-drink-500ml.png"], note: "Sip something cool" },
-];
-const categoryImageSrc = (image, full = false) =>
-  "images/" + (image.endsWith(".png") ? image.replace(".png", full ? ".webp" : "-tile.webp") : image);
-const categoryTile = ({ images }, index) => `
-  <a href="#featured-products" data-home-category="${index}" aria-label="Explore ${esc(categories[index])} products and details">
-    <span class="category-shot">
-      ${images.map((image) => `<img class="category-pack" src="${categoryImageSrc(image)}" alt="" loading="lazy" decoding="async">`).join("")}
-    </span>
-  </a>`;
-const categoryFeatureIds = [
-  "parboiled-rice-2kg", "white-flour-2kg", "crushed-tomatoes-450g",
-  "groundnuts-oil-1l", "ripe-plantain-chips-200g", "whole-dates-250g",
-  "zobo-drink-500ml",
-];
-function openCategoryDialog(index) {
-  const p = products.find((item) => item.id === categoryFeatureIds[index])
-    || products.find((item) => item.category === index);
-  if (!p) return;
-  let dialog = $("#category-dialog");
-  if (!dialog) {
-    dialog = document.createElement("dialog");
-    dialog.id = "category-dialog";
-    dialog.className = "category-dialog";
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) dialog.close();
-    });
-    document.body.append(dialog);
-  }
-  const variants = variantsFor(p);
-  const images = (index === 1 ? categoryPacks[index].images : categoryPacks[index].images.slice(0, 1))
-    .map((image) => categoryImageSrc(image, true));
-  dialog.innerHTML = `<div class="category-dialog-layout">
-    <div class="category-dialog-visual">${images.map((src, i) => `<img src="${src}" alt="${esc(index === 1 ? `3 Pees White Flour ${i === 0 ? "2 kg" : "1 kg"} pack` : `${categories[index]} product pack`)}" loading="eager">`).join("")}</div>
-    <div class="category-dialog-copy">
-      <button type="button" class="category-dialog-close" aria-label="Close product details">×</button>
-      <div class="eyebrow">${esc(categories[index])} · Featured product</div>
-      <h2 id="category-dialog-title">${esc(p.name)}</h2>
-      <p>${esc(p.lead || p.desc || "Explore this part of the 3 Pees range.")}</p>
-      <dl class="category-dialog-facts">
-        <div><dt>Available pack sizes</dt><dd>${variants.map((item) => esc(item.size)).join(" · ")}</dd></div>
-        <div><dt>Storage</dt><dd>${esc(p.storage || "Follow the storage guidance on the pack.")}</dd></div>
-        <div><dt>Nutritional value</dt><dd>Verified per-serving and per-100g values are not available here yet. Check the nutrition panel on the pack or contact us for confirmed information.</dd></div>
-      </dl>
-      <div class="category-dialog-actions"><a class="btn" href="${productUrl(p)}">View product</a><a class="btn outline" href="shop.html?category=${index}">Shop ${esc(categories[index])}</a></div>
-    </div>
-  </div>`;
-  dialog.setAttribute("aria-labelledby", "category-dialog-title");
-  dialog.querySelector(".category-dialog-close").addEventListener("click", () => dialog.close());
-  dialog.showModal();
-}
+let homeCategory = "all";
 const featuredProducts = () => {
-  return [...productFamilies.values()]
+  const matching = [...productFamilies.values()]
     .filter((variants) => variants[0].category < categories.length)
     .reverse()
     .map((variants) => variants
       .filter((p) => p.created_at && !p.catalogueOnly)
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0] || variants[0])
-    .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
-    .slice(0, 4);
+    .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+  return homeCategory === "all"
+    ? matching.slice(0, 4)
+    : matching.filter((product) => product.category === Number(homeCategory));
 };
+function renderHomeProducts() {
+  const grid = $("#home-product-list");
+  if (!grid) return;
+  const matching = featuredProducts();
+  grid.innerHTML = matching.length
+    ? productShelf(matching, "Featured Products")
+    : '<p class="empty">No products in this category yet.</p>';
+  $("#home-filter-description").textContent = homeCategory === "all"
+    ? "Latest products from our range"
+    : `${categories[Number(homeCategory)]} products`;
+  $("#home-filter-count").textContent = `${matching.length} ${matching.length === 1 ? "product" : "products"}`;
+  $("#home-view-all").href = homeCategory === "all" ? "shop.html" : `shop.html?category=${homeCategory}`;
+  document.querySelectorAll("[data-home-filter]").forEach((button) => {
+    const active = button.dataset.homeFilter === homeCategory;
+    button.setAttribute("aria-pressed", String(active));
+    button.classList.toggle("is-active", active);
+  });
+}
 
 function home() {
   const featured = featuredProducts();
-  return `<section class="wrap section category-section packshot-section" id="products" aria-labelledby="category-heading">
-    <div class="eyebrow">Shop by Category</div>
-    <h2 id="category-heading">What’s on your list?</h2>
-    <div class="category-grid category-grid--packshots">${categoryPacks.map(categoryTile).join("")}</div>
+  return `<section class="wrap section home-shop-panel" id="products" aria-labelledby="category-heading">
+    <div class="eyebrow">Shop 3Pees</div>
+    <h2 id="category-heading">Shop by Category</h2>
+    <p class="home-shop-intro">Explore our pantry staples, cooking ingredients and more.</p>
+    <div class="home-category-filters" role="group" aria-label="Filter featured products by category">
+      <button type="button" class="is-active" data-home-filter="all" aria-pressed="true">All Products</button>
+      ${categories.map((category, index) => `<button type="button" data-home-filter="${index}" aria-pressed="false">${esc(category)}</button>`).join("")}
+    </div>
+    <div class="home-filter-meta" role="status"><span id="home-filter-description">Latest products from our range</span><span id="home-filter-count">${featured.length} ${featured.length === 1 ? "product" : "products"}</span></div>
+    <div class="home-featured" id="featured-products" aria-labelledby="featured-heading">
+      <div class="section-head"><h3 id="featured-heading">Featured Products</h3><a class="text-link" id="home-view-all" href="shop.html">View All Products</a></div>
+      ${catalogueStatusNote()}
+      <div id="home-product-list">${productShelf(featured, "Featured Products")}</div>
+    </div>
   </section>
-  <section class="featured-section" id="featured-products" aria-labelledby="featured-heading"><div class="wrap section">
-    <div class="section-head"><h2 id="featured-heading">Featured Products</h2><a class="text-link" href="shop.html">View All Products</a></div>
-    ${catalogueStatusNote()}
-    <div class="products">${featured.map(card).join("")}</div>
-  </div></section>
 
   <section class="store-business" id="business" aria-labelledby="business-heading"><div class="wrap section">
     <div class="store-business-grid">
       <img src="images/frozen-pastry-hero.webp" alt="Frozen meat pies, samosas and spring rolls ready for a busy kitchen" loading="lazy">
       <div class="store-business-copy">
-        <div class="eyebrow">Frozen Pastry Supply</div>
+        <div class="eyebrow">FROZEN PASTRY SUPPLY</div>
         <h2 id="business-heading">Less prep. More serving.</h2>
         <p>Frozen pies, samosas and spring rolls for bakeries, restaurants and more.</p>
-        <ul>${frozenPastryRange.map(p => `<li><a href="product.html?id=${p.id}">${esc(p.name)}</a> · ${p.weight} · ${p.pack} · ${money(p.price)} per full pack</li>`).join("")}</ul>
-        <a href="business.html#quote-form" class="btn">Request a Quote</a>
+        <a href="business.html#frozen-range" class="btn">View all ${frozenPastryRange.length} frozen pastries</a>
       </div>
     </div>
   </div></section>
 
   <section class="home-channels" id="where-to-buy" aria-labelledby="channels-heading"><div class="wrap section">
     <div class="section-head"><h2 id="channels-heading">Where to Buy</h2></div>
-    ${buySection()}
+    ${stockistCarousel()}
   </div></section>
-  <section class="wrap section" id="recipes"><div class="section-head"><h2>Recipes &amp; Food Inspiration</h2><a href="recipes.html" class="text-link">All recipes</a></div><div class="recipes">${recipeData.map(recipeCard).join("")}</div></section>
-  <section class="wrap section" id="about"><div class="story-strip"><img src="images/chef.jpg" alt="Preparing everyday ingredients in the kitchen" loading="lazy"><div><h2>Our Story</h2><p>We’re a Nigerian food-processing company bringing everyday pantry essentials, cooking ingredients, snacks and drinks to households, while supplying frozen pastries to businesses that need to keep their kitchens moving.</p><a href="about.html" class="text-link">Meet 3PeEs</a></div></div></section>`;
+  <section class="wrap section" id="recipes"><div class="section-head"><h2>Recipes &amp; Food Inspiration</h2><a href="recipes.html" class="text-link">All recipes</a></div><div class="recipes">${recipeData.slice(0, 3).map(recipeCard).join("")}</div></section>
+  <section class="wrap section" id="about"><div class="story-strip"><img src="images/chef.jpg" alt="Preparing everyday ingredients in the kitchen" loading="lazy"><div><h2>Our Story</h2><p>We’re a Nigerian food-processing company bringing everyday pantry essentials, cooking ingredients, snacks and drinks to households, while supplying frozen pastries to businesses that need to keep their kitchens moving.</p><a href="about.html" class="btn">Meet 3Pees</a></div></div></section>`;
 }
 
 function gallery() {
   return (
     intro(
-      "The 3PeEs gallery",
+      "The 3Pees gallery",
       "A world of good food.",
       "Explore the ingredients, everyday favourites and kitchen moments that inspire our range.",
     ) +
@@ -726,17 +751,19 @@ function pageHeroArt() {
   return `<div class="page-hero-art" aria-hidden="true"><span class="page-hero-orb"></span>${chosen.map((image, index) => `<span class="page-hero-pack page-hero-pack--${index}"><img src="images/${esc(image)}" alt="" decoding="async"></span>`).join("")}</div>`;
 }
 const pageHeroVideos = {
-  shop: ["shop-hero.mp4", "parboiled-rice-2kg.webp"],
-  recipes: ["recipes-hero.mp4?v=2", "recipe-party-jollof.webp"],
-  "where-to-buy": ["where-to-buy-hero.mp4", "ripe-plantain-chips-200g.webp"],
-  about: ["about-hero.mp4", "about-asun-rice.png"],
+  shop: "shop-five-products-hero.mp4",
+  recipes: "recipes-hero.mp4?v=2",
+  "where-to-buy": "where-to-buy-hero.mp4",
+  about: "about-hero.mp4",
 };
+function pageHeroFilm(video) {
+  return `<video class="page-hero-video" data-page-hero-video autoplay muted loop playsinline preload="auto" aria-hidden="true"><source src="images/${video}" type="video/mp4"></video>`;
+}
 function intro(kicker, title, desc = "") {
   const copy = `<div class="page-intro"><div class="breadcrumbs"><a href="index.html">Home</a><span aria-hidden="true">/</span>${esc(title)}</div><div class="eyebrow">${esc(kicker)}</div><h1 id="page-heading">${esc(title)}</h1>${desc ? `<p>${esc(desc)}</p>` : ""}</div>`;
   const film = pageHeroVideos[page];
   if (film) return `<section class="page-hero page-hero--video" aria-labelledby="page-heading">
-    <img class="page-hero-poster" src="images/${film[1]}" alt="" aria-hidden="true" fetchpriority="high">
-    <video class="page-hero-video" data-page-hero-video autoplay muted loop playsinline preload="metadata" poster="images/${film[1]}" aria-hidden="true"><source src="images/${film[0]}" type="video/mp4"></video>
+    ${pageHeroFilm(film)}
     <div class="page-hero-shade" aria-hidden="true"></div>
     <div class="wrap page-hero-inner">${copy}</div>
   </section>`;
@@ -749,15 +776,12 @@ function setupPastryVideo() {
   const video = document.querySelector("[data-pastry-video]");
   const toggle = document.querySelector("[data-video-toggle]");
   if (!video) return;
-  const visual = video.closest(".pastry-hero-visual");
-  const source = video.querySelector("source[data-src]");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   video.muted = true;
   video.defaultMuted = true;
   video.playsInline = true;
   const update = () => {
     const playing = !video.paused && !video.ended;
-    visual?.classList.toggle("is-playing", playing);
     if (toggle) {
       toggle.textContent = playing ? "Pause animation" : "Play animation";
       toggle.setAttribute("aria-label", playing ? "Pause pastry animation" : "Play pastry animation");
@@ -766,10 +790,6 @@ function setupPastryVideo() {
   };
   const play = () => {
     if (reducedMotion.matches) return update();
-    if (source && !source.src) {
-      source.src = source.dataset.src;
-      video.load();
-    }
     const attempt = video.play();
     attempt?.catch?.(update);
     update();
@@ -789,46 +809,85 @@ function setupPastryVideo() {
     else play();
   });
   update();
-  play();
+  if (reducedMotion.matches) video.pause();
+  else play();
 }
 function shop() {
+  const initialCategory = new URLSearchParams(location.search).get("category");
+  const categoryIndex = categories.findIndex((_, i) => String(i) === initialCategory);
   return `<div class="shop-catalogue">
-    ${intro("Shop 3PeEs", "What’s on your list?", "Browse our pantry staples, cooking ingredients, snacks and drinks.")}
-    <section class="wrap section no-margin" aria-label="Retail catalogue">
+    ${intro(
+      "For home and business",
+      "Pantry favourites. Frozen pastries.",
+      "Shop trusted cooking essentials, snacks and drinks for home, plus ready-to-cook pies, samosas and spring rolls for busy kitchens. Quality products that save prep time and make good food easier.",
+    )}
+    <section class="wrap section no-margin" aria-labelledby="catalogue-heading">
+      <div class="shop-catalogue-heading">
+        <h2 id="catalogue-heading">What’s on our list?</h2>
+        <div class="shop-search"><span aria-hidden="true">${icon.search}</span><input id="search" type="search" aria-label="Search products" placeholder="Search products…" maxlength="100"></div>
+      </div>
       ${catalogueStatusNote()}
-      <div class="catalogue-tools">
-        <input id="search" type="search" aria-label="Search products" placeholder="Search products…" maxlength="100">
-        <select id="sort" aria-label="Sort products"><option value="featured">Sort: Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="name">Name: A–Z</option></select>
+      <div class="shop-filters">
+        <div class="shop-categories" role="radiogroup" aria-label="Filter by category">
+          ${["All Products", ...categories].map((name, i) => `<label class="shop-category"><input type="radio" name="shop-category" value="${i === 0 ? "all" : i - 1}"${i === categoryIndex + 1 ? " checked" : ""}><span>${esc(name)}</span></label>`).join("")}
+        </div>
+        <label class="shop-sort">Sort <select id="sort" aria-label="Sort products"><option value="featured">Featured</option><option value="low">Price: Low–High</option><option value="high">Price: High–Low</option><option value="name">Name: A–Z</option></select></label>
       </div>
-      <div class="chips" role="group" aria-label="Filter by category">
-        <button type="button" class="chip" data-category="all">All Products</button>
-        ${categories.map((c, i) => `<button type="button" class="chip" data-category="${i}">${c}</button>`).join("")}
-      </div>
-      <div id="results-count" class="results-line" role="status"></div>
       <div id="catalogue"></div>
       <aside class="catalogue-business"><div><h2>Less prep. More serving.</h2><p>Stock your kitchen with frozen pies, samosas and spring rolls by the pack.</p></div><a class="btn" href="business.html">Shop Frozen Pastries</a></aside>
     </section>
   </div>`;
 }
-let selectedCategory =
-  new URLSearchParams(location.search).get("category") || "all";
 function renderProducts() {
-  const q = $("#search").value.toLowerCase().trim();
+  const selectedCategory = $('input[name="shop-category"]:checked').value;
+  const q = $("#search").value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const searchableText = (product) =>
+    [
+      product.id,
+      product.name,
+      categoryName(product.category),
+      product.description,
+      product.desc,
+      product.lead,
+      ...(Array.isArray(product.about) ? product.about : []),
+      ...variantsFor(product).map((variant) => variant.size),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
   const list = [...productFamilies.values()].map((family) => family[0]).filter(
     (p) =>
       p.category < categories.length &&
       (selectedCategory === "all" || p.category === Number(selectedCategory)) &&
-      `${p.name} ${categoryName(p.category)} ${variantsFor(p).map((v) => v.size).join(" ")}`
-        .toLowerCase()
-        .includes(q),
+      q.every((term) => searchableText(p).includes(term)),
   );
   const sort = $("#sort").value;
-  const lowestPrice = (p) => Math.min(...variantsFor(p).map((v) => v.price));
-  if (sort === "low") list.sort((a, b) => lowestPrice(a) - lowestPrice(b));
-  if (sort === "high") list.sort((a, b) => lowestPrice(b) - lowestPrice(a));
-  if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name));
-  $("#results-count").textContent =
-    `${list.length} product${list.length === 1 ? "" : "s"} · Prices in NGN`;
+  const lowestPrice = (p) => {
+    const prices = variantsFor(p)
+      .map((variant) => Number(variant.price))
+      .filter((price) => Number.isFinite(price) && price > 0);
+    return prices.length ? Math.min(...prices) : Number.POSITIVE_INFINITY;
+  };
+  if (sort === "low" || sort === "high" || sort === "name") {
+    list.sort((a, b) => {
+      if (sort === "name")
+        return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+      const aPrice = lowestPrice(a);
+      const bPrice = lowestPrice(b);
+      if (!Number.isFinite(aPrice)) return Number.isFinite(bPrice) ? 1 : a.name.localeCompare(b.name);
+      if (!Number.isFinite(bPrice)) return -1;
+      const difference = sort === "low" ? aPrice - bPrice : bPrice - aPrice;
+      return difference || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+    });
+  }
   $("#catalogue").innerHTML = !products.length
     ? '<div class="empty"><h3>' +
       (globalThis.STORE_LOAD_ERROR
@@ -843,17 +902,10 @@ function renderProducts() {
       ? sort === "featured" || selectedCategory !== "all"
         ? categories.map((name, category) => {
             const matches = list.filter((p) => p.category === category);
-            return matches.length ? `<section class="catalogue-group" aria-labelledby="cat-${category}"><h2 id="cat-${category}">${name}</h2><div class="products">${matches.map(card).join("")}</div></section>` : "";
+            return matches.length ? `<section class="catalogue-group" aria-labelledby="cat-${category}"><h2 id="cat-${category}">${name}</h2>${productShelf(matches, name)}</section>` : "";
           }).join("")
-        : `<div class="products">${list.map(card).join("")}</div>`
+        : productShelf(list, "Search results")
       : '<div class="empty"><h3>No products found.</h3><p>Try another search or explore all products.</p><button class="btn outline" id="reset-search">Clear filters</button></div>';
-  document.querySelectorAll("[data-category]").forEach((b) => {
-    b.classList.toggle("active", b.dataset.category === selectedCategory);
-    b.setAttribute(
-      "aria-pressed",
-      String(b.dataset.category === selectedCategory),
-    );
-  });
 }
 const oldProductLinks = {
   "white-flour": "white-flour-1kg",
@@ -886,7 +938,7 @@ function product() {
       intro("Our pantry", "Product not found.") +
       '<div class="wrap section"><a class="btn" href="shop.html">Back to shop</a></div>'
     );
-  document.title = p.name + " | 3PeEs Foods";
+  document.title = p.name + " | 3 Pees Foods";
   const canPurchase = purchasable(p);
   const variants = variantsFor(p);
   const picture = pictureFor(p);
@@ -904,38 +956,50 @@ function product() {
   }
   const sizeOptions =
     variants.length > 1
-      ? `<div class="product-size-picker"><span>Choose your size</span><div>${variants
+      ? `<div class="product-size-picker"><span>Available size &amp; price</span><div>${variants
           .map(
             (x) =>
               `<a class="size-option ${x.id === p.id ? "active" : ""}" href="${productUrl(x)}"${x.id === p.id ? ' aria-current="page"' : ""}><b>${esc(x.size)}</b> <span>${money(x.price)}</span></a>`,
           )
           .join("")}</div></div>`
       : "";
+  const retailOffer = frozen
+    ? `<div class="product-price product-price-panel"><div><small>Price per full pack</small><strong>${p.price > 0 ? money(p.price) : "Enquire for price"}</strong></div></div>${sizeOptions || `<div class="product-pack"><span>Pack size</span><strong>${packDetails(p)}</strong></div>`}`
+    : sizeOptions || `<div class="product-pack"><span>Available size &amp; price</span><strong>${packDetails(p)}${p.price > 0 ? ` · ${money(p.price)}` : ""}</strong></div>`;
   const quantityLabel = frozen ? "How many packs?" : "Quantity";
   const availability = p.catalogueOnly
-    ? "Contact us to check when this pack can be ordered online."
+    ? "This pack is not currently available to order online."
     : "This pack is currently out of stock.";
+  const relatedIntro = p.category === 4
+    ? "Something else for snack time?"
+    : p.category === 6
+      ? "Something else to enjoy?"
+      : "A few more good things for your kitchen.";
+  const outletOptions = frozen
+    ? `<a href="delivery.html" class="product-route-link"><span class="outlet-icon" aria-hidden="true">↗</span><span>Delivery &amp; returns</span><span aria-hidden="true">↗</span></a>
+        <a href="contact.html?topic=business" class="product-route-link"><span class="outlet-icon" aria-hidden="true">✉</span><span>Contact our team</span><span aria-hidden="true">↗</span></a>`
+    : `<a href="${glovoUrl}" target="_blank" rel="noopener" class="product-route-link"><img src="images/stockist-glovo.jpg" alt="" loading="lazy" decoding="async"><span>Shop on Glovo</span><span aria-hidden="true">↗</span></a>
+        <a href="where-to-buy.html#find-in-stores" class="product-route-link"><span class="outlet-icon" aria-hidden="true">⌖</span><span>Find in Stores</span><span aria-hidden="true">↗</span></a>`;
   return `<div class="wrap product-breadcrumb"><div class="breadcrumbs"><a href="shop.html">Shop Products</a> / <a href="${categoryHref}">${categoryName(p.category)}</a> / ${esc(p.name)}</div></div>
-    <section class="wrap detail retail-detail brief-detail">
+    <section class="wrap detail retail-detail brief-detail product-page" aria-labelledby="product-title">
       <div class="product-gallery">
-        <div class="product-photo-stage"><img class="detail-photo" src="${imageSrc(picture)}" alt="${picture.image ? esc(picture.name + ' packaging') : ''}" fetchpriority="high"></div>
+        <div class="product-photo-stage"><span class="product-photo-tag">${esc(categoryName(p.category))}</span><img class="detail-photo" src="${imageSrc(picture)}" alt="${picture.image ? esc(picture.name + ' packaging') : esc(p.name)}" fetchpriority="high"></div>
         ${picture.id !== p.id ? `<p class="pack-photo-caption">Photo shows the ${esc(picture.size)} pack.</p>` : !picture.image ? '<p class="pack-photo-caption">Product photograph unavailable.</p>' : ""}
       </div>
-      <div>
-        <div class="eyebrow">${categoryName(p.category)}</div>
-        <h1>3 Pees ${esc(p.name)}</h1>
-        <p>${esc(p.lead || p.desc || "")}</p>
-        <div class="product-price"><div><small>${frozen ? "Price per full pack" : "Price"}</small><strong>${p.price > 0 ? money(p.price) : "Enquire for price"}</strong></div></div>
-        ${sizeOptions || `<div class="product-pack"><span>Pack size</span><strong>${packDetails(p)}</strong></div>`}
+      <div class="product-summary">
+        <div class="eyebrow">3 Pees Foods <span aria-hidden="true">/</span> ${esc(categoryName(p.category))}</div>
+        <h1 id="product-title">3 Pees ${esc(p.name)}</h1>
+        <p class="product-lead">${esc(p.lead || p.desc || "")}</p>
+        ${retailOffer}
         ${frozen ? '<p class="product-order-note">Sold in full packs.</p>' : ""}
         <div class="purchase ${canPurchase ? "" : "pending-purchase"}">
           ${`<div class="quantity-picker"><span class="quantity-label">${quantityLabel}</span><div class="quantity"><button type="button" data-detail-qty="-1" aria-label="Decrease quantity"${canPurchase ? "" : " disabled"}>−</button><span id="detail-quantity" data-max="${Math.min(20, p.stock)}">1</span><button type="button" data-detail-qty="1" aria-label="Increase quantity"${canPurchase ? "" : " disabled"}>+</button></div></div>`}
           <button class="btn add-to-basket" type="button" id="detail-add" data-id="${esc(p.id)}"${canPurchase ? "" : " disabled"}>${icon.bag} Add to Basket</button>
-          <p class="${canPurchase ? 'secure-payment-note' : 'pending-note'}">${canPurchase ? (onlinePayment ? "Pay securely with Paystack at checkout." : "Send your order request from the basket.") : availability}</p>
+          <p class="${canPurchase ? 'secure-payment-note' : 'pending-note'}">${canPurchase ? frozen ? "Sold per full pack. Pay by bank transfer; the store confirms payment and delivery." : "Pay by bank transfer. Payment is confirmed by the store." : availability}</p>
         </div>
-        <div class="detail-outlets"><span>Other ways to shop</span>
-          ${frozen ? '<a href="business.html#quote-form" class="text-link">Request a Quote</a>' : `<a href="${glovoUrl}" class="text-link">Shop on Glovo</a><a href="where-to-buy.html#find-in-stores" class="text-link">Find in Stores</a>`}
-          <a href="contact.html?topic=product" class="text-link">Ask about this product</a>
+        <div class="detail-outlets">
+          <span>${frozen ? "For business orders" : "Prefer another way to shop?"}</span>
+          <div class="product-route-links">${outletOptions}</div>
         </div>
       </div>
     </section>
@@ -954,13 +1018,13 @@ function product() {
         </dl></details>
         ${p.directions?.length ? `<details><summary>How to Prepare</summary><ol>${p.directions.map((step) => `<li>${esc(step)}</li>`).join("")}</ol></details>` : ""}
       </div>
-      ${p.uses?.length || recipes.length ? `<aside class="brief-uses"><h2>${esc(p.usesTitle || "From the recipe book")}</h2>
+      ${p.uses?.length || recipes.length ? `<aside class="brief-uses"><span class="eyebrow">Ideas &amp; inspiration</span><h2>${esc(p.usesTitle || "From the recipe book")}</h2>
         ${p.uses?.length ? `<ul>${p.uses.map((use) => `<li>${esc(use)}</li>`).join("")}</ul>` : ""}
       ${recipes.map((r) => `<a class="text-link" href="recipe.html?id=${encodeURIComponent(r.id)}">${esc(r.title)}</a>`).join("")}
       ${!recipes.length ? '<a class="text-link" href="recipes.html">Explore Recipes</a>' : ""}
       </aside>` : ""}
     </section>
-    ${related.length ? `<section class="wrap section brief-related"><div class="section-head"><h2>Complete your shopping list</h2><a class="text-link" href="shop.html">Explore More Products</a></div><div class="products">${related.map(card).join("")}</div></section>` : ""}`;
+    ${related.length ? `<section class="wrap section brief-related"><div class="section-head"><div><span class="eyebrow">You may also like</span><h2>Related Products</h2><p>${esc(relatedIntro)}</p></div><a class="text-link" href="shop.html">Explore More Products <span aria-hidden="true">→</span></a></div>${productShelf(related, "Related Products")}</section>` : ""}`;
 }
 function basket() {
   return (
@@ -985,148 +1049,21 @@ function renderCart() {
     )
     .join(
       "",
-    )}<div style="margin-top:25px"><a href="shop.html" class="text-link">Keep exploring</a></div></div><aside class="summary-box"><h3>Your order subtotal</h3><div class="summary-row"><span>Subtotal (${cartCount()} items)</span><span>${money(subtotal())}</span></div><div class="summary-row"><span>Delivery</span><span>To be confirmed</span></div><div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><a class="btn" href="checkout.html">Review checkout</a><p style="font-size:.875rem;margin-top:20px">An order request reserves available stock. Delivery charges are confirmed by the store. No online payment is taken.</p></aside>`;
+    )}<div style="margin-top:25px"><a href="shop.html" class="text-link">Keep exploring</a></div></div><aside class="summary-box"><h3>Your order subtotal</h3><div class="summary-row"><span>Subtotal (${cartCount()} items)</span><span>${money(subtotal())}</span></div><div class="summary-row"><span>Delivery</span><span>To be confirmed</span></div><div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><a class="btn" href="checkout.html">Review checkout</a><p style="font-size:.875rem;margin-top:20px">An order request reserves available stock. Delivery charges are confirmed by the store. Bank transfers are checked and confirmed by the store.</p></aside>`;
 }
-function readPendingPaymentOrder() {
-  try {
-    return JSON.parse(sessionStorage.getItem("3pees-pending-paystack-order") || "null");
-  } catch {
-    return null;
-  }
-}
-async function startPaystack(orderId) {
-  const response = await fetch("/api/payments/paystack/initialize", {
-    method: "POST",
-    credentials: "same-origin",
-    headers: {
-      "Content-Type": "application/json",
-      "X-3pees-Request": "1",
-    },
-    body: JSON.stringify({ id: orderId }),
-  });
-  const result = await response.json();
-  if (!response.ok)
-    throw Error(result.error || "Paystack could not start the payment.");
-  if (result.paid) return result;
-  if (!window.PaystackPop) throw Error("The payment window could not load. Refresh checkout to retry your saved order.");
-  const verify = () => location.assign("checkout.html?" + new URLSearchParams({payment: "paystack", reference: result.reference}));
-  new window.PaystackPop().newTransaction({
-      key: result.public_key, email: result.email, amount: result.amount,
-      currency: result.currency, reference: result.reference,
-      onSuccess: verify,
-      onCancel: verify,
-      onError: verify,
-    });
-  return { popupOpened: true };
-}
-function completePaystackPurchase(orderId, status) {
-  const pending = readPendingPaymentOrder();
-  cart = {};
-  saveCart();
-  try {
-    sessionStorage.removeItem("3pees-pending-paystack-order");
-  } catch {}
-  const trackingHref =
-    pending?.id === orderId && pending.token
-      ? "track.html#" +
-        new URLSearchParams({ id: pending.id, key: pending.token }).toString()
-      : "track.html?order=" + encodeURIComponent(orderId);
-  status.innerHTML =
-    '<div class="eyebrow">Payment confirmed</div><h3>Thank you. Your purchase is complete.</h3><p>Order reference: <b>' +
-    esc(orderId) +
-    '</b></p><a class="btn" href="' +
-    esc(trackingHref) +
-    '">Track your order</a>';
-}
-async function verifyPaystackReturn() {
-  const status = $("#payment-result"),
-    params = new URLSearchParams(location.search),
-    reference = params.get("reference") || params.get("trxref");
-  if (!status) return;
-  if (!reference) {
-    const pending = readPendingPaymentOrder();
-    status.innerHTML =
-      '<div class="eyebrow">Payment not confirmed</div><p>No payment reference was returned.</p>' +
-      (pending?.id
-        ? '<button class="btn" type="button" data-retry-paystack="' +
-          esc(pending.id) +
-          '">Retry payment</button>'
-        : '<a class="btn" href="cart.html">Return to basket</a>');
-    return;
-  }
-  status.textContent = "Checking your payment with Paystack…";
-  try {
-    const response = await fetch(
-      "/api/payments/paystack/verify?" +
-        new URLSearchParams({ reference }).toString(),
-      { credentials: "same-origin" },
-    );
-    const result = await response.json();
-    if (!response.ok)
-      throw Error(result.error || "We could not verify the payment yet.");
-    if (!result.paid) {
-      status.innerHTML =
-        '<div class="eyebrow">Payment not completed</div><h3>Your order is still saved.</h3><p>Retry Paystack checkout or return to your basket.</p><button class="btn" type="button" data-retry-paystack="' +
-        esc(result.order_id) +
-        '">Retry payment</button> <a class="text-link" href="cart.html">View basket</a>';
-      return;
-    }
-    const pending = readPendingPaymentOrder();
-    cart = {};
-    saveCart();
-    try {
-      sessionStorage.removeItem("3pees-pending-paystack-order");
-    } catch {}
-    const trackingHref =
-      pending?.id === result.order_id && pending.token
-        ? "track.html#" +
-          new URLSearchParams({
-            id: pending.id,
-            key: pending.token,
-          }).toString()
-        : "track.html?order=" + encodeURIComponent(result.order_id);
-    status.innerHTML =
-      '<div class="eyebrow">Payment confirmed</div><h3>Thank you. Your purchase is complete.</h3><p>Order reference: <b>' +
-      esc(result.order_id) +
-      '</b></p><a class="btn" href="' +
-      esc(trackingHref) +
-      '">Track your order</a>';
-  } catch (error) {
-    const pending = readPendingPaymentOrder();
-    status.innerHTML =
-      '<div class="eyebrow">Payment check</div><h3>We could not confirm the payment yet.</h3><p>' +
-      esc(error.message) +
-      '</p><button class="btn" type="button" data-verify-paystack="' +
-      esc(reference) +
-      '">Retry verification</button>' +
-      (pending?.id
-        ? ' <button class="btn outline" type="button" data-retry-paystack="' +
-          esc(pending.id) +
-          '">Retry payment</button>'
-        : "");
-  }
+function bankTransferDetails(orderId = "", amount) {
+  return `<section class="bank-transfer-details" aria-label="Bank transfer details"><h3>Pay by bank transfer</h3><dl><div><dt>Bank</dt><dd>GTBank</dd></div><div><dt>Account name</dt><dd>Three Pees Foods</dd></div><div><dt>Account number</dt><dd><strong>0614077088</strong></dd></div>${Number.isFinite(amount) ? `<div><dt>Product subtotal</dt><dd>${money(amount)}</dd></div>` : ""}</dl><button class="btn outline" type="button" data-copy-bank>Copy account number</button><span class="bank-copy-status" role="status"></span><p>${orderId ? `Use <strong>${esc(orderId)}</strong> as your transfer narration. Keep your bank transfer reference for verification.` : "Submit your order first to receive a reference for your transfer."}</p><p class="form-note">Transfers are confirmed manually. Submitting an order does not confirm payment.</p></section>`;
 }
 function checkout() {
-  if (new URLSearchParams(location.search).get("payment") === "paystack")
-    return (
-      intro(
-        "Secure checkout",
-        "Checking your payment.",
-        "Paystack is confirming the payment status for your order.",
-      ) +
-      '<section class="wrap section"><div id="payment-result" class="form-card" role="status">Checking your payment…</div></section>'
-    );
   return (
     intro(
       "Secure checkout",
       "Nearly at your table.",
-      onlinePayment
-        ? "Pay your product subtotal securely with Paystack. Delivery charges are confirmed separately."
-        : "Send your order request. The store will confirm payment and delivery.",
+      "Place your order, then pay by bank transfer or wait for the store to contact you. Payment is confirmed manually.",
     ) +
     `<section class="wrap cart-layout">${
       cartCount()
-        ? `<form class="form-card" id="checkout-form"><h3>Delivery details</h3><div class="form-grid"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Phone number<input type="tel" name="phone" required pattern="[+0-9 ()-]{7,20}" maxlength="20" autocomplete="tel"></label><label>Delivery area<select name="area" required><option value="">Select a Lagos area</option><option>Ikeja</option><option>Lekki</option><option>Victoria Island</option><option>Yaba</option><option>Surulere</option><option>Other Lagos area</option></select></label><label class="full">Street address<input name="address" required maxlength="250" autocomplete="street-address"></label><label class="full">Delivery notes (optional)<textarea name="notes" maxlength="500"></textarea></label></div><label class="order-consent"><input type="checkbox" required><span>I understand this is an unpaid order request. Delivery charges and fulfilment arrangements will be confirmed by the store. I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label><p class="form-note">Your details are sent securely to the store to manage this order. Do not enter card details.</p><button class="btn" type="submit">Submit order request</button><div id="checkout-status" role="status"></div></form><aside class="summary-box"><h3>Your basket</h3>${products
+        ? `<form class="form-card" id="checkout-form"><h3>Delivery details</h3><div class="form-grid"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Phone number<input type="tel" name="phone" required pattern="[+0-9 ()-]{7,20}" maxlength="20" autocomplete="tel"></label><label>Delivery area<select name="area" required><option value="">Select a Lagos area</option><option>Ikeja</option><option>Lekki</option><option>Victoria Island</option><option>Yaba</option><option>Surulere</option><option>Other Lagos area</option></select></label><label class="full">Street address<input name="address" required maxlength="250" autocomplete="street-address"></label><label class="full">Delivery notes (optional)<textarea name="notes" maxlength="500"></textarea></label></div><label class="order-consent"><input type="checkbox" required><span>I understand my order and any bank transfer await confirmation by the store. Delivery charges are confirmed separately. I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label><p class="form-note">Your details are sent securely to the store to manage this order. Do not enter card details.</p><button class="btn" type="submit">Submit order request</button><div id="checkout-status" role="status"></div></form><aside class="summary-box"><h3>Your basket</h3>${products
             .filter((p) => cart[p.id])
             .map(
               (p) =>
@@ -1134,19 +1071,12 @@ function checkout() {
             )
             .join(
               "",
-            )}<div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><p style="font-size:.875rem">The store will confirm delivery charges and any other applicable charges before payment.</p><a href="cart.html" class="text-link" style="display:inline-block;margin-top:25px">Edit basket</a></aside>`
+            )}<div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><p style="font-size:.875rem">Delivery is not included in this subtotal. Wait for the store to confirm delivery charges before paying the full order total.</p>${bankTransferDetails()}<a href="cart.html" class="text-link" style="display:inline-block;margin-top:25px">Edit basket</a></aside>`
         : '<div class="empty full"><h2>Your basket is empty.</h2><p>Add your favourites to place an order request.</p><a class="btn" href="shop.html">Shop products</a></div>'
     }</section>`
   );
 }
 
-const pastryOptions = [
-  "Frozen Meat Pie",
-  "Frozen Chicken Pie",
-  "Frozen Fish Pie",
-  "Frozen Beef Samosa",
-  "Frozen Vegetable Spring Roll",
-];
 const frozenPastryRange = [
   { id: "frozen-meat-pie-150g", name: "Frozen Meat Pie", weight: "150 g", pack: "40 pieces per pack", price: 21500, image: "images/frozen-meat-pie-150g.webp", desc: "A familiar bakery favourite, ready for your kitchen." },
   { id: "frozen-chicken-pie-150g", name: "Frozen Chicken Pie", weight: "150 g", pack: "40 pieces per pack", price: 21500, image: "images/frozen-chicken-pie-150g.webp", desc: "A savoury chicken pie that helps keep service moving." },
@@ -1154,46 +1084,79 @@ const frozenPastryRange = [
   { id: "frozen-beef-samosa-40g", name: "Frozen Beef Samosa", weight: "40 g", pack: "100 pieces per pack", price: 26875, image: "images/frozen-beef-samosa-40g.webp", desc: "Crisp, savoury small bites without the folding prep." },
   { id: "frozen-vegetable-spring-roll-50g", name: "Frozen Vegetable Spring Roll", weight: "50 g", pack: "100 pieces per pack", price: 26875, image: "images/frozen-vegetable-spring-roll-50g.webp", desc: "A convenient vegetable option for menus and events." },
 ];
-const quoteRow = () => `<div class="quote-row"><label>Choose a product<select name="Product">${pastryOptions.map((name) => `<option>${name}</option>`).join("")}</select></label><label>Quantity (packs)<input name="Quantity" type="number" min="1" max="100000" value="1" required></label></div>`;
+function remainingPastryPacks(product) {
+  return product && purchasable(product)
+    ? Math.max(0, Math.min(20, product.stock - (cart[product.id] || 0)))
+    : 0;
+}
+function syncPastryCard(card, product) {
+  const price = product?.price > 0 ? product.price : Number(card.dataset.pastryPrice);
+  if (price > 0) card.dataset.pastryPrice = String(price);
+  const priceElement = card.querySelector(".pastry-range-price strong");
+  if (priceElement && price > 0) priceElement.textContent = money(price);
 
+  const maxPacks = remainingPastryPacks(product);
+  card.dataset.pastryMax = String(maxPacks);
+  const countElement = card.querySelector("[data-pastry-count]");
+  const rawCount = Number(countElement?.dataset.pastryCount || 1);
+  const count = maxPacks
+    ? Math.max(1, Math.min(maxPacks, Math.floor(Number.isFinite(rawCount) ? rawCount : 1)))
+    : 1;
+  if (countElement) {
+    countElement.dataset.pastryCount = String(count);
+    countElement.textContent = `${count} ${count === 1 ? "pack" : "packs"}`;
+  }
+  const minus = card.querySelector('[data-pastry-qty="-1"]');
+  const plus = card.querySelector('[data-pastry-qty="1"]');
+  if (minus) minus.disabled = maxPacks === 0 || count <= 1;
+  if (plus) plus.disabled = maxPacks === 0 || count >= maxPacks;
+
+  const addButton = card.querySelector("[data-add]");
+  if (addButton) {
+    addButton.disabled = maxPacks === 0;
+    addButton.dataset.quantity = String(count);
+  }
+  const total = card.querySelector("[data-pastry-total]");
+  if (total && price > 0) total.textContent = money(price * count);
+  const availability = card.querySelector(".pastry-availability");
+  if (availability) {
+    availability.hidden = maxPacks > 0;
+    availability.textContent =
+      product && purchasable(product)
+        ? "Your basket has the maximum available packs."
+        : "Currently unavailable online.";
+  }
+}
 function contactDetails() {
-  const { location, phone, telephone, email, website } = businessContact;
+  const { location, email, website } = businessContact;
   return `<div class="contact-options">
     <div><h3>Location</h3><p>${location}</p></div>
-    <div><h3>Phone</h3><p><a class="text-link" href="tel:${telephone}">${phone}</a></p></div>
+    <div><h3>Phone</h3><p>${phoneIconLink()}</p></div>
     <div><h3>Email</h3><p><a class="text-link" href="mailto:${email}">${email}</a></p></div>
     <div><h3>Website</h3><p><a class="text-link" href="${website}">3peesfoods.com.ng</a></p></div>
   </div>`;
 }
 
-function quoteForm() {
-  return `<form class="form-card" id="quote-form">
-    <h3>Request a Quote</h3><p>Choose the products and number of packs your business needs.</p>
-    <div id="quote-products">${quoteRow()}</div><button type="button" class="btn outline quote-add" id="quote-add">＋ Add Product</button>
-    <div class="form-grid">
-      <label>Business name<input name="Business name" required maxlength="120" autocomplete="organization"></label>
-      <label>Delivery location<input name="Delivery location" required maxlength="120" placeholder="e.g. Ikeja, Lagos"></label>
-      <fieldset class="full quote-frequency"><legend>Supply frequency</legend><label><input type="radio" name="Supply frequency" value="One-time" checked> One-time supply</label><label><input type="radio" name="Supply frequency" value="Weekly"> Weekly supply</label><label><input type="radio" name="Supply frequency" value="Other"> Other</label></fieldset>
-      <label>Contact name<input name="Contact name" required maxlength="100" autocomplete="name"></label>
-      <label>Email<input name="Email" type="email" required maxlength="254" autocomplete="email"></label>
-      <label>Phone<input name="Phone" type="tel" required maxlength="20" autocomplete="tel"></label>
-      <label class="full">Notes<textarea name="Notes" maxlength="1500"></textarea></label>
-    </div>
-    <p class="form-note"></p>
-    <button class="btn" type="submit">Continue in WhatsApp</button><div id="quote-status" role="status"></div>
-    <p><a class="text-link" href="mailto:${businessContact.email}?subject=Frozen%20pastry%20quote">Email us for a quote</a></p>
-  </form>`;
-}
 function business() {
   const pastryCard = (pastry) => {
     const liveProduct = products.find((product) => product.id === pastry.id);
     const price = liveProduct?.price > 0 ? liveProduct.price : pastry.price;
-    return `<article class="pastry-range-card" data-pastry-id="${esc(pastry.id)}">
-      <a class="pastry-range-photo" href="#quote-form" data-quote-product="${esc(pastry.name)}" aria-label="Request ${esc(pastry.name)} in a quote"><img src="${esc(pastry.image)}" alt="${esc(pastry.name)} packaging" loading="lazy" decoding="async"></a>
-      <div class="pastry-range-copy"><div class="eyebrow">Frozen pastry supply</div><h3>${esc(pastry.name)}</h3><p>${esc(pastry.desc)}</p>
-        <ul class="pastry-pack-facts"><li>${esc(pastry.weight)} per piece</li><li>${esc(pastry.pack)}</li></ul>
-        <div class="pastry-range-price"><strong>${money(price)}</strong><span>per full pack</span></div>
-        <a class="text-link" href="#quote-form" data-quote-product="${esc(pastry.name)}">Add to a quote</a>
+    const maxPacks = remainingPastryPacks(liveProduct);
+    const available = maxPacks > 0;
+    const productHref = `product.html?id=${encodeURIComponent(pastry.id)}`;
+    return `<article class="pastry-range-card" data-pastry-id="${esc(pastry.id)}" data-pastry-price="${price}" data-pastry-max="${maxPacks}">
+      <a class="pastry-range-photo" href="${productHref}" aria-label="View ${esc(pastry.name)} details"><img src="${esc(pastry.image)}" alt="${esc(pastry.name)} packaging" loading="lazy" decoding="async"></a>
+      <div class="pastry-range-copy"><div class="eyebrow">Frozen pastry supply</div><h3><a href="${productHref}">${esc(pastry.name)} · ${esc(pastry.weight.replace(/\s+/g, ""))}</a></h3><p>${esc(pastry.desc)}</p>
+        <ul class="pastry-pack-facts"><li>${esc(pastry.pack)}</li></ul>
+        <div class="pastry-range-price"><strong>${money(price)}</strong><span>per pack</span></div>
+        <div class="pastry-quantity-row"><span class="pastry-quantity-label">Packs</span><div class="pastry-quantity-stepper" role="group" aria-label="${esc(pastry.name)} pack quantity">
+          <button type="button" data-pastry-qty="-1" aria-label="Remove one pack" disabled>−</button>
+          <output data-pastry-count="1" aria-live="polite">1 pack</output>
+          <button type="button" data-pastry-qty="1" aria-label="Add one pack"${!available || maxPacks <= 1 ? " disabled" : ""}>+</button>
+        </div></div>
+        <div class="pastry-range-total"><span>Total</span><strong data-pastry-total>${money(price)}</strong></div>
+        <div class="pastry-card-actions"><a class="btn outline" href="${productHref}">View Product</a><button class="btn small" type="button" data-add="${esc(pastry.id)}" data-quantity="1"${!available ? " disabled" : ""}>Add to Basket</button></div>
+        <p class="pastry-availability"${available ? " hidden" : ""}>${liveProduct && purchasable(liveProduct) ? "Your basket has the maximum available packs." : "Currently unavailable online."}</p>
       </div>
     </article>`;
   };
@@ -1201,31 +1164,31 @@ function business() {
     <div class="pastry-hero-copy"><div class="eyebrow">Frozen Pastry Supply</div>
       <h1 id="pastry-heading">Less prep.<br><em>More serving.</em></h1>
       <p>Frozen pies, samosas and spring rolls for bakeries, restaurants, caterers and busy kitchens.</p>
-      <div class="hero-buttons"><a class="btn" href="#frozen-range">Explore the range</a><a class="btn outline" href="#quote-form">Request a quote</a></div>
+      <div class="hero-buttons"><a class="btn" href="#frozen-range">Explore the range</a><a class="btn outline" href="contact.html?topic=business">Contact us</a></div>
       <p class="pastry-hero-note">Prepared and stocked frozen. Order by the full pack.</p>
     </div>
     <div class="pastry-hero-visual">
-      <img class="pastry-hero-poster" src="images/frozen-pastry-hero.webp" alt="" aria-hidden="true" fetchpriority="high">
-      <video class="pastry-hero-video" data-pastry-video muted loop playsinline preload="none" poster="images/frozen-pastry-hero.webp" aria-hidden="true"><source data-src="images/frozen-pastry-hero.mp4" type="video/mp4"></video>
+      <video class="pastry-hero-video" data-pastry-video autoplay muted loop playsinline preload="auto" aria-hidden="true"><source src="images/frozen-pastry-hero.mp4" type="video/mp4"></video>
       <button type="button" class="pastry-video-toggle" data-video-toggle aria-pressed="false" aria-label="Play pastry animation">Play animation</button>
       <span class="pastry-video-caption">Meat pies · samosas · spring rolls</span>
     </div>
   </section>
   <section class="wrap section pastry-range-section" id="frozen-range" aria-labelledby="frozen-range-heading">
-    <div class="section-head"><div><div class="eyebrow">A little less prep</div><h2 id="frozen-range-heading">Your pastry line-up.</h2><p>Choose full packs for your bakery, restaurant, catering team or event kitchen.</p></div><a class="text-link" href="#quote-form">Build a quote</a></div>
-    <div class="pastry-range-grid">${frozenPastryRange.map(pastryCard).join("")}</div>
-    <p class="pastry-range-note">Keep frozen until ready to prepare. Cook thoroughly and follow the storage and preparation directions on each pack. Delivery and supply schedule are confirmed with your quote.</p>
+    <div class="section-head"><div><div class="eyebrow">A little less prep</div><h2 id="frozen-range-heading">Your pastry line-up.</h2><p>Choose full packs for your bakery, restaurant, catering team or event kitchen.</p></div><a class="text-link" href="contact.html?topic=business">Contact us</a></div>
+    ${productShelf(frozenPastryRange, "Frozen Pastry Supply", "pastry-range-grid", pastryCard)}
+    <p class="pastry-range-note">Keep frozen until ready to prepare. Cook thoroughly and follow the storage and preparation directions on each pack. Order full packs online; delivery and payment details are confirmed at checkout.</p>
   </section>
-  <section class="pastry-quote-section section" aria-label="Request a frozen pastry supply quote"><div class="wrap pastry-quote-grid">
-    <div class="pastry-quote-copy"><div class="eyebrow">For the customers you serve</div><h2>Tell us what your kitchen needs.</h2><p>Share your preferred products, pack counts, location and supply schedule. We’ll help put together a quote for your business.</p><div class="pastry-quote-points"><span>One-time orders</span><span>Weekly supply</span><span>Mixed pastry packs</span></div><p class="pastry-contact-line"><a href="tel:${businessContact.telephone}">${businessContact.phone}</a><span>·</span><a href="mailto:${businessContact.email}">${businessContact.email}</a></p></div>
-    ${quoteForm()}
-  </div></section>`;
+  <section class="wrap section business-contact" aria-labelledby="business-contact-heading">
+    <h2 id="business-contact-heading">Talk to our team about supply.</h2>
+    <p>For product questions, delivery areas or regular supply, get in touch with us.</p>
+    <div class="business-contact-actions"><a class="btn" href="contact.html?topic=business">Contact us</a>${phoneIconLink()}</div>
+  </section>`;
 }
 function contact() {
   const topic = new URLSearchParams(location.search).get("topic");
   return (
     intro(
-      "3 Pees Foods",
+      "3Pees",
       "Get in Touch",
       "Whether you’re shopping for your home, ordering frozen pastries for your business or simply want to learn more about our products, we’re here to help.",
     ) +
@@ -1239,7 +1202,7 @@ function contact() {
           <label class="full">Topic<select name="topic">
             <option>Product question</option>
             <option${topic === "stockists" ? " selected" : ""}>Find a stockist</option>
-            <option>Business supply</option>
+            <option${topic === "business" ? " selected" : ""}>Business supply</option>
             <option${topic === "review" ? " selected" : ""}>Customer review</option>
             <option>Something else</option>
           </select></label>
@@ -1255,33 +1218,26 @@ function contact() {
 function about() {
   return (
     intro(
-      "About 3 Pees Foods",
+      "About 3Pees",
       "Good food should be the easy part.",
       "For the meals you make. For the customers you serve.",
     ) +
     `<section class="wrap section no-margin" aria-labelledby="our-story"><div class="story-strip">
-      <img src="images/about-asun-rice.png" alt="Asun rice served with 3 Pees rice, crushed tomatoes and groundnut oil">
+      <img src="images/about-asun-rice.png" alt="Asun rice served with 3Pees rice, crushed tomatoes and groundnut oil">
       <div>
         <h2 id="our-story">Our Story</h2>
-        <p>Every kitchen has its own demands.</p>
-<p>At home, there’s the question of what to cook, what ingredients to buy and how to get a good meal on the table.</p>
-<p>For a bakery or restaurant, there’s another challenge: keeping up with orders while making sure customers get the quality they expect.</p>
-<p>Either way, the food you buy should make things easier, not harder.</p>
-<p>That’s where 3 Pees Foods comes in.</p>
-<p>We’re a Nigerian food-processing company bringing everyday pantry essentials, cooking ingredients, snacks and drinks to households, while supplying frozen pastries to businesses that need to keep their kitchens moving.</p>
-<p>From the rice you cook for Sunday lunch to the meat pies a bakery serves its customers, we understand that the little things matter.</p>
-<p>The quality of your ingredients. The consistency of what you’re serving. And knowing you can get what you need without unnecessary stress.</p>
-<p>That’s what we’re committed to delivering.</p>
-<p>Because good food isn’t just about what ends up on the plate. It’s also about making everything that comes before it a little easier.</p>
+        <p>Every kitchen has its own demands. At home, there’s the question of what to cook, what ingredients to buy and how to get a good meal on the table. For a bakery or restaurant, there’s another challenge: keeping up with orders while making sure customers get the quality they expect. Either way, the food you buy should make things easier, not harder. That’s where 3Pees comes in.</p>
+        <p>We’re a Nigerian food-processing company bringing everyday pantry essentials, cooking ingredients, snacks and drinks to households, while supplying frozen pastries to businesses that need to keep their kitchens moving.</p>
+        <p>From the rice you cook for Sunday lunch to the meat pies a bakery serves its customers, we understand that the little things matter. The quality of your ingredients. The consistency of what you’re serving. And knowing you can get what you need without unnecessary stress. That’s what we’re committed to delivering. Because good food isn’t just about what ends up on the plate. It’s also about making everything that comes before it a little easier.</p>
       </div>
     </div></section>
-    <section class="wrap section about-image-row" aria-label="3 Pees foods and ingredients">
-      <img src="images/about-puff-puff.png" alt="Fresh puff puff made with 3 Pees white flour and groundnut oil" loading="lazy" decoding="async">
-      <img src="images/about-brown-beans.png" alt="2 kilogram pack of 3 Pees Brown Beans" loading="lazy" decoding="async">
-      <img src="images/about-plantain-chips.png" alt="Jar of 3 Pees ripe plantain chips" loading="lazy" decoding="async">
+    <section class="wrap section about-image-row" aria-label="3Pees foods and ingredients">
+      <img src="images/about-puff-puff.png" alt="Fresh puff puff made with 3Pees white flour and groundnut oil" loading="lazy" decoding="async">
+      <img src="images/about-brown-beans.png" alt="2 kilogram pack of 3Pees Brown Beans" loading="lazy" decoding="async">
+      <img src="images/about-plantain-chips.png" alt="Jar of 3Pees ripe plantain chips" loading="lazy" decoding="async">
     </section>
     <section class="values-section"><div class="wrap content-grid">
-      <div><h2>Our Mission</h2><p>At 3 Pees Foods, Our mission is to deliver exceptional food processing and pastry solutions that prioritize quality, innovation, and sustainability. We aim to delight customers with products that combine culinary excellence and eco-conscious practices, enhancing lives and protecting the environment.</p></div>
+      <div><h2>Our Mission</h2><p>At 3Pees, Our mission is to deliver exceptional food processing and pastry solutions that prioritize quality, innovation, and sustainability. We aim to delight customers with products that combine culinary excellence and eco-conscious practices, enhancing lives and protecting the environment.</p></div>
       <div><h2>Our Vision</h2><p>Is to be a global leader in food processing and pastries, known for innovation, quality, and sustainability.</p></div>
     </div></section>
     <section class="wrap section" aria-labelledby="our-values">
@@ -1322,16 +1278,16 @@ const policies = {
   delivery: [
     "Delivery & returns",
     "Before a real order is placed.",
-    "The store confirms delivery coverage and charges separately. When online payment is available, Paystack handles payment for the product subtotal. An unpaid order request reserves available stock while the store confirms payment and delivery.",
+    "The store confirms delivery coverage and charges separately. When online payment is available, Bank transfers are verified manually by the store. An unpaid order request reserves available stock while the store confirms payment and delivery.",
     "Perishable and frozen products",
     "Storage instructions, cold-chain requirements, use-by dates and handling guidance must be confirmed by the business before purchase.",
     "Returns & support",
-    "If an item arrives damaged or incorrect, contact 3 Pees Foods on 0902 979 6717 or info@3peesfoods.com.ng with your order reference before returning it.",
+    `If an item arrives damaged or incorrect, contact 3Pees with your order reference before returning it by phone ${phoneIconLink()} or email ${businessContact.email}.`,
   ],
   privacy: [
     "Privacy policy",
     "Your order and your privacy.",
-    "Your basket stores product IDs and quantities in your browser. When you place an order, the store securely stores your name, email, phone, delivery address, items and order history to manage fulfilment. Paystack processes payment details; this website does not store them. Quote and contact messages open in WhatsApp and are sent only when you choose to send them.",
+    "Your basket stores product IDs and quantities in your browser. When you place an order, the store securely stores your name, email, phone, delivery address, items and order history to manage fulfilment. Bank transfers are made through your banking app. The store records a payment reference after checking receipt of funds; this website does not collect card or bank login details. Contact messages open in WhatsApp and are sent only when you choose to send them.",
     "Images & fonts",
     "Google Fonts loads the website typography. Food photographs are served with the site; the original imagery comes from the supplied reference and Unsplash. No analytics or advertising trackers have been added.",
     "Order tracking and retention",
@@ -1340,11 +1296,11 @@ const policies = {
   terms: [
     "Terms of use",
     "Order requests.",
-    "Published products are managed by the store. Placing an order creates an order record and reserves available stock. Paystack processes payment for the product subtotal; delivery charges and fulfilment are confirmed separately by the store. This website does not collect or store card details.",
+    "Published products are managed by the store. Placing an order creates an order record and reserves available stock. Payment is by bank transfer to Three Pees Foods at GTBank. The store manually confirms payment, delivery charges and fulfilment, and issues receipts after verification. This website does not collect or store card details.",
     "Product information",
     "Read the actual product packaging and obtain verified ingredient and allergen information before consuming any product. Illustrative photographs may differ from final packaging.",
     "Order enquiries",
-    "Contact 3 Pees Foods with your order reference for updates on stock, delivery and payment.",
+    "Contact 3Pees with your order reference for updates on stock, delivery and payment.",
   ],
 };
 function policy(k) {
@@ -1363,25 +1319,84 @@ function recipe() {
       intro("Recipe book", "Recipe not found.") +
       '<section class="wrap section"><a class="btn" href="recipes.html">Browse recipes</a></section>'
     );
-  document.title = `${r.title} | 3PeEs Foods`;
+  document.title = `${r.title} | 3Pees`;
   const recipeProducts = r.productIds
     .map((productId) => products.find((p) => p.id === productId))
     .filter(Boolean);
+  const recipeCategory = recipeProducts.length
+    ? categories[recipeProducts[0].category] || "Recipe inspiration"
+    : "Recipe inspiration";
+  const time = r.meta.match(/(?:\d+\s*[–-]\s*)?\d+\s*(?:mins?|minutes?)/i)?.[0] ?? r.meta;
+  const yieldLabel = r.meta.match(/(?:Serves|Makes)\s+[^·]+/i)?.[0];
   const reference = r.reference
-    ? `<p>Recipe reference: <a class="text-link" href="${esc(r.reference.url)}">${esc(r.reference.name)}</a></p>`
+    ? `<p class="recipe-source"><a href="${esc(r.reference.url)}">${esc(r.reference.name)}</a></p>`
     : "";
-  return (
-    intro(r.meta, r.title, r.intro) +
-    `<article class="wrap article">
-      <img src="${esc(r.image)}" alt="${esc(r.imageAlt)}" fetchpriority="high">
-      <h2>Ingredients</h2><ul>${r.ingredients.map((ingredient) => `<li>${esc(ingredient)}</li>`).join("")}</ul>
-      <h2>How to make it</h2><ol>${r.steps.map((step) => `<li>${esc(step)}</li>`).join("")}</ol>
-      <p>Check ingredient labels for allergens and follow safe food handling guidance.</p>
-      ${recipeProducts.length ? `<h2>3PeEs products for this recipe</h2><ul>${recipeProducts.map((p) => `<li><a class="text-link" href="product.html?id=${encodeURIComponent(p.id)}">${esc(p.name)}</a></li>`).join("")}</ul>` : ""}
+  const recipeProductCard = (p) => {
+    const href = productUrl(p);
+    const available = purchasable(p);
+    return `<article class="recipe-product-card">
+      <a class="recipe-product-image" href="${href}" aria-label="View ${esc(p.name)}">
+        <img src="${imageSrc(p)}" alt="${esc(p.name)}" loading="lazy" decoding="async">
+      </a>
+      <h3><a href="${href}">${esc(p.name)}</a></h3>
+      <div class="recipe-product-actions">
+        <a class="btn outline" href="${href}">View product</a>
+        <button class="btn recipe-product-add" type="button" data-add="${esc(p.id)}"${available ? "" : " disabled"} aria-label="Add ${esc(p.name)} to basket">Add to basket</button>
+      </div>
+      ${available ? "" : '<p class="recipe-product-availability">Currently unavailable online</p>'}
+    </article>`;
+  };
+  const recipeProductCards = recipeProducts.length
+    ? productShelf(recipeProducts, "Recipe ingredients", "products", recipeProductCard)
+    : "";
+  return `<article class="recipe-page">
+    <section class="recipe-hero" aria-labelledby="recipe-heading">
+      <div class="wrap recipe-hero-grid">
+        <div class="recipe-hero-copy">
+          <p class="recipe-eyebrow"><span>${esc(recipeCategory)}</span><span aria-hidden="true">·</span><span>From the 3Pees kitchen</span></p>
+          <h1 id="recipe-heading">${esc(r.title)}</h1>
+          <p class="recipe-intro">${esc(r.intro)}</p>
+          <div class="recipe-facts" aria-label="Recipe details">
+            <div class="recipe-fact"><strong>${esc(time)}</strong><span>Total time</span></div>
+            <div class="recipe-fact"><strong>${esc(yieldLabel || `${r.ingredients.length} items`)}</strong><span>${yieldLabel ? "Yield" : "Ingredients"}</span></div>
+            <div class="recipe-fact"><strong>${r.steps.length}</strong><span>Steps</span></div>
+          </div>
+          <a class="btn recipe-shop-cta" href="${recipeProducts.length ? "#recipe-products" : "shop.html"}">Shop this recipe</a>
+        </div>
+        <figure class="recipe-hero-image">
+          <img src="${esc(r.image)}" alt="${esc(r.imageAlt)}" fetchpriority="high">
+        </figure>
+      </div>
+    </section>
+    <div class="wrap recipe-content">
+      <div class="recipe-layout">
+        <section class="recipe-ingredients" id="ingredients" aria-labelledby="ingredients-heading">
+          <header class="recipe-section-heading">
+            <div><span class="recipe-kicker">Gather what you need</span><h2 id="ingredients-heading">Ingredients</h2></div>
+            <span class="recipe-count">${r.ingredients.length} items</span>
+          </header>
+          <ul>${r.ingredients.map((ingredient) => `<li>${esc(ingredient)}</li>`).join("")}</ul>
+        </section>
+        <section class="recipe-method" aria-labelledby="method-heading">
+          <header class="recipe-section-heading">
+            <div><span class="recipe-kicker">Let’s get cooking</span><h2 id="method-heading">Method</h2></div>
+            <span class="recipe-count">${r.steps.length} steps</span>
+          </header>
+          <ol class="recipe-steps">${r.steps.map((step, index) => `<li class="recipe-step"><span class="recipe-step-number" aria-hidden="true">${index + 1}</span><div><h3>Step ${index + 1}</h3><p>${esc(step)}</p></div></li>`).join("")}</ol>
+        </section>
+      </div>
+      ${recipeProducts.length ? `<section class="recipe-products" id="recipe-products" aria-labelledby="recipe-products-heading">
+        <span class="recipe-kicker">From our pantry</span><h2 id="recipe-products-heading">Shop the ingredients</h2>
+        ${recipeProductCards}
+      </section>` : ""}
+      <aside class="recipe-note">
+        <strong>Before you begin</strong>
+        <p>Check ingredient labels for allergens and follow safe food handling guidance.</p>
+      </aside>
       ${reference}
-      <p><a class="text-link" href="recipes.html">Browse all recipes</a></p>
-    </article>`
-  );
+      <a class="recipe-back-link" href="recipes.html">← Browse all recipes</a>
+    </div>
+  </article>`;
 }
 function openWhatsApp(message) {
   window.open(
@@ -1397,8 +1412,8 @@ function bindWhatsAppForm(formId, statusId, makeMessage) {
     button = form.querySelector('[type="submit"]');
   if (note)
     note.textContent = whatsappTarget
-      ? "Your message opens in WhatsApp addressed to 3PeEs Foods. Review it and tap Send."
-      : "Your message opens in WhatsApp. Select your saved 3PeEs Foods contact to send it.";
+      ? "Your message opens in WhatsApp addressed to 3Pees. Review it and tap Send."
+      : "Your message opens in WhatsApp. Select your saved 3Pees contact to send it.";
   if (button) button.textContent = "Continue in WhatsApp";
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -1406,42 +1421,6 @@ function bindWhatsAppForm(formId, statusId, makeMessage) {
     if (status) status.textContent = "Opening your prepared WhatsApp message…";
     openWhatsApp(makeMessage(form));
   });
-}
-function renderWhatsAppQuoteAction() {
-  if (page === "product" || page === "learn-product") {
-    const p = currentProduct();
-    const outlets = $(".detail-outlets");
-    if (p && outlets && !outlets.querySelector("[data-whatsapp-product]")) {
-      const link = document.createElement("a");
-      link.href = whatsappHref(
-        `Hello 3PeEs Foods, please confirm the price and availability of ${p.name} (${packDetails(p)}).`,
-      );
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.className = "text-link";
-      link.dataset.whatsappProduct = "true";
-      link.textContent = "Request a quote on WhatsApp";
-      outlets.prepend(link);
-    }
-  }
-  if (page === "cart" && cartCount()) {
-    const summary = $("#cart-content .summary-box");
-    const note = summary?.querySelector("p");
-    if (note)
-      note.textContent = onlinePayment
-        ? "Pay the product subtotal with Paystack or request a basket quote through WhatsApp. Delivery charges are confirmed separately."
-        : "Send an order request or request a quote through WhatsApp. The store will confirm payment and delivery.";
-    if (summary && !summary.querySelector("[data-whatsapp-basket]")) {
-      const link = document.createElement("a");
-      link.href = whatsappHref(basketQuoteMessage());
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.className = "btn outline";
-      link.dataset.whatsappBasket = "true";
-      link.textContent = "Request basket quote on WhatsApp";
-      summary.append(link);
-    }
-  }
 }
 const views = {
   index: home,
@@ -1458,12 +1437,12 @@ const views = {
   "where-to-buy": () =>
     intro("Where to Buy", "Your Favourites. Your Way.", "Your pantry favourites, without the grocery run.") +
     `<section class="wrap section no-margin">
-      ${buySection()}
+      ${stockistCarousel()}
       <section class="store-locator" id="find-in-stores" aria-labelledby="stockists-heading">
         <h2 id="stockists-heading">Find in Stores</h2>
         <p>Tell us your neighbourhood and the product you’re looking for. We can help you find a stockist and check availability before you make the trip.</p>
         <a class="btn" href="contact.html?topic=stockists">Ask about a stockist</a>
-        <a class="btn outline" href="tel:${businessContact.telephone}">Call ${businessContact.phone}</a>
+        ${phoneIconLink()}
       </section>
     </section>`,
   recipes: () =>
@@ -1479,6 +1458,55 @@ const views = {
   terms: () => policy("terms"),
 };
 $("#main").insertAdjacentHTML("beforeend", (views[page] || home)());
+const waFloat = document.createElement("a");
+waFloat.className = "wa-float";
+waFloat.href = buildWhatsAppLink("Hello 3 Pees Foods! I have a question about your products.");
+waFloat.target = "_blank";
+waFloat.rel = "noopener";
+waFloat.setAttribute("aria-label", "Chat with 3 Pees Foods on WhatsApp");
+waFloat.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16.03 3A12.96 12.96 0 0 0 5.1 22.65L3 29l6.52-1.97A13 13 0 1 0 16.03 3Zm0 23.7a10.7 10.7 0 0 1-5.45-1.49l-.39-.23-3.87 1.17 1.26-3.77-.25-.39A10.7 10.7 0 1 1 16.03 26.7Zm5.88-8.03c-.32-.16-1.9-.94-2.19-1.05-.29-.1-.51-.16-.72.16-.22.32-.83 1.05-1.02 1.27-.18.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.77-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.55.16-.18.21-.32.32-.53.11-.21.05-.4-.03-.55-.08-.16-.72-1.74-.99-2.38-.26-.63-.53-.54-.72-.55h-.62c-.21 0-.55.08-.84.4-.29.32-1.1 1.07-1.1 2.61s1.12 3.03 1.28 3.24c.16.21 2.21 3.38 5.36 4.74.75.32 1.34.51 1.79.66.75.24 1.44.21 1.98.13.61-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37Z"/></svg>';
+document.body.append(waFloat);
+document.querySelectorAll("[data-stockist-carousel]").forEach((carousel) => {
+  const track = carousel.querySelector("[data-stockist-track]");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let timer;
+  let visible = false;
+  const move = (direction) => {
+    const first = track.querySelector(".stockist-slide");
+    if (!first) return;
+    const max = track.scrollWidth - track.clientWidth;
+    if (max <= 2) return;
+    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    const step = first.getBoundingClientRect().width + gap;
+    const target = direction > 0
+      ? (track.scrollLeft >= max - 2 ? 0 : Math.min(max, track.scrollLeft + step))
+      : (track.scrollLeft <= 2 ? max : Math.max(0, track.scrollLeft - step));
+    track.scrollTo({ left: target, behavior: reducedMotion.matches ? "auto" : "smooth" });
+  };
+  const stop = () => { clearInterval(timer); timer = undefined; };
+  const start = () => {
+    stop();
+    if (visible && !document.hidden && !reducedMotion.matches && !carousel.matches(":hover") && !carousel.contains(document.activeElement))
+      timer = setInterval(() => move(1), 5000);
+  };
+  carousel.querySelector("[data-stockist-prev]").addEventListener("click", () => move(-1));
+  carousel.querySelector("[data-stockist-next]").addEventListener("click", () => move(1));
+  carousel.addEventListener("pointerenter", stop);
+  carousel.addEventListener("pointerleave", start);
+  carousel.addEventListener("focusin", stop);
+  carousel.addEventListener("focusout", () => setTimeout(start, 0));
+  reducedMotion.addEventListener?.("change", start);
+  document.addEventListener("visibilitychange", start);
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) start(); else stop();
+    }, { threshold: .25 }).observe(carousel);
+  } else {
+    visible = true;
+    start();
+  }
+});
 document.querySelectorAll("[data-page-hero-video]").forEach((video) => {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const syncMotion = () => {
@@ -1489,83 +1517,27 @@ document.querySelectorAll("[data-page-hero-video]").forEach((video) => {
   syncMotion();
 });
 setupPastryVideo();
-if (page === "product" || page === "learn-product") renderWhatsAppQuoteAction();
-if (page === "checkout" && $("#checkout-form")) {
-  const consent = $("#checkout-form .order-consent span");
-  if (consent && onlinePayment)
-    consent.innerHTML =
-      'I understand the product subtotal is paid securely with Paystack. Delivery charges and fulfilment are confirmed separately. I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.';
-  const note = $("#checkout-form .form-note");
-  if (note && onlinePayment)
-    note.textContent =
-      "Paystack handles payment securely. This site does not store your card details.";
-  const submit = $("#checkout-form [type=submit]");
-  if (submit && onlinePayment) submit.textContent = "Continue to Paystack";
-  const summaryNote = $("#main .summary-box > p");
-  if (summaryNote && onlinePayment)
-    summaryNote.textContent =
-      "Pay the product subtotal with Paystack. The store confirms delivery charges separately.";
-  const summaryBox = $("#main .summary-box");
-  if (summaryBox) {
-    const quoteLink = document.createElement("a");
-    quoteLink.href = whatsappHref(basketQuoteMessage());
-    quoteLink.target = "_blank";
-    quoteLink.rel = "noopener noreferrer";
-    quoteLink.className = "btn outline";
-    quoteLink.textContent = "Request this basket quote via WhatsApp";
-    summaryBox.append(quoteLink);
-  }
-}
-if (page === "checkout" && new URLSearchParams(location.search).get("payment") === "paystack")
-  verifyPaystackReturn();
-if ($("#quote-form")) {
-  document.querySelectorAll("[data-quote-product]").forEach((link) => {
-    link.addEventListener("click", () => {
-      const select = document.querySelector('#quote-form select[name="Product"]');
-      if (select) select.value = link.dataset.quoteProduct;
-    });
-  });
-  bindWhatsAppForm("#quote-form", "#quote-status", (form) => {
-    const rows = [...form.querySelectorAll(".quote-row")].map((row) => {
-      const product = row.querySelector('[name="Product"]')?.value || "Product";
-      const quantity = row.querySelector('[name="Quantity"]')?.value || "1";
-      return `• ${product}: ${quantity} pack(s)`;
-    });
-    const fields = new FormData(form);
-    return [
-      "Hello 3PeEs Foods, please send a business supply quote.",
-      ...rows,
-      `Business: ${fields.get("Business name")}`,
-      `Delivery location: ${fields.get("Delivery location")}`,
-      `Supply frequency: ${fields.get("Supply frequency")}`,
-      `Contact name: ${fields.get("Contact name")}`,
-      `Email: ${fields.get("Email")}`,
-      `Phone: ${fields.get("Phone")}`,
-      fields.get("Notes") ? `Notes: ${fields.get("Notes")}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n");
-  });
-}
 if (page === "contact")
   bindWhatsAppForm("#contact-form", "#contact-status", (form) => {
     const fields = new FormData(form);
     return [
-      "Hello 3PeEs Foods, I have an enquiry.",
+      "Hello 3Pees, I have an enquiry.",
       `Name: ${fields.get("name")}`,
       `Email: ${fields.get("email")}`,
       `Topic: ${fields.get("topic")}`,
       `Message: ${fields.get("message")}`,
     ].join("\n");
   });
-if (["#products", "#featured-products", "#quote-form", "#where-to-buy", "#find-in-stores", "#business", "#recipes", "#about"].includes(location.hash)) {
+if (["#products", "#featured-products", "#where-to-buy", "#find-in-stores", "#business", "#recipes", "#about"].includes(location.hash)) {
   document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
 }
 if (page === "shop" || page === "our-products") {
-  if (
-    !["all", "0", "1", "2", "3", "4", "5", "6"].includes(selectedCategory)
-  )
-    selectedCategory = "all";
+  const categoryStrip = $(".shop-categories");
+  const checkedPill = categoryStrip.querySelector("input:checked").closest("label");
+  if (checkedPill.offsetLeft + checkedPill.offsetWidth > categoryStrip.clientWidth) {
+    categoryStrip.scrollLeft = checkedPill.offsetLeft;
+  }
+  categoryStrip.addEventListener("change", renderProducts);
   renderProducts();
   let searchDelay;
   $("#search").addEventListener("input", () => {
@@ -1575,47 +1547,34 @@ if (page === "shop" || page === "our-products") {
   $("#sort").addEventListener("change", renderProducts);
   if (location.search.includes("search=1")) $("#search").focus();
 }
-if (page === "cart") {
-  renderCart();
-  renderWhatsAppQuoteAction();
-}
-document.addEventListener("click", async (event) => {
-  const verify = event.target.closest("[data-verify-paystack]");
-  if (verify) {
-    location.reload();
-    return;
-  }
-  const retry = event.target.closest("[data-retry-paystack]");
-  if (!retry) return;
-  retry.disabled = true;
-  retry.textContent = "Opening Paystack…";
-  try {
-    const result = await startPaystack(retry.dataset.retryPaystack);
-    if (result.paid)
-      completePaystackPurchase(
-        result.order_id,
-        $("#payment-result") || $("#checkout-status"),
-      );
-  } catch (error) {
-    retry.disabled = false;
-    retry.textContent = "Retry Paystack";
-    const message = document.createElement("p");
-    message.className = "form-error";
-    message.textContent = error.message;
-    retry.before(message);
-  }
-});
+if (page === "cart") renderCart();
 document.addEventListener("click", (e) => {
+  const pastryStep = e.target.closest("[data-pastry-qty]");
+  if (pastryStep) {
+    const card = pastryStep.closest("[data-pastry-id]");
+    const countElement = card?.querySelector("[data-pastry-count]");
+    const maxPacks = Number(card?.dataset.pastryMax || 0);
+    if (card && countElement && maxPacks > 0) {
+      const current = Number(countElement.dataset.pastryCount || 1);
+      countElement.dataset.pastryCount = String(
+        Math.max(1, Math.min(maxPacks, current + Number(pastryStep.dataset.pastryQty))),
+      );
+      syncPastryCard(card, products.find((product) => product.id === card.dataset.pastryId));
+    }
+  }
   const addBtn = e.target.closest("[data-add]");
-  if (addBtn) add(addBtn.dataset.add);
-  const category = e.target.closest("[data-category]");
-  if (category) {
-    selectedCategory = category.dataset.category;
-    renderProducts();
+  if (addBtn) {
+    add(addBtn.dataset.add, Number(addBtn.dataset.quantity) || 1);
+    const card = addBtn.closest("[data-pastry-id]");
+    if (card)
+      syncPastryCard(card, products.find((product) => product.id === card.dataset.pastryId));
   }
   if (e.target.closest("#reset-search")) {
     $("#search").value = "";
-    selectedCategory = "all";
+    $("#sort").value = "featured";
+    $('input[name="shop-category"][value="all"]').checked = true;
+    $(".shop-categories").scrollLeft = 0;
+    $("#search").focus();
     renderProducts();
   }
   const rm = e.target.closest("[data-remove]");
@@ -1645,7 +1604,6 @@ document.addEventListener("click", (e) => {
   const detailAdd = e.target.closest("#detail-add");
   if (detailAdd && !detailAdd.disabled)
     add(detailAdd.dataset.id, Number($("#detail-quantity").textContent));
-  if (page === "cart") renderWhatsAppQuoteAction();
 });
 document.addEventListener("submit", async (e) => {
   const form = e.target.closest("#checkout-form");
@@ -1654,7 +1612,7 @@ document.addEventListener("submit", async (e) => {
   const button = form.querySelector('[type="submit"]'),
     status = $("#checkout-status");
   button.disabled = true;
-  status.textContent = onlinePayment ? "Starting secure checkout…" : "Sending your order request…";
+  status.textContent = "Sending your order request…";
   try {
     let key;
     try {
@@ -1684,26 +1642,6 @@ document.addEventListener("submit", async (e) => {
       throw Error(
         result.error || "We could not submit your order. Please try again.",
       );
-    const pendingOrder = readPendingPaymentOrder();
-    try {
-      sessionStorage.setItem(
-        "3pees-pending-paystack-order",
-        JSON.stringify({
-          id: result.id,
-          token:
-            result.token ||
-            (pendingOrder?.id === result.id ? pendingOrder.token : ""),
-        }),
-      );
-    } catch {}
-    if (result.onlinePayment) {
-      const payment = await startPaystack(result.id);
-      if (payment.popupOpened) return;
-      if (payment.paid) {
-        completePaystackPurchase(result.id, status);
-        return;
-      }
-    }
     cart = {};
     saveCart();
     const href = result.token
@@ -1713,7 +1651,7 @@ document.addEventListener("submit", async (e) => {
     form.innerHTML =
       '<div class="order-confirmation"><div class="eyebrow">Order request received</div><h3>Thank you. We have your order.</h3><p>Reference: <b>' +
       esc(result.id) +
-      '</b></p><p>Your request is unpaid. The store will confirm payment and delivery arrangements.</p><a class="btn green" href="' +
+      '</b></p><p>Your order is awaiting manual confirmation. If you transfer now, pay only the product subtotal; delivery is confirmed separately. We will verify the transfer and issue your receipt.</p>' + bankTransferDetails(result.id, result.subtotal) + '<a class="btn green" href="' +
       esc(href) +
       '">Track your order</a><p class="form-note">Save your tracking link. Its private key gives access to your order’s status.</p></div>';
   } catch (error) {
@@ -1733,7 +1671,7 @@ function downloadableForm(formId, statusId, title) {
       Array.from(fd.entries())
         .map(([k, v]) => k + ": " + v)
         .join("\n") +
-      "\n\nPrepared from the 3PeEs demo website. Not submitted.";
+      "\n\nPrepared from the 3Pees demo website. Not submitted.";
     const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const status = $(statusId);
@@ -1754,18 +1692,6 @@ function downloadableForm(formId, statusId, title) {
     );
   });
 }
-$("#quote-add")?.addEventListener("click", () => {
-  $("#quote-products").insertAdjacentHTML("beforeend", quoteRow());
-  const row = $("#quote-products").lastElementChild;
-  row.insertAdjacentHTML("beforeend", '<button class="text-link quote-remove" type="button">Remove product</button>');
-  row.querySelector("select").focus();
-});
-$("#quote-products")?.addEventListener("click", (event) => {
-  const remove = event.target.closest(".quote-remove");
-  if (!remove) return;
-  remove.closest(".quote-row").remove();
-  $("#quote-add").focus();
-});
 let activeGalleryIndex = 0,
   galleryOpener = null;
 function openGallery(index) {
@@ -1779,7 +1705,7 @@ function openGallery(index) {
     dialog.className = "image-dialog";
     dialog.setAttribute("aria-label", "Image gallery");
     dialog.innerHTML =
-      '<button class="lightbox-close" aria-label="Close enlarged image">×</button><div class="lightbox-stage"><button class="lightbox-prev" aria-label="Previous image">Prev</button><img id="lightbox-photo" alt=""><button class="lightbox-next" aria-label="Next image">Next</button></div><div class="lightbox-caption"><div><span id="lightbox-label"></span><h3 id="lightbox-title"></h3></div><span id="lightbox-count" aria-live="polite"></span></div><p class="lightbox-note">Store image library · Refer to each product for exact details.</p>';
+      '<button class="lightbox-close" aria-label="Close enlarged image">×</button><div class="lightbox-stage"><button class="lightbox-prev" aria-label="Previous image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><img id="lightbox-photo" alt=""><button class="lightbox-next" aria-label="Next image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><div class="lightbox-caption"><div><span id="lightbox-label"></span><h3 id="lightbox-title"></h3></div><span id="lightbox-count" aria-live="polite"></span></div><p class="lightbox-note">Store image library · Refer to each product for exact details.</p>';
     document.body.append(dialog);
     dialog
       .querySelector(".lightbox-close")
@@ -1830,10 +1756,10 @@ function openGallery(index) {
   }
 }
 document.addEventListener("click", (e) => {
-  const category = e.target.closest("[data-home-category]");
-  if (category) {
-    e.preventDefault();
-    openCategoryDialog(Number(category.dataset.homeCategory));
+  const homeFilter = e.target.closest("[data-home-filter]");
+  if (homeFilter) {
+    homeCategory = homeFilter.dataset.homeFilter;
+    renderHomeProducts();
   }
   const galleryButton = e.target.closest("[data-gallery]");
   if (galleryButton) openGallery(Number(galleryButton.dataset.gallery));
@@ -1859,15 +1785,13 @@ globalThis.addEventListener("store-data-ready", () => {
   const liveProducts = globalThis.STORE_PRODUCTS;
   if (!globalThis.STORE_USING_FALLBACK && Array.isArray(liveProducts) && liveProducts.length) {
     products = liveProducts;
-    onlinePayment = globalThis.STORE_ONLINE_PAYMENT === true;
     indexProductFamilies();
     updateCount();
 
     if (page === "shop" || page === "our-products") {
       renderProducts();
     } else if (page === "index") {
-      const featuredGrid = $("#featured-products .products");
-      if (featuredGrid) featuredGrid.innerHTML = featuredProducts().map(card).join("");
+      renderHomeProducts();
       $("#featured-products .catalogue-preview-note")?.remove();
     } else if (page === "product" || page === "learn-product") {
       const quantity = Number($("#detail-quantity")?.textContent || 1);
@@ -1875,16 +1799,12 @@ globalThis.addEventListener("store-data-ready", () => {
       const quantityLabel = $("#detail-quantity");
       if (quantityLabel)
         quantityLabel.textContent = Math.min(quantity, Number(quantityLabel.dataset.max));
-      renderWhatsAppQuoteAction();
     } else if (page === "cart") {
       renderCart();
-      renderWhatsAppQuoteAction();
     } else if (page === "checkout") {
       const introCopy = $("#main .page-intro > p");
       if (introCopy)
-        introCopy.textContent = onlinePayment
-          ? "Pay your product subtotal securely with Paystack. Delivery charges are confirmed separately."
-          : "Send your order request. The store will confirm payment and delivery.";
+        introCopy.textContent = "Place your order, then pay by bank transfer or wait for the store to contact you. Payment is confirmed manually.";
       const oldSummary = $("#main .summary-box");
       if (oldSummary) {
         const freshCheckout = document.createElement("div");
@@ -1892,33 +1812,10 @@ globalThis.addEventListener("store-data-ready", () => {
         const freshSummary = freshCheckout.querySelector(".summary-box");
         if (freshSummary) oldSummary.replaceWith(freshSummary);
       }
-      const summaryBox = $("#main .summary-box");
-      const consent = $("#checkout-form .order-consent span");
-      const note = $("#checkout-form .form-note");
-      const submit = $("#checkout-form [type=submit]");
-      const summaryNote = summaryBox?.querySelector("p");
-      if (consent && onlinePayment)
-        consent.innerHTML = 'I understand the product subtotal is paid securely with Paystack. Delivery charges and fulfilment are confirmed separately. I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.';
-      if (note && onlinePayment)
-        note.textContent = "Paystack handles payment securely. This site does not store your card details.";
-      if (submit && onlinePayment) submit.textContent = "Continue to Paystack";
-      if (summaryNote && onlinePayment)
-        summaryNote.textContent = "Pay the product subtotal with Paystack. Delivery charges are confirmed separately.";
-      if (summaryBox && onlinePayment && !summaryBox.querySelector("[data-whatsapp-basket]")) {
-        const link = document.createElement("a");
-        link.href = whatsappHref(basketQuoteMessage());
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.className = "btn outline";
-        link.dataset.whatsappBasket = "true";
-        link.textContent = "Request this basket quote via WhatsApp";
-        summaryBox.append(link);
-      }
     } else if (page === "business") {
       document.querySelectorAll("[data-pastry-id]").forEach((card) => {
         const product = products.find((item) => item.id === card.dataset.pastryId);
-        const price = card.querySelector(".pastry-range-price strong");
-        if (product?.price > 0 && price) price.textContent = money(product.price);
+        syncPastryCard(card, product);
       });
     }
   }
@@ -1927,7 +1824,7 @@ globalThis.addEventListener("store-data-ready", () => {
     const productImages = galleryImages.filter((item) => item.label !== "From our image library");
     const mediaImages = globalThis.STORE_MEDIA.map((media) => ({
       url: media.url,
-      title: media.alt || "A little goodness from 3PeEs",
+      title: media.alt || "A little goodness from 3Pees",
       label: "From our image library",
       type: "food",
     }));
@@ -1945,3 +1842,15 @@ globalThis.addEventListener("store-data-ready", () => {
 });
 
 
+
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-copy-bank]");
+  if (!button) return;
+  const status = button.parentElement.querySelector(".bank-copy-status");
+  try {
+    await navigator.clipboard.writeText("0614077088");
+    status.textContent = "Account number copied.";
+  } catch {
+    status.textContent = "Select and copy 0614077088.";
+  }
+});

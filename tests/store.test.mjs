@@ -113,6 +113,14 @@ await call("/api/admin/products", { auth: "customer" }, 403);
 await call("/api/admin/import", { method: "POST", data: {}, csrf: false }, 403);
 assert.equal((await call("/api/session", { auth: "customer" })).admin, false);
 assert.equal(sql.prepare("SELECT count(*) AS n FROM products").get().n, 33);
+const frozenProducts = (await call("/api/products")).products.filter((p) => p.category === 7);
+assert.equal(frozenProducts.length, 5);
+assert(frozenProducts.every((p) => !p.catalogueOnly && p.stock === 5));
+assert(
+  (await call("/api/products")).products.every(
+    (p) => !p.catalogueOnly && p.stock === 5,
+  ),
+);
 // Exercise the admin import path in an empty fixture as well as the migrated one.
 sql.exec("DELETE FROM products");
 await call("/api/admin/import", { method: "POST", data: {} });

@@ -7,9 +7,13 @@
     "start": "node tools/dev.mjs",
     "dev": "node tools/dev.mjs",
     "build": "node tools/build.mjs",
+    "deploy": "npm run build && wrangler deploy",
     "test": "node tests/store.test.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
   }
 }

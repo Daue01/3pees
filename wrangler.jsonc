@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "threepees-store",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-12-07",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  },
+  "assets": {
+    "directory": "dist/site",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "threepees-store",
+      "database_id": "f80b88bb-5ae0-459e-b8ad-38876d61df29",
+      "migrations_dir": "database"
+    }
+  ]
+}

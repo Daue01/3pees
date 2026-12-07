@@ -58,6 +58,24 @@ if (orderColumns.size) {
 }
 
 sql.exec(fs.readFileSync(path.join(dbDir, "0003_document_prices.sql"), "utf8"));
+sql.exec(fs.readFileSync(path.join(dbDir, "0005_order_receipts.sql"), "utf8"));
+sql.exec(
+  "CREATE TABLE IF NOT EXISTS local_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)",
+);
+for (const migrationName of [
+  "0004_publish_frozen_pastries.sql",
+  "0006_catalogue_live_stock.sql",
+]) {
+  const applied = sql
+    .prepare("SELECT name FROM local_migrations WHERE name=?")
+    .get(migrationName);
+  if (!applied) {
+    sql.exec(fs.readFileSync(path.join(dbDir, migrationName), "utf8"));
+    sql
+      .prepare("INSERT INTO local_migrations(name,applied_at) VALUES(?,?)")
+      .run(migrationName, new Date().toISOString());
+  }
+}
 
 // D1 Database Interface
 function statement(query, args = []) {

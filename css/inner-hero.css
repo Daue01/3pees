@@ -179,3 +179,13 @@
   #main .about-image-row img { height: clamp(11rem, 42vw, 16rem); }
   #main .about-image-row img:first-child { grid-column: 1 / -1; height: clamp(15rem, 58vw, 21rem); }
 }
+
+#main .business-contact {
+  margin-block: clamp(1rem, 3vw, 2rem) clamp(2rem, 5vw, 4rem);
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border-radius: 18px;
+  background: var(--aqua);
+}
+#main .business-contact h2 { max-width: 18ch; margin: 0; }
+#main .business-contact p { max-width: 55ch; margin: .7rem 0 1.25rem; }
+#main .business-contact-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem 1.5rem; }

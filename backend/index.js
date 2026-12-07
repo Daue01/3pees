@@ -1,5 +1,5 @@
 // __SERVER_IMPORTS__
-const assetPaths = new Set([...Object.keys(ASSETS), ...Object.keys(ASSET_ALIASES)]);
+const assetPaths = new Set([...ASSET_PATHS, ...Object.keys(ASSET_ALIASES)]);
 const csp =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self' https://chatgpt.com https://chat.openai.com; form-action 'self'; upgrade-insecure-requests";
 const secureHeaders = {
@@ -30,7 +30,7 @@ export default {
         if (path === "/admin.html" && !(await isAdmin(req))) {
           const signed = !!req.headers.get("oai-authenticated-user-id");
           res = new Response(
-            `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin access | 3PeEs</title><link rel="stylesheet" href="css/styles.css"></head><body><main class="wrap section"><div class="eyebrow">3PeEs administration</div><h1 style="font-size:44px">${signed ? "Access restricted." : "Sign in to manage your store."}</h1><p style="margin:25px 0">${signed ? "This account is not authorized to manage the store. Use the store owner’s account." : "Administrator access requires the store owner’s authenticated account."}</p><a class="btn" target="_top" href="${signed ? "/signout-with-chatgpt?return_to=%2Fadmin.html" : "/signin-with-chatgpt?return_to=%2Fadmin.html"}">${signed ? "Switch account" : "Sign in with ChatGPT"}</a><a class="text-link" href="/" style="margin-left:20px">Back to the shop</a></main></body></html>`,
+            `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin access | 3Pees</title><link rel="stylesheet" href="css/styles.css"></head><body><main class="wrap section"><div class="eyebrow">3Pees administration</div><h1 style="font-size:44px">${signed ? "Access restricted." : "Sign in to manage your store."}</h1><p style="margin:25px 0">${signed ? "This account is not authorized to manage the store. Use the store owner’s account." : "Administrator access requires the store owner’s authenticated account."}</p><a class="btn" target="_top" href="${signed ? "/signout-with-chatgpt?return_to=%2Fadmin.html" : "/signin-with-chatgpt?return_to=%2Fadmin.html"}">${signed ? "Switch account" : "Sign in with ChatGPT"}</a><a class="text-link" href="/" style="margin-left:20px">Back to the shop</a></main></body></html>`,
             {
               status: signed ? 403 : 401,
               headers: {
@@ -40,22 +40,12 @@ export default {
             },
           );
         } else {
-          const file = ASSETS[ASSET_ALIASES[path] || path];
-          if (!file) res = new Response("Page not found", { status: 404 });
-          else {
-            const bytes = req.method === "HEAD"
-              ? null
-              : typeof Uint8Array.fromBase64 === "function"
-                ? Uint8Array.fromBase64(file.body)
-                : Uint8Array.from(atob(file.body), (c) => c.charCodeAt(0));
-            res = new Response(bytes, {
-              headers: {
-                "Content-Type": file.type,
-                "Cache-Control": path.endsWith(".html")
-                  ? "private,no-store"
-                  : "public,max-age=300",
-              },
-            });
+          if (env.ASSETS) {
+            const assetUrl = new URL(req.url);
+            assetUrl.pathname = ASSET_ALIASES[path] || path;
+            res = await env.ASSETS.fetch(new Request(assetUrl, req));
+          } else {
+            res = new Response("Static asset binding unavailable", { status: 503 });
           }
         }
       }

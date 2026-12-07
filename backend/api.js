@@ -154,9 +154,9 @@ function catalogueProducts(rows, assets) {
     .map((row) => ({ ...pubProduct(row), pricePending: row.price === 0 }));
   return [...approved, ...otherPublished];
 }
-function paymentsEnabled(env) {
-  const mode = /^pk_(test|live)_/.exec(env.PAYSTACK_PUBLIC_KEY || "")?.[1];
-  return Boolean(mode && env.PAYSTACK_SECRET_KEY?.startsWith("sk_" + mode + "_"));
+function paymentsEnabled() {
+  // New orders use manually verified bank transfers, even if old keys remain configured.
+  return false;
 }
 const pubOrder = (o) => ({
   ...o,
@@ -329,40 +329,7 @@ async function route(req, env, assets) {
   const db = env.DB;
   if (!db) fail(503, "Store database is not connected yet.");
   if (path === "/api/payments/paystack/initialize" && method === "POST") {
-    const uid = user(req);
-    await rate(db, "paystack-init:" + uid, 10, 60);
-    if (!env.PAYSTACK_SECRET_KEY)
-      fail(503, "Online payment is not configured yet.");
-    const b = await body(req),
-      id = str(b.id, 40),
-      order = await db
-        .prepare("SELECT * FROM orders WHERE id=? AND user_id=?")
-        .bind(id, uid)
-        .first();
-    if (!order) fail(404, "Order not found.");
-    if (order.payment_status === "paid")
-      return json({ paid: true, order_id: order.id });
-    if (order.status === "cancelled")
-      fail(409, "This order was cancelled. Please start a new order.");
-    if (order.subtotal < 100)
-      fail(400, "The order total is too small to pay online.");
-    if (order.payment_provider && order.payment_provider !== "paystack")
-      fail(409, "This order uses a different payment method.");
-    if (!paymentsEnabled(env)) fail(503, "Online payment is not configured yet.");
-    // Reserve one reference before opening Inline. Conditional SQL also covers concurrent retries.
-    const candidate = "3P-" + crypto.randomUUID().replaceAll("-", "");
-    const t = now();
-    await db.batch([
-      db.prepare("UPDATE orders SET payment_provider='paystack',payment_reference=?,updated_at=? WHERE id=? AND payment_status='unpaid' AND status!='cancelled' AND (payment_reference='' OR EXISTS (SELECT 1 FROM payment_attempts WHERE reference=orders.payment_reference AND status IN ('failed','abandoned')))")
-        .bind(candidate, t, id),
-      db.prepare("INSERT OR IGNORE INTO payment_attempts(reference,order_id,provider,status,created_at) SELECT payment_reference,id,'paystack','initialized',? FROM orders WHERE id=? AND payment_reference=?")
-        .bind(t, id, candidate),
-    ]);
-    const active = await db.prepare("SELECT * FROM orders WHERE id=?").bind(id).first();
-    if (active.payment_status === "paid") return json({ paid: true, order_id: id });
-    if (active.status === "cancelled") fail(409, "This order was cancelled.");
-    return json({ public_key: env.PAYSTACK_PUBLIC_KEY, amount: active.subtotal,
-      email: active.email, currency: "NGN", reference: active.payment_reference, order_id: id });
+    fail(410, "Paystack checkout is no longer available. Please pay by bank transfer using the details at checkout.");
   }
   if (path === "/api/payments/paystack/verify" && method === "GET") {
     const uid = user(req),
@@ -808,7 +775,7 @@ async function route(req, env, assets) {
     const statements = [
       db
         .prepare(
-          "INSERT INTO orders(id,user_id,tracking_hash,customer_name,email,phone,address,area,notes,subtotal,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO orders(id,user_id,tracking_hash,customer_name,email,phone,address,area,notes,subtotal,payment_provider,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,'bank_transfer',?,?)",
         )
         .bind(
           id,
@@ -839,7 +806,7 @@ async function route(req, env, assets) {
           uuid(),
           id,
           "new",
-          "Order request received. Payment and delivery arrangements await confirmation.",
+          "Order request received. Bank transfers, delivery and fulfilment await manual confirmation by the store.",
           t,
         ),
       db
@@ -956,6 +923,40 @@ async function route(req, env, assets) {
       .all();
     return json({ orders: r.results.map(pubOrder) });
   }
+  if (/^\/api\/admin\/orders\/[^/]+\/receipt$/.test(path) && method === "POST") {
+    const id = path.split("/").at(-2);
+    const order = await db.prepare("SELECT * FROM orders WHERE id=?").bind(id).first();
+    if (!order) fail(404, "Order not found.");
+    if (order.payment_status !== "paid" || order.status === "new" || order.status === "cancelled")
+      fail(409, "Confirm the order and its full payment before generating a receipt.");
+    const existing = await db.prepare("SELECT snapshot FROM order_receipts WHERE order_id=?").bind(id).first();
+    if (existing) return json({ receipt: JSON.parse(existing.snapshot) });
+    const items = await db.prepare("SELECT name,size,quantity,price FROM order_items WHERE order_id=? ORDER BY id").bind(id).all();
+    const issuedAt = now();
+    const receipt = {
+      number: "R-" + id,
+      order_id: id,
+      issued_at: issuedAt,
+      customer_name: order.customer_name,
+      email: order.email,
+      address: order.address,
+      area: order.area,
+      payment_reference: order.payment_reference,
+      payment_method: order.payment_provider === "paystack" ? "Paystack" : "Bank transfer / manually verified",
+      subtotal: order.subtotal / 100,
+      delivery: order.delivery / 100,
+      total: (order.subtotal + order.delivery) / 100,
+      items: items.results.map(item => ({ ...item, price: item.price / 100 })),
+    };
+    await db.batch([
+      db.prepare("INSERT OR IGNORE INTO order_receipts(order_id,receipt_number,snapshot,created_by,created_at) VALUES(?,?,?,?,?)")
+        .bind(id, receipt.number, JSON.stringify(receipt), user(req), issuedAt),
+      db.prepare("INSERT OR IGNORE INTO audit(id,user_id,action,record_id,created_at) VALUES(?,?,?,?,?)")
+        .bind("receipt:" + id, user(req), "generate_receipt", id, issuedAt),
+    ]);
+    const saved = await db.prepare("SELECT snapshot FROM order_receipts WHERE order_id=?").bind(id).first();
+    return json({ receipt: JSON.parse(saved.snapshot) });
+  }
   if (/^\/api\/admin\/orders\/[^/]+$/.test(path)) {
     const id = path.split("/").pop(),
       o = await db.prepare("SELECT * FROM orders WHERE id=?").bind(id).first();
@@ -1003,6 +1004,8 @@ async function route(req, env, assets) {
         fail(409, "Paystack confirms this payment automatically.");
       if (o.payment_status === "paid" && payment === "unpaid")
         fail(409, "Paid orders cannot be reset to unpaid here.");
+      if (o.status === "cancelled" && payment === "paid")
+        fail(409, "Cancelled orders cannot be marked paid.");
       const reference = str(
         b.payment_reference || o.payment_reference,
         150,
@@ -1010,6 +1013,8 @@ async function route(req, env, assets) {
       );
       if (payment === "paid" && !reference)
         fail(400, "Enter a payment reference before recording payment.");
+      if (o.payment_status === "paid" && reference !== o.payment_reference)
+        fail(409, "A confirmed payment reference cannot be changed.");
       if (status === "cancelled" && o.payment_status === "paid")
         fail(
           409,

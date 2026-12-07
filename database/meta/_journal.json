@@ -29,6 +29,27 @@
       "when": 1796083200000,
       "tag": "0003_document_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796490000000,
+      "tag": "0004_publish_frozen_pastries",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796493600000,
+      "tag": "0005_order_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796497200000,
+      "tag": "0006_catalogue_live_stock",
+      "breakpoints": true
     }
   ]
 }

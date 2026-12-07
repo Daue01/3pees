@@ -27,7 +27,6 @@
     ".pastry-hero-copy",
     ".pastry-hero-visual",
     ".pastry-range-card",
-    ".pastry-quote-copy",
     ".story-strip",
   ].join(", ");
 

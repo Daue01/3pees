@@ -328,7 +328,6 @@
   isolation: isolate;
 }
 
-.pastry-hero-poster,
 .pastry-hero-video {
   position: absolute;
   inset: 0;
@@ -338,24 +337,8 @@
   object-fit: cover;
 }
 
-.pastry-hero-poster {
-  z-index: 0;
-  opacity: 1;
-  transition: opacity 0.24s ease;
-}
-
 .pastry-hero-video {
   z-index: 1;
-  opacity: 0;
-  transition: opacity 0.24s ease;
-}
-
-.pastry-hero-visual.is-playing .pastry-hero-video {
-  opacity: 1;
-}
-
-.pastry-hero-visual.is-playing .pastry-hero-poster {
-  opacity: 0;
 }
 
 .pastry-video-toggle {
@@ -740,12 +723,5 @@
 @media (max-width: 380px) {
   .pastry-range-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pastry-hero-video,
-  .pastry-hero-poster {
-    transition: none;
   }
 }
