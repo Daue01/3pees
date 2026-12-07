@@ -90,6 +90,10 @@ Configure the Paystack dashboard webhook to call `https://your-domain.example/ap
 
 Image uploads and the admin media library require an R2 bucket binding named `BUCKET`. Enable R2 for the Cloudflare account, create the `threepees-media` bucket, and add the binding before deploying to enable those features. Existing product photography is served as static assets and does not require R2.
 
+### Vercel static hosting
+
+Vercel is configured to publish the static files generated in `dist/site`, avoiding its default `public` output-directory expectation. This deploys the storefront files only; the `/api/*` backend, database, payments, and admin features require the Cloudflare Worker and bindings described above.
+
 ### Store admin and catalogue launch
 
 The admin portal at `/admin.html` only authorizes the configured owner identity. `backend/auth-config.js` contains the SHA-256 hash of the normalized owner email, not the email itself. If the owner account changes, update the hash before deploying. Only deploy behind the trusted Sites identity integration; a public proxy must not allow visitors to forge the `oai-authenticated-user-*` headers.
