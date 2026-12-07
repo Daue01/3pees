@@ -92,7 +92,9 @@ Image uploads and the admin media library require an R2 bucket binding named `BU
 
 ### Vercel static hosting
 
-Vercel is configured to publish the static files generated in `dist/site`, avoiding its default `public` output-directory expectation. This deploys the storefront files only; the `/api/*` backend, database, payments, and admin features require the Cloudflare Worker and bindings described above.
+Vercel publishes the static files generated in `dist/site` and proxies `/api/*` and `/media/*` through serverless functions to the Cloudflare Worker. Deploy the Worker with `npm run deploy`, then set `CLOUDFLARE_WORKER_URL` in the Vercel project to the Worker’s HTTPS origin (for example, `https://threepees-store.<account-subdomain>.workers.dev`). The Worker still requires its D1 database and migrations. Do not put the Cloudflare API token in the repository or share it in chat.
+
+Orders currently use manually verified bank transfers; Paystack checkout is disabled. A successful order request reserves stock and displays the bank transfer details for manual payment confirmation.
 
 ### Store admin and catalogue launch
 
