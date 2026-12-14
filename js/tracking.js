@@ -33,11 +33,11 @@ async function api(path, data) {
   if (!r.ok) throw Error(b.error || "Please try again later.");
   return b;
 }
-function display({ order: o, events }) {
+function display({ order: o, events }, owned = false) {
   const stages = ["new", "confirmed", "processing", "dispatched", "delivered"],
     index = stages.indexOf(o.status);
   $("#tracking-result").innerHTML =
-    `<article class="tracking-result"><div class="eyebrow">${esc(o.id)}</div><h2>${o.status === "cancelled" ? "This order was cancelled." : o.status === "delivered" ? "Delivered. A little goodness has arrived." : "A little closer to your table."}</h2><span class="status-pill ${esc(o.status)}">${esc(o.status)}</span><div class="tracking-steps">${stages.map((s, i) => `<div class="tracking-step ${i < index ? "done" : i === index ? "current" : ""}">${i + 1}. ${s === "new" ? "Received" : s}</div>`).join("")}</div><div class="track-summary"><span>Products <b>${money(o.subtotal)}</b></span><span>Delivery <b>${money(o.delivery)}</b></span><span>Payment <b>${esc(o.payment_status)}</b></span></div>${o.carrier ? `<div class="detail-box"><h3>Delivery details</h3><p>Carrier: ${esc(o.carrier)}</p><p>Tracking reference: ${esc(o.tracking_reference)}</p></div>` : ""}<p class="track-note">Delivery charges and fulfilment arrangements are confirmed by the store. No payment is collected on this website.</p><h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:23px;margin-top:25px">Your order updates</h3><div class="order-timeline">${events.map((e) => `<div class="order-event"><b>${esc(e.status)}</b><p>${esc(e.note)}</p><small>${esc(date(e.created_at))}</small></div>`).join("")}</div><p class="track-note">Last updated ${esc(date(o.updated_at))} · Refresh this page or submit your tracking details again for the latest status.</p></article>`;
+    `<article class="tracking-result"><div class="eyebrow">${esc(o.id)}</div><h2>${o.status === "cancelled" ? "This order was cancelled." : o.status === "delivered" ? "Delivered. A little goodness has arrived." : "A little closer to your table."}</h2><span class="status-pill ${esc(o.status)}">${esc(o.status)}</span><div class="tracking-steps">${stages.map((s, i) => `<div class="tracking-step ${i < index ? "done" : i === index ? "current" : ""}">${i + 1}. ${s === "new" ? "Received" : s}</div>`).join("")}</div><div class="track-summary"><span>Products <b>${money(o.subtotal)}</b></span><span>Delivery <b>${money(o.delivery)}</b></span><span>Payment <b>${esc(o.payment_status)}</b></span></div>${o.carrier ? `<div class="detail-box"><h3>Delivery details</h3><p>Carrier: ${esc(o.carrier)}</p><p>Tracking reference: ${esc(o.tracking_reference)}</p></div>` : ""}<p class="track-note">Delivery charges and fulfilment arrangements are confirmed by the store. </p>${owned && o.payment_provider === "paystack" && o.payment_status === "unpaid" && o.status !== "cancelled" ? `<button class="btn green" type="button" data-pay-order="${esc(o.id)}">Continue to Paystack</button><p role="status"></p>` : ""}<h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:23px;margin-top:25px">Your order updates</h3><div class="order-timeline">${events.map((e) => `<div class="order-event"><b>${esc(e.status)}</b><p>${esc(e.note)}</p><small>${esc(date(e.created_at))}</small></div>`).join("")}</div><p class="track-note">Last updated ${esc(date(o.updated_at))} · Refresh this page or submit your tracking details again for the latest status.</p></article>`;
   $("#tracking-result").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 $("#track-form").addEventListener("submit", async (e) => {
@@ -79,7 +79,7 @@ document.addEventListener("click", async (e) => {
   b.disabled = true;
   try {
     display(
-      await api("/api/orders/mine/" + encodeURIComponent(b.dataset.myOrder)),
+      await api("/api/orders/mine/" + encodeURIComponent(b.dataset.myOrder)), true,
     );
   } catch (e) {
     $("#track-error").textContent = e.message;
@@ -87,17 +87,24 @@ document.addEventListener("click", async (e) => {
     b.disabled = false;
   }
 });
-const params = new URLSearchParams(location.hash.slice(1));
-if (params.get("id")) $("#track-id").value = params.get("id");
-if (params.get("key")) $("#track-key").value = params.get("key");
-if (params.get("id") && params.get("key")) {
-  $("#track-form").requestSubmit();
-  history.replaceState(null, "", location.pathname);
-} else {
-  const id = new URLSearchParams(location.search).get("order");
-  if (id)
-    api("/api/orders/mine/" + encodeURIComponent(id))
-      .then(display)
-      .catch((e) => ($("#track-error").textContent = e.message));
+async function showOrder() {
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  const query = new URLSearchParams(location.search);
+  const reference = query.get("reference") || query.get("trxref");
+  if (reference) {
+    $("#track-error").textContent = "Checking payment with Paystack…";
+    const payment = await api("/api/payments/paystack/verify?reference=" + encodeURIComponent(reference));
+    $("#track-error").textContent = payment.paid ? "" :
+      "Payment has not been confirmed. If you were debited, check back before paying again.";
+    if (payment.paid) history.replaceState(null, "", "?order=" + encodeURIComponent(payment.order_id));
+    display(await api("/api/orders/mine/" + encodeURIComponent(payment.order_id)), true);
+  } else if (fragment.get("id") && fragment.get("key")) {
+    $("#track-id").value = fragment.get("id");
+    $("#track-key").value = fragment.get("key");
+    $("#track-form").requestSubmit();
+    history.replaceState(null, "", location.pathname);
+  } else if (query.get("order")) {
+    display(await api("/api/orders/mine/" + encodeURIComponent(query.get("order"))), true);
+  }
 }
-myOrders();
+showOrder().catch(e => { $("#track-error").textContent = e.message; }).finally(myOrders);

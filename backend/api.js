@@ -1,5 +1,3 @@
-import { OWNER_EMAIL_HASH } from "./auth-config.js";
-import seed from "./catalogue-seed.json" with { type: "json" };
 import suppliedSamples from "./supplied-samples.json" with { type: "json" };
 import catalogueBrief from "./catalogue-brief.json" with { type: "json" };
 const now = () => new Date().toISOString(),
@@ -23,19 +21,9 @@ export async function hash(s) {
     .map((x) => x.toString(16).padStart(2, "0"))
     .join("");
 }
-export async function isAdmin(req) {
-  const id = req.headers.get("oai-authenticated-user-id"),
-    email = req.headers.get("oai-authenticated-user-email");
-  return !!(
-    id &&
-    email &&
-    (await hash(email.trim().toLowerCase())) === OWNER_EMAIL_HASH
-  );
-}
-function user(req) {
-  const id = req.headers.get("oai-authenticated-user-id");
-  if (!id) fail(401, "Sign in to continue.");
-  return id;
+function user(env) {
+  if (!env.userId) fail(401, "Sign in to continue.");
+  return env.userId;
 }
 const headers = {
   "Content-Type": "application/json;charset=utf-8",
@@ -154,9 +142,8 @@ function catalogueProducts(rows, assets) {
     .map((row) => ({ ...pubProduct(row), pricePending: row.price === 0 }));
   return [...approved, ...otherPublished];
 }
-function paymentsEnabled() {
-  // New orders use manually verified bank transfers, even if old keys remain configured.
-  return false;
+function paymentsEnabled(env) {
+  return /^sk_(test|live)_[a-zA-Z0-9_]+$/.test(env.PAYSTACK_SECRET_KEY || "");
 }
 const pubOrder = (o) => ({
   ...o,
@@ -167,7 +154,7 @@ const pubOrder = (o) => ({
 async function audit(db, actor, action, id) {
   await db
     .prepare(
-      "INSERT INTO audit(id,user_id,action,record_id,created_at) VALUES(?,?,?,?,?)",
+      "INSERT INTO threepees.audit(id,user_id,action,record_id,created_at) VALUES($1,$2,$3,$4,$5)",
     )
     .bind(uuid(), actor, action, id, now())
     .run();
@@ -193,35 +180,48 @@ function secureEqual(a, b) {
 }
 async function markPaystackPaid(db, order, actor, reference) {
   const t = now();
-  await db.batch([
-    db.prepare("UPDATE orders SET payment_status='paid',payment_reference=?,updated_at=? WHERE id=? AND payment_provider='paystack' AND payment_status='unpaid'").bind(reference,t,order.id),
-    db.prepare("UPDATE payment_attempts SET status='success' WHERE reference=? AND order_id=?").bind(reference,order.id),
-    db.prepare("INSERT OR IGNORE INTO order_events(id,order_id,status,note,created_at) VALUES(?,?,?,?,?)").bind("paid:"+order.id,order.id,order.status,"Paystack payment verified.",t),
-    db.prepare("INSERT OR IGNORE INTO audit(id,user_id,action,record_id,created_at) VALUES(?,?,?,?,?)").bind("paystack:"+reference,actor,"paystack_payment_verified",order.id,t),
-  ]);
-  const current = await db
-    .prepare("SELECT payment_status FROM orders WHERE id=?")
-    .bind(order.id)
-    .first();
+  // A cancelled order has already released stock. Flag late charges for reconciliation.
+  const updated = await db.prepare(
+    `WITH paid AS (
+       UPDATE threepees.orders SET payment_status='paid',payment_reference=$1,updated_at=$2
+       WHERE id=$3 AND payment_provider='paystack' AND payment_status='unpaid'
+         AND status!='cancelled'
+       RETURNING id,status
+     ), event AS (
+       INSERT INTO threepees.order_events(id,order_id,status,note,created_at)
+       SELECT $4,id,status,'Paystack payment verified.',$5 FROM paid
+     ), logged AS (
+       INSERT INTO threepees.audit(id,user_id,action,record_id,created_at)
+       SELECT $6,$7,'paystack_payment_verified',id,$8 FROM paid
+     )
+     UPDATE threepees.payment_attempts SET status='success' WHERE reference=$9 AND order_id IN (SELECT id FROM paid)`
+  ).bind(reference, t, order.id, "paid:" + order.id, t, "paystack:" + reference, actor, t, reference).run();
+  if (updated.meta.changes) return true;
+  const current = await db.prepare("SELECT payment_status,payment_reference,status FROM threepees.orders WHERE id=$1").bind(order.id).first();
+  if (current?.status === "cancelled" || (current?.payment_status === "paid" && current.payment_reference !== reference)) {
+    await db.prepare("UPDATE threepees.payment_attempts SET status='refund_required' WHERE reference=$1").bind(reference).run();
+    await db.prepare("INSERT INTO threepees.order_events(id,order_id,status,note,created_at) VALUES($1,$2,$3,'Additional payment received. Contact the store for a refund.',$4) ON CONFLICT DO NOTHING")
+      .bind("refund:" + reference, order.id, current.status, t).run();
+  }
   return current?.payment_status === "paid";
 }
 async function rate(db, key, max, seconds = 600) {
-  const window = Math.floor(Date.now() / 1000 / seconds);
+  const window = Math.floor(Date.now() / 1000 / seconds) * seconds;
   const k = await hash(key);
   await db
     .prepare(
-      "INSERT INTO rate_limits(key,window,count) VALUES(?,?,1) ON CONFLICT(key,window) DO UPDATE SET count=count+1",
+      "INSERT INTO threepees.rate_limits(key,period,count) VALUES($1,$2,1) ON CONFLICT(key,period) DO UPDATE SET count=rate_limits.count+1",
     )
     .bind(k, window)
     .run();
   const r = await db
-    .prepare("SELECT count FROM rate_limits WHERE key=? AND window=?")
+    .prepare("SELECT count FROM threepees.rate_limits WHERE key=$1 AND period=$2")
     .bind(k, window)
     .first();
   if (r.count > max) fail(429, "Too many attempts. Please try again later.");
   await db
-    .prepare("DELETE FROM rate_limits WHERE window<?")
-    .bind(window - 12)
+    .prepare("DELETE FROM threepees.rate_limits WHERE period<$1")
+    .bind(window - 7200)
     .run();
 }
 async function importSupplied(db, actor, assets) {
@@ -230,7 +230,7 @@ async function importSupplied(db, actor, assets) {
     briefProducts.map((p) =>
       db
         .prepare(
-          "INSERT OR IGNORE INTO products(id,name,category,size,price,stock,image,description,ingredients,storage,status,created_at,updated_at) VALUES(?,?,?,?,?,0,?,?,?,?,'draft',?,?)",
+          "INSERT INTO threepees.products(id,name,category,size,price,stock,image,description,ingredients,storage,status,created_at,updated_at) VALUES($1,$2,$3,$4,$5,0,$6,$7,$8,$9,'draft',$10,$11) ON CONFLICT DO NOTHING",
         )
         .bind(
           p.id,
@@ -256,7 +256,7 @@ async function validateImage(db, image, status, assets) {
   if (bundledProductImage(image, assets)) return;
   if (/^\/media\/[a-f0-9-]{36}$/.test(image)) {
     const m = await db
-      .prepare("SELECT status FROM media WHERE id=?")
+      .prepare("SELECT status FROM threepees.media WHERE id=$1")
       .bind(image.split("/").pop())
       .first();
     if (!m) fail(400, "Choose an image from the library.");
@@ -269,16 +269,14 @@ async function validateImage(db, image, status, assets) {
 export async function mediaResponse(req, env, id) {
   if (!/^[a-f0-9-]{36}$/.test(id))
     return new Response("Not found", { status: 404 });
-  if (!env.DB || !env.BUCKET)
+  if (!env.DB)
     return new Response("Storage unavailable", { status: 503 });
-  const row = await env.DB.prepare("SELECT * FROM media WHERE id=?")
+  const row = await env.DB.prepare("SELECT * FROM threepees.media WHERE id=$1")
     .bind(id)
     .first();
-  if (!row || (row.status !== "published" && !(await isAdmin(req))))
+  if (!row || (row.status !== "published" && !env.admin))
     return new Response("Not found", { status: 404 });
-  const obj = await env.BUCKET.get("images/" + id);
-  if (!obj) return new Response("Not found", { status: 404 });
-  return new Response(obj.body, {
+  return new Response(row.content, {
     headers: {
       "Content-Type": row.mime,
       "Content-Length": String(row.bytes),
@@ -305,7 +303,7 @@ async function route(req, env, assets) {
   const url = new URL(req.url),
     path = url.pathname,
     method = req.method,
-    admin = await isAdmin(req);
+    admin = env.admin;
   if (
     !["GET", "HEAD", "OPTIONS"].includes(method) &&
     path !== "/api/payments/paystack/webhook"
@@ -318,33 +316,89 @@ async function route(req, env, assets) {
   }
   if (path === "/api/session" && method === "GET")
     return json({
-      signedIn: !!req.headers.get("oai-authenticated-user-id"),
+      signedIn: !!admin,
       admin,
     });
   if (path.startsWith("/api/admin/")) {
-    user(req);
+    user(env);
     if (!admin)
       fail(403, "This area is restricted to the store administrator.");
   }
   const db = env.DB;
   if (!db) fail(503, "Store database is not connected yet.");
   if (path === "/api/payments/paystack/initialize" && method === "POST") {
-    fail(410, "Paystack checkout is no longer available. Please pay by bank transfer using the details at checkout.");
+    const uid = user(env);
+    await rate(db, "paystack-start:" + uid, 15, 60);
+    if (!paymentsEnabled(env)) fail(503, "Online payment is unavailable.");
+    const id = str((await body(req)).id, 50);
+    const order = await db.prepare("SELECT * FROM threepees.orders WHERE id=$1 AND user_id=$2 AND payment_provider='paystack'")
+      .bind(id, uid).first();
+    if (!order) fail(404, "Online order not found.");
+    if (order.status === "cancelled" || order.payment_status !== "unpaid")
+      fail(409, "This order no longer needs payment. Check order tracking.");
+
+    // Claim the order before calling Paystack so double clicks share one checkout.
+    await db.prepare(
+      "UPDATE threepees.payment_attempts SET status='expired' WHERE order_id=$1 AND status='initializing' AND created_at<$2"
+    ).bind(id, new Date(Date.now() - 60000).toISOString()).run();
+    const reference = "3P-" + uuid();
+    const claimed = await db.prepare(
+      "INSERT INTO threepees.payment_attempts(reference,order_id,provider,created_at) VALUES($1,$2,'paystack',$3) ON CONFLICT DO NOTHING"
+    ).bind(reference, id, now()).run();
+    if (!claimed.meta.changes) {
+      const existing = await db.prepare("SELECT reference,authorization_url FROM threepees.payment_attempts WHERE order_id=$1 AND status='initialized'")
+        .bind(id).first();
+      if (!existing?.authorization_url) fail(409, "Payment is starting. Retry in a moment.");
+      return json(existing);
+    }
+    let link;
+    try {
+      const response = await fetch("https://api.paystack.co/transaction/initialize", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + env.PAYSTACK_SECRET_KEY,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          amount: order.subtotal,
+          currency: "NGN",
+          email: order.email,
+          reference,
+          callback_url: new URL("/track.html", env.SITE_URL || url.origin).href,
+        }),
+        signal: AbortSignal.timeout(12000),
+      });
+      const result = await response.json();
+      const checkout = new URL(result.data?.authorization_url);
+      if (!response.ok || result.status !== true || result.data?.reference !== reference ||
+          checkout.origin !== "https://checkout.paystack.com" || checkout.username || checkout.password)
+        throw Error("Invalid payment response");
+      link = checkout.href;
+    } catch {
+      await db.prepare("DELETE FROM threepees.payment_attempts WHERE reference=$1 AND status='initializing'")
+        .bind(reference).run();
+      fail(502, "Paystack could not start checkout. Retry this order without placing another one.");
+    }
+    const saved = await db.prepare(
+      "UPDATE threepees.payment_attempts SET authorization_url=$1,status='initialized' WHERE reference=$2 AND status='initializing' AND EXISTS (SELECT 1 FROM threepees.orders WHERE id=$3 AND status!='cancelled' AND payment_status='unpaid')"
+    ).bind(link, reference, id).run();
+    if (!saved.meta.changes) fail(409, "Check the latest order status before paying.");
+    return json({ authorization_url: link, reference });
   }
   if (path === "/api/payments/paystack/verify" && method === "GET") {
-    const uid = user(req),
+    const uid = user(env),
       reference = str(url.searchParams.get("reference") || "", 100);
     await rate(db, "paystack-verify:" + uid, 20, 60);
     if (!env.PAYSTACK_SECRET_KEY)
       fail(503, "Online payment is not configured yet.");
     const order = await db
       .prepare(
-        "SELECT o.* FROM payment_attempts p JOIN orders o ON o.id=p.order_id WHERE p.reference=? AND p.provider='paystack' AND o.user_id=?",
+        "SELECT o.* FROM threepees.payment_attempts p JOIN threepees.orders o ON o.id=p.order_id WHERE p.reference=$1 AND p.provider='paystack' AND o.user_id=$2",
       )
       .bind(reference, uid)
       .first();
     if (!order) fail(404, "Payment not found for this order.");
-    if (order.payment_status === "paid")
+    if (order.payment_status === "paid" && order.payment_reference === reference)
       return json({ paid: true, order_id: order.id });
     let verified;
     try {
@@ -364,11 +418,11 @@ async function route(req, env, assets) {
       fail(502, "Paystack is unavailable right now. Please retry verification.");
     }
     const charge = verified.data;
-    if (charge.reference !== reference)
+    if (charge?.reference !== reference)
       fail(409, "The payment reference did not match this order.");
     if (charge.status !== "success") {
       if (["failed", "abandoned"].includes(charge.status))
-        await db.prepare("UPDATE payment_attempts SET status=? WHERE reference=? AND status!='success'").bind(charge.status, reference).run();
+        await db.prepare("UPDATE threepees.payment_attempts SET status=$1 WHERE reference=$2 AND status='initialized'").bind(charge.status, reference).run();
       return json({ paid: false, order_id: order.id, status: charge.status });
     }
     if (
@@ -414,7 +468,7 @@ async function route(req, env, assets) {
       reference = str(charge?.reference || "", 100),
       order = await db
         .prepare(
-          "SELECT o.* FROM payment_attempts p JOIN orders o ON o.id=p.order_id WHERE p.reference=? AND p.provider='paystack'",
+          "SELECT o.* FROM threepees.payment_attempts p JOIN threepees.orders o ON o.id=p.order_id WHERE p.reference=$1 AND p.provider='paystack'",
         )
         .bind(reference)
         .first();
@@ -432,7 +486,7 @@ async function route(req, env, assets) {
   if (path === "/api/range-images" && method === "GET") {
     const rows = await db
       .prepare(
-        "SELECT r.profile_id,r.media_id FROM range_images r JOIN media m ON m.id=r.media_id WHERE m.status='published'",
+        "SELECT r.profile_id,r.media_id FROM threepees.range_images r JOIN threepees.media m ON m.id=r.media_id WHERE m.status='published'",
       )
       .all();
     return json({
@@ -443,7 +497,7 @@ async function route(req, env, assets) {
     });
   }
   if (path === "/api/admin/range-images" && method === "GET") {
-    const rows = await db.prepare("SELECT * FROM range_images").all();
+    const rows = await db.prepare("SELECT * FROM threepees.range_images").all();
     return json({
       images: rows.results.map((r) => ({ ...r, url: "/media/" + r.media_id })),
     });
@@ -455,33 +509,33 @@ async function route(req, env, assets) {
     if (!suppliedSamples.some((s) => s.id === profile))
       fail(400, "Choose one of the supplied product profiles.");
     const media = await db
-      .prepare("SELECT status FROM media WHERE id=?")
+      .prepare("SELECT status FROM threepees.media WHERE id=$1")
       .bind(id)
       .first();
     if (!media || media.status !== "published")
       fail(400, "Publish the photo before assigning it.");
     await db
       .prepare(
-        "INSERT INTO range_images(profile_id,media_id,updated_at) VALUES(?,?,?) ON CONFLICT(profile_id) DO UPDATE SET media_id=excluded.media_id,updated_at=excluded.updated_at",
+        "INSERT INTO threepees.range_images(profile_id,media_id,updated_at) VALUES($1,$2,$3) ON CONFLICT(profile_id) DO UPDATE SET media_id=excluded.media_id,updated_at=excluded.updated_at",
       )
       .bind(profile, id, now())
       .run();
-    await audit(db, user(req), "assign_profile_photo", profile);
+    await audit(db, user(env), "assign_profile_photo", profile);
     return json({ ok: true });
   }
   if (/^\/api\/admin\/range-images\/[^/]+$/.test(path) && method === "DELETE") {
     const id = path.split("/").pop();
     await db
-      .prepare("DELETE FROM range_images WHERE profile_id=?")
+      .prepare("DELETE FROM threepees.range_images WHERE profile_id=$1")
       .bind(id)
       .run();
-    await audit(db, user(req), "remove_profile_photo", id);
+    await audit(db, user(env), "remove_profile_photo", id);
     return json({ ok: true });
   }
   if (path === "/api/media" && method === "GET") {
     const r = await db
       .prepare(
-        "SELECT id,alt FROM media WHERE status='published' ORDER BY created_at DESC LIMIT 1000",
+        "SELECT id,alt FROM threepees.media WHERE status='published' ORDER BY created_at DESC LIMIT 1000",
       )
       .all();
     return json({
@@ -496,9 +550,9 @@ async function route(req, env, assets) {
     const ids = [...briefIds];
     const { results } = await db
       .prepare(
-        `SELECT id,name,category,size,price,stock,image,description,ingredients,storage,status,created_at FROM products
-         WHERE id IN (${ids.map(() => "?").join(",")})
-            OR id IN (SELECT id FROM products WHERE status='published' ORDER BY created_at,id LIMIT 1000)
+        `SELECT id,name,category,size,price,stock,image,description,ingredients,storage,status,created_at FROM threepees.products
+         WHERE id IN (${ids.map((_, i) => "$" + (i + 1)).join(",")})
+            OR id IN (SELECT id FROM threepees.products WHERE status='published' ORDER BY created_at,id LIMIT 1000)
          ORDER BY created_at,id`,
       )
       .bind(...ids)
@@ -510,18 +564,18 @@ async function route(req, env, assets) {
   }
   if (path === "/api/admin/products" && method === "GET") {
     const r = await db
-      .prepare("SELECT * FROM products ORDER BY created_at DESC LIMIT 1000")
+      .prepare("SELECT * FROM threepees.products ORDER BY created_at DESC LIMIT 1000")
       .all();
     return json({ products: r.results.map(pubProduct) });
   }
   if (path === "/api/admin/import-supplied" && method === "POST")
-    return json(await importSupplied(db, user(req), assets));
+    return json(await importSupplied(db, user(env), assets));
   if (path === "/api/admin/import" && method === "POST") {
     const count = await db
-      .prepare("SELECT count(*) AS n FROM products")
+      .prepare("SELECT count(*)::int AS n FROM threepees.products")
       .first();
     if (count.n) fail(409, "Import is available only for an empty catalogue.");
-    return json(await importSupplied(db, user(req), assets));
+    return json(await importSupplied(db, user(env), assets));
   }
   if (path === "/api/admin/products" && method === "POST") {
     const b = await body(req),
@@ -548,7 +602,7 @@ async function route(req, env, assets) {
     if (b.id) {
       const result = await db
         .prepare(
-          "UPDATE products SET name=?,category=?,size=?,price=?,stock=?,image=?,description=?,ingredients=?,storage=?,status=?,updated_at=? WHERE id=? AND updated_at=? AND stock=?",
+          "UPDATE threepees.products SET name=$1,category=$2,size=$3,price=$4,stock=$5,image=$6,description=$7,ingredients=$8,storage=$9,status=$10,updated_at=$11 WHERE id=$12 AND updated_at=$13 AND stock=$14",
         )
         .bind(
           ...values,
@@ -565,38 +619,37 @@ async function route(req, env, assets) {
     } else {
       await db
         .prepare(
-          "INSERT INTO products(name,category,size,price,stock,image,description,ingredients,storage,status,updated_at,id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO threepees.products(name,category,size,price,stock,image,description,ingredients,storage,status,updated_at,id,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
         )
         .bind(...values, id, now())
         .run();
     }
-    await audit(db, user(req), "save_product_" + status, id);
+    await audit(db, user(env), "save_product_" + status, id);
     return json({ ok: true, id });
   }
   if (/^\/api\/admin\/products\/[^/]+$/.test(path) && method === "DELETE") {
     const id = path.split("/").pop();
     const used = await db
-      .prepare("SELECT id FROM order_items WHERE product_id=? LIMIT 1")
+      .prepare("SELECT id FROM threepees.order_items WHERE product_id=$1 LIMIT 1")
       .bind(id)
       .first();
     if (used)
       fail(409, "This product is referenced by an order. Archive it instead.");
-    await db.prepare("DELETE FROM products WHERE id=?").bind(id).run();
-    await audit(db, user(req), "delete_product", id);
+    await db.prepare("DELETE FROM threepees.products WHERE id=$1").bind(id).run();
+    await audit(db, user(env), "delete_product", id);
     return json({ ok: true });
   }
   if (path === "/api/admin/media" && method === "GET") {
     const r = await db
-      .prepare("SELECT * FROM media ORDER BY created_at DESC LIMIT 1000")
+      .prepare("SELECT id,filename,mime,bytes,alt,status,created_at FROM threepees.media ORDER BY created_at DESC LIMIT 1000")
       .all();
     return json({
       media: r.results.map((m) => ({ ...m, url: "/media/" + m.id })),
     });
   }
   if (path === "/api/admin/media" && method === "POST") {
-    if (!env.BUCKET) fail(503, "Image storage is not connected.");
-    await rate(db, "upload:" + user(req), 30);
-    const bytes = await limitedBody(req, 5 * 1024 * 1024),
+    await rate(db, "upload:" + user(env), 30);
+    const bytes = await limitedBody(req, 4 * 1024 * 1024),
       mime = req.headers.get("content-type");
     const jpeg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255,
       png = [137, 80, 78, 71, 13, 10, 26, 10].every((x, i) => bytes[i] === x),
@@ -618,21 +671,10 @@ async function route(req, env, assets) {
         150,
       ),
       alt = str(decodeURIComponent(req.headers.get("x-alt") || ""), 300, false);
-    await env.BUCKET.put("images/" + id, bytes, {
-      httpMetadata: { contentType: mime },
-    });
-    try {
-      await db
-        .prepare(
-          "INSERT INTO media(id,filename,mime,bytes,alt,status,created_at) VALUES(?,?,?,?,?,'draft',?)",
-        )
-        .bind(id, filename, mime, bytes.length, alt, now())
-        .run();
-    } catch (e) {
-      await env.BUCKET.delete("images/" + id);
-      throw e;
-    }
-    await audit(db, user(req), "upload_image", id);
+    await db.prepare(
+      "INSERT INTO threepees.media(id,filename,mime,bytes,alt,status,created_at,content) VALUES($1,$2,$3,$4,$5,'draft',$6,$7)"
+    ).bind(id, filename, mime, bytes.length, alt, now(), Buffer.from(bytes)).run();
+    await audit(db, user(env), "upload_image", id);
     return json({ ok: true, id, url: "/media/" + id });
   }
   if (/^\/api\/admin\/media\/[a-f0-9-]+$/.test(path)) {
@@ -645,7 +687,7 @@ async function route(req, env, assets) {
       if (status === "draft") {
         const profileUse = await db
           .prepare(
-            "SELECT profile_id FROM range_images WHERE media_id=? LIMIT 1",
+            "SELECT profile_id FROM threepees.range_images WHERE media_id=$1 LIMIT 1",
           )
           .bind(id)
           .first();
@@ -656,7 +698,7 @@ async function route(req, env, assets) {
           );
         const used = await db
           .prepare(
-            "SELECT id FROM products WHERE image=? AND status='published' LIMIT 1",
+            "SELECT id FROM threepees.products WHERE image=$1 AND status='published' LIMIT 1",
           )
           .bind("/media/" + id)
           .first();
@@ -667,15 +709,15 @@ async function route(req, env, assets) {
           );
       }
       await db
-        .prepare("UPDATE media SET status=?,alt=? WHERE id=?")
+        .prepare("UPDATE threepees.media SET status=$1,alt=$2 WHERE id=$3")
         .bind(status, str(b.alt || "", 300, false), id)
         .run();
-      await audit(db, user(req), "image_" + status, id);
+      await audit(db, user(env), "image_" + status, id);
       return json({ ok: true });
     }
     if (method === "DELETE") {
       const profileUse = await db
-        .prepare("SELECT profile_id FROM range_images WHERE media_id=? LIMIT 1")
+        .prepare("SELECT profile_id FROM threepees.range_images WHERE media_id=$1 LIMIT 1")
         .bind(id)
         .first();
       if (profileUse)
@@ -684,7 +726,7 @@ async function route(req, env, assets) {
           "This image is used by a product profile. Remove it from that profile first.",
         );
       const used = await db
-        .prepare("SELECT id FROM products WHERE image=? LIMIT 1")
+        .prepare("SELECT id FROM threepees.products WHERE image=$1 LIMIT 1")
         .bind("/media/" + id)
         .first();
       if (used)
@@ -692,14 +734,13 @@ async function route(req, env, assets) {
           409,
           "This image is used by a product. Remove it from that product before deleting.",
         );
-      await db.prepare("DELETE FROM media WHERE id=?").bind(id).run();
-      await env.BUCKET.delete("images/" + id);
-      await audit(db, user(req), "delete_image", id);
+      await db.prepare("DELETE FROM threepees.media WHERE id=$1").bind(id).run();
+      await audit(db, user(env), "delete_image", id);
       return json({ ok: true });
     }
   }
   if (path === "/api/orders" && method === "POST") {
-    const uid = user(req);
+    const uid = user(env);
     await rate(db, "order:" + uid, 20);
     const b = await body(req),
       key = str(req.headers.get("idempotency-key") || "", 100);
@@ -707,7 +748,7 @@ async function route(req, env, assets) {
       fail(400, "Refresh checkout before trying again.");
     const requestKey = await hash(uid + ":" + key);
     const previous = await db
-      .prepare("SELECT order_id FROM order_requests WHERE key=?")
+      .prepare("SELECT r.order_id,o.payment_provider,o.subtotal FROM threepees.order_requests r JOIN threepees.orders o ON o.id=r.order_id WHERE r.key=$1")
       .bind(requestKey)
       .first();
     if (previous)
@@ -715,12 +756,16 @@ async function route(req, env, assets) {
         {
           duplicate: true,
           id: previous.order_id,
-          onlinePayment: paymentsEnabled(env),
+          subtotal: previous.subtotal / 100,
+          onlinePayment: previous.payment_provider === "paystack",
           message:
             "This order was already submitted. Please contact the store if you lost your tracking link.",
         },
         200,
       );
+    const provider = b.payment_provider || (paymentsEnabled(env) ? "paystack" : "bank_transfer");
+    if (!["paystack", "bank_transfer"].includes(provider)) fail(400, "Choose a payment method.");
+    if (provider === "paystack" && !paymentsEnabled(env)) fail(503, "Online payment is unavailable.");
     const name = str(b.name, 100),
       email = str(b.email, 254).toLowerCase(),
       phone = str(b.phone, 20),
@@ -743,7 +788,7 @@ async function route(req, env, assets) {
       if (seen.has(id)) fail(400, "Duplicate product in basket.");
       seen.add(id);
       const p = await db
-        .prepare("SELECT * FROM products WHERE id=? AND status='published'")
+        .prepare("SELECT * FROM threepees.products WHERE id=$1 AND status='published'")
         .bind(id)
         .first();
       const approved = approvedById.get(id);
@@ -775,7 +820,7 @@ async function route(req, env, assets) {
     const statements = [
       db
         .prepare(
-          "INSERT INTO orders(id,user_id,tracking_hash,customer_name,email,phone,address,area,notes,subtotal,payment_provider,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,'bank_transfer',?,?)",
+          "INSERT INTO threepees.orders(id,user_id,tracking_hash,customer_name,email,phone,address,area,notes,subtotal,payment_provider,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
         )
         .bind(
           id,
@@ -788,29 +833,30 @@ async function route(req, env, assets) {
           area,
           notes,
           subtotal,
+          provider,
           t,
           t,
         ),
       ...items.map((p) =>
         db
           .prepare(
-            "INSERT INTO order_items(id,order_id,product_id,name,size,quantity,price) VALUES(?,?,?,?,?,?,?)",
+            "INSERT INTO threepees.order_items(id,order_id,product_id,name,size,quantity,price) VALUES($1,$2,$3,$4,$5,$6,$7)",
           )
           .bind(uuid(), id, p.id, p.name, p.size, p.quantity, p.price),
       ),
       db
         .prepare(
-          "INSERT INTO order_events(id,order_id,status,note,created_at) VALUES(?,?,?,?,?)",
+          "INSERT INTO threepees.order_events(id,order_id,status,note,created_at) VALUES($1,$2,$3,$4,$5)",
         )
         .bind(
           uuid(),
           id,
           "new",
-          "Order request received. Bank transfers, delivery and fulfilment await manual confirmation by the store.",
+          provider === "paystack" ? "Order received. Awaiting Paystack payment." : "Order received. Awaiting bank transfer confirmation.",
           t,
         ),
       db
-        .prepare("INSERT INTO order_requests(key,order_id) VALUES(?,?)")
+        .prepare("INSERT INTO threepees.order_requests(key,order_id) VALUES($1,$2)")
         .bind(requestKey, id),
     ];
     try {
@@ -821,7 +867,7 @@ async function route(req, env, assets) {
           409,
           "Stock changed while you were ordering. Please review your basket.",
         );
-      if (String(e.message).includes("UNIQUE"))
+      if (e.code === "23505")
         fail(
           409,
           "This order may already have been submitted. Check your orders before retrying.",
@@ -832,7 +878,7 @@ async function route(req, env, assets) {
       {
         id,
         token,
-        onlinePayment: paymentsEnabled(env),
+        onlinePayment: provider === "paystack",
         subtotal: subtotal / 100,
         status: "new",
         payment_status: "unpaid",
@@ -841,28 +887,28 @@ async function route(req, env, assets) {
     );
   }
   if (/^\/api\/orders\/mine\/[^/]+$/.test(path) && method === "GET") {
-    const uid = user(req),
+    const uid = user(env),
       id = path.split("/").pop();
     const o = await db
       .prepare(
-        "SELECT id,status,payment_status,subtotal,delivery,carrier,tracking_reference,created_at,updated_at FROM orders WHERE id=? AND user_id=?",
+        "SELECT id,status,payment_status,payment_provider,subtotal,delivery,carrier,tracking_reference,created_at,updated_at FROM threepees.orders WHERE id=$1 AND user_id=$2",
       )
       .bind(id, uid)
       .first();
     if (!o) fail(404, "Order not found.");
     const e = await db
       .prepare(
-        "SELECT status,note,created_at FROM order_events WHERE order_id=? ORDER BY created_at,id",
+        "SELECT status,note,created_at FROM threepees.order_events WHERE order_id=$1 ORDER BY created_at,id",
       )
       .bind(id)
       .all();
     return json({ order: pubOrder(o), events: e.results });
   }
   if (path === "/api/orders/mine" && method === "GET") {
-    const uid = user(req);
+    const uid = user(env);
     const r = await db
       .prepare(
-        "SELECT id,status,payment_status,subtotal,delivery,created_at FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 100",
+        "SELECT id,status,payment_status,subtotal,delivery,created_at FROM threepees.orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100",
       )
       .bind(uid)
       .all();
@@ -873,9 +919,7 @@ async function route(req, env, assets) {
     await rate(
       db,
       "track:" +
-        (req.headers.get("oai-authenticated-user-id") ||
-          req.headers.get("cf-connecting-ip") ||
-          "anonymous"),
+        (env.userId || "anonymous"),
       40,
     );
     const id = str(b.id, 50).toUpperCase(),
@@ -883,14 +927,14 @@ async function route(req, env, assets) {
     if (!/^[a-f0-9]{64}$/.test(token))
       fail(404, "We could not find an order with those tracking details.");
     const o = await db
-      .prepare("SELECT * FROM orders WHERE id=? AND tracking_hash=?")
+      .prepare("SELECT * FROM threepees.orders WHERE id=$1 AND tracking_hash=$2")
       .bind(id, await hash(token))
       .first();
     if (!o)
       fail(404, "We could not find an order with those tracking details.");
     const events = await db
       .prepare(
-        "SELECT status,note,created_at FROM order_events WHERE order_id=? ORDER BY created_at,id",
+        "SELECT status,note,created_at FROM threepees.order_events WHERE order_id=$1 ORDER BY created_at,id",
       )
       .bind(id)
       .all();
@@ -899,6 +943,7 @@ async function route(req, env, assets) {
         id: o.id,
         status: o.status,
         payment_status: o.payment_status,
+        payment_provider: o.payment_provider,
         subtotal: o.subtotal / 100,
         delivery: o.delivery / 100,
         carrier: o.carrier,
@@ -915,8 +960,8 @@ async function route(req, env, assets) {
       fail(400, "Invalid order filter.");
     const r = await db
       .prepare(
-        "SELECT * FROM orders " +
-          (status ? "WHERE status=? " : "") +
+        "SELECT * FROM threepees.orders " +
+          (status ? "WHERE status=$1 " : "") +
           "ORDER BY created_at DESC LIMIT 200",
       )
       .bind(...(status ? [status] : []))
@@ -925,13 +970,13 @@ async function route(req, env, assets) {
   }
   if (/^\/api\/admin\/orders\/[^/]+\/receipt$/.test(path) && method === "POST") {
     const id = path.split("/").at(-2);
-    const order = await db.prepare("SELECT * FROM orders WHERE id=?").bind(id).first();
+    const order = await db.prepare("SELECT * FROM threepees.orders WHERE id=$1").bind(id).first();
     if (!order) fail(404, "Order not found.");
     if (order.payment_status !== "paid" || order.status === "new" || order.status === "cancelled")
       fail(409, "Confirm the order and its full payment before generating a receipt.");
-    const existing = await db.prepare("SELECT snapshot FROM order_receipts WHERE order_id=?").bind(id).first();
+    const existing = await db.prepare("SELECT snapshot FROM threepees.order_receipts WHERE order_id=$1").bind(id).first();
     if (existing) return json({ receipt: JSON.parse(existing.snapshot) });
-    const items = await db.prepare("SELECT name,size,quantity,price FROM order_items WHERE order_id=? ORDER BY id").bind(id).all();
+    const items = await db.prepare("SELECT name,size,quantity,price FROM threepees.order_items WHERE order_id=$1 ORDER BY id").bind(id).all();
     const issuedAt = now();
     const receipt = {
       number: "R-" + id,
@@ -949,24 +994,24 @@ async function route(req, env, assets) {
       items: items.results.map(item => ({ ...item, price: item.price / 100 })),
     };
     await db.batch([
-      db.prepare("INSERT OR IGNORE INTO order_receipts(order_id,receipt_number,snapshot,created_by,created_at) VALUES(?,?,?,?,?)")
-        .bind(id, receipt.number, JSON.stringify(receipt), user(req), issuedAt),
-      db.prepare("INSERT OR IGNORE INTO audit(id,user_id,action,record_id,created_at) VALUES(?,?,?,?,?)")
-        .bind("receipt:" + id, user(req), "generate_receipt", id, issuedAt),
+      db.prepare("INSERT INTO threepees.order_receipts(order_id,receipt_number,snapshot,created_by,created_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
+        .bind(id, receipt.number, JSON.stringify(receipt), user(env), issuedAt),
+      db.prepare("INSERT INTO threepees.audit(id,user_id,action,record_id,created_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
+        .bind("receipt:" + id, user(env), "generate_receipt", id, issuedAt),
     ]);
-    const saved = await db.prepare("SELECT snapshot FROM order_receipts WHERE order_id=?").bind(id).first();
+    const saved = await db.prepare("SELECT snapshot FROM threepees.order_receipts WHERE order_id=$1").bind(id).first();
     return json({ receipt: JSON.parse(saved.snapshot) });
   }
   if (/^\/api\/admin\/orders\/[^/]+$/.test(path)) {
     const id = path.split("/").pop(),
-      o = await db.prepare("SELECT * FROM orders WHERE id=?").bind(id).first();
+      o = await db.prepare("SELECT * FROM threepees.orders WHERE id=$1").bind(id).first();
     if (!o) fail(404, "Order not found.");
     if (method === "GET") {
       const [items, events] = await Promise.all([
-        db.prepare("SELECT * FROM order_items WHERE order_id=?").bind(id).all(),
+        db.prepare("SELECT * FROM threepees.order_items WHERE order_id=$1").bind(id).all(),
         db
           .prepare(
-            "SELECT * FROM order_events WHERE order_id=? ORDER BY created_at,id",
+            "SELECT * FROM threepees.order_events WHERE order_id=$1 ORDER BY created_at,id",
           )
           .bind(id)
           .all(),
@@ -1021,6 +1066,8 @@ async function route(req, env, assets) {
           "This order is marked paid. Arrange and record a refund outside this system before cancellation.",
         );
       const delivery = currency(b.delivery ?? o.delivery / 100);
+      if (o.payment_provider === "paystack" && delivery !== 0)
+        fail(409, "Paystack covers products only. Arrange delivery separately.");
       if (delivery !== o.delivery && o.payment_status === "paid")
         fail(409, "A paid order’s delivery charge cannot be changed.");
       const carrier = str(b.carrier || "", 100, false),
@@ -1031,7 +1078,7 @@ async function route(req, env, assets) {
       const result = await db.batch([
         db
           .prepare(
-            "UPDATE orders SET status=?,payment_status=?,payment_reference=?,delivery=?,carrier=?,tracking_reference=?,updated_at=? WHERE id=? AND updated_at=?",
+            "UPDATE threepees.orders SET status=$1,payment_status=$2,payment_reference=$3,delivery=$4,carrier=$5,tracking_reference=$6,updated_at=$7 WHERE id=$8 AND updated_at=$9",
           )
           .bind(
             status,
@@ -1046,7 +1093,7 @@ async function route(req, env, assets) {
           ),
         db
           .prepare(
-            "INSERT INTO order_events(id,order_id,status,note,created_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM orders WHERE id=? AND updated_at=?)",
+            "INSERT INTO threepees.order_events(id,order_id,status,note,created_at) SELECT $1,$2,$3,$4,$5 WHERE EXISTS(SELECT 1 FROM threepees.orders WHERE id=$6 AND updated_at=$7)",
           )
           .bind(
             uuid(),
@@ -1065,7 +1112,7 @@ async function route(req, env, assets) {
       ]);
       if (result[0].meta.changes !== 1)
         fail(409, "This order was updated elsewhere. Reload it.");
-      await audit(db, user(req), "update_order_" + status, id);
+      await audit(db, user(env), "update_order_" + status, id);
       return json({ ok: true });
     }
   }

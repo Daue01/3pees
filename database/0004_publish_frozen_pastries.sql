@@ -1,9 +1,6 @@
-UPDATE products
-SET stock=10, status='published', updated_at=CURRENT_TIMESTAMP
-WHERE id IN (
-  'frozen-meat-pie-150g',
-  'frozen-chicken-pie-150g',
-  'frozen-fish-pie-150g',
-  'frozen-beef-samosa-40g',
-  'frozen-vegetable-spring-roll-50g'
-);
+-- Optional frozen pastry review after database/0000_store.sql.
+-- Publication and stock changes belong in the admin dashboard.
+SELECT id, name, status, stock
+FROM threepees.products
+WHERE category = 7
+ORDER BY name;

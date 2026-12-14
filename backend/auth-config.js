@@ -1,1 +1,0 @@
-export const OWNER_EMAIL_HASH = "04cb5f8245d65ad4defa0ed7537435cb161fbbe838f4c21a66508baa82ba7b12";

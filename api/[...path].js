@@ -1,7 +1,3 @@
-export { default } from "../lib/cloudflare-proxy.js";
+import { handle } from "../backend/server.js";
 
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
+export default { fetch: handle };

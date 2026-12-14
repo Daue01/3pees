@@ -4,16 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node tools/dev.mjs",
-    "dev": "node tools/dev.mjs",
+    "start": "node --env-file-if-exists=.env tools/dev.mjs",
+    "dev": "npm start",
     "build": "node tools/build.mjs",
-    "deploy": "npm run build && wrangler deploy",
     "test": "node tests/store.test.mjs"
   },
   "dependencies": {
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "postgres": "3.4.7"
   },
   "devDependencies": {
-    "wrangler": "^4.171.0"
+    "@electric-sql/pglite": "0.5.15"
   }
 }

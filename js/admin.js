@@ -136,10 +136,28 @@ function closeDialog() {
 }
 async function load() {
   const b = await api("/api/session");
-  if (!b.admin)
-    throw Error(
-      "Administrator access is required. Sign in with the store owner’s account.",
-    );
+  if (!b.admin) {
+    $("#admin-content").innerHTML = `<form id="owner-login" class="form-card">
+      <h2>Sign in to manage your store</h2>
+      <div class="form-grid"><label>Email<input name="email" type="email" autocomplete="username" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label></div>
+      <button class="btn green" type="submit">Sign in</button>
+      <p role="alert"></p></form>`;
+    $("#owner-login").addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try {
+        await api("/api/login", { method: "POST", data: Object.fromEntries(new FormData(form)) });
+        location.reload();
+      } catch (error) {
+        form.querySelector("[role=alert]").textContent = error.message;
+        button.disabled = false;
+      }
+    });
+    return;
+  }
   const [p, m, o, profiles] = await Promise.all([
     api("/api/admin/products"),
     api("/api/admin/media"),
@@ -233,7 +251,7 @@ function profilePhotoPanel() {
     })
     .join(
       "",
-    )}</div><p class="form-note">JPG, PNG or WebP, up to 5 MB. Profile photos are public content. Prices, stock and product publishing are managed separately.</p></section>`;
+    )}</div><p class="form-note">JPG, PNG or WebP, up to 4 MB. Profile photos are public content. Prices, stock and product publishing are managed separately.</p></section>`;
 }
 function mediaView() {
   title(
@@ -242,7 +260,7 @@ function mediaView() {
   );
   return (
     profilePhotoPanel() +
-    `<section class="admin-panel"><div class="upload-drop" id="upload-drop"><h3>Make room for something beautiful.</h3><p>Choose or drop images here. JPG, PNG or WebP · up to 5 MB each.<br>New uploads are saved as drafts and stay private.</p><input type="file" id="upload-images" accept="image/jpeg,image/png,image/webp" multiple aria-label="Upload images"><div id="upload-progress" class="upload-progress" role="status"></div></div><div class="admin-toolbar"><input class="toolbar-search" id="admin-search" type="search" placeholder="Search image names…" aria-label="Search images" value="${esc(state.search)}"><select id="admin-filter" aria-label="Filter images"><option value="all">All images</option><option value="draft" ${state.filter === "draft" ? "selected" : ""}>Draft images</option><option value="published" ${state.filter === "published" ? "selected" : ""}>Published images</option></select></div><div id="media-list">${mediaList()}</div></section>`
+    `<section class="admin-panel"><div class="upload-drop" id="upload-drop"><h3>Make room for something beautiful.</h3><p>Choose or drop images here. JPG, PNG or WebP · up to 4 MB each.<br>New uploads are saved as drafts and stay private.</p><input type="file" id="upload-images" accept="image/jpeg,image/png,image/webp" multiple aria-label="Upload images"><div id="upload-progress" class="upload-progress" role="status"></div></div><div class="admin-toolbar"><input class="toolbar-search" id="admin-search" type="search" placeholder="Search image names…" aria-label="Search images" value="${esc(state.search)}"><select id="admin-filter" aria-label="Filter images"><option value="all">All images</option><option value="draft" ${state.filter === "draft" ? "selected" : ""}>Draft images</option><option value="published" ${state.filter === "published" ? "selected" : ""}>Published images</option></select></div><div id="media-list">${mediaList()}</div></section>`
   );
 }
 function mediaList() {
@@ -479,9 +497,9 @@ async function upload(files) {
     try {
       if (
         !["image/jpeg", "image/png", "image/webp"].includes(f.type) ||
-        f.size > 5 * 1024 * 1024
+        f.size > 4 * 1024 * 1024
       )
-        throw Error("Use JPG, PNG or WebP up to 5 MB.");
+        throw Error("Use JPG, PNG or WebP up to 4 MB.");
       const bitmap = await createImageBitmap(f);
       if (bitmap.width * bitmap.height > 40000000) {
         bitmap.close();
@@ -553,10 +571,20 @@ async function editOrder(id) {
     dialog(
       `<div class="eyebrow">Order details</div><h2>${esc(o.id)}</h2><p class="dialog-intro">Received ${esc(date(o.created_at))} · ${pill(o.status)} ${pill(o.payment_status)}</p><div class="order-detail-grid"><div class="detail-box"><h3>Customer</h3><p>${esc(o.customer_name)}</p><p class="contact-value">${esc(o.email)}</p><p>${esc(o.phone)}</p></div><div class="detail-box"><h3>Delivery</h3><p>${esc(o.address)}</p><p>${esc(o.area)}</p>${o.notes ? `<p>${esc(o.notes)}</p>` : ""}</div></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>Quantity</th><th>Line total</th></tr></thead><tbody>${items.map((i) => `<tr><td>${esc(i.name)}<br><small>${esc(i.size)}</small></td><td>${i.quantity}</td><td>${money(i.price * i.quantity)}</td></tr>`).join("")}</tbody></table></div><div class="order-totals"><span>Products: <b>${money(o.subtotal)}</b></span><span>Delivery: <b>${money(o.delivery)}</b></span><span>Total: <b>${money(o.subtotal + o.delivery)}</b></span></div><form id="order-form"><h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:25px;margin-bottom:20px">Keep your customer in the loop.</h3><div class="form-grid"><label>Fulfilment status<select name="status">${[...new Set(allowed)].map((x) => `<option ${o.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><label>Payment record<select name="payment_status"><option value="unpaid" ${o.payment_status === "unpaid" ? "selected" : ""}>Unpaid</option><option value="paid" ${o.payment_status === "paid" ? "selected" : ""}>Paid — manually confirmed</option></select></label><label class="full">Payment reference (required when paid)<input name="payment_reference" maxlength="150" value="${esc(o.payment_reference)}" placeholder="Bank transfer or other verified reference"></label><label>Delivery charge (₦)<input name="delivery" type="number" min="0" max="1000000" step="0.01" value="${o.delivery}"></label><label>Courier / carrier<input name="carrier" maxlength="100" value="${esc(o.carrier)}"></label><label class="full">Courier tracking reference<input name="tracking_reference" maxlength="150" value="${esc(o.tracking_reference)}" placeholder="Required with the carrier before dispatch"></label><label class="full">Customer-visible update<textarea name="note" maxlength="500" placeholder="e.g. Your order has been packed and is ready for dispatch."></textarea></label></div><p class="form-note">Payment is recorded manually; this does not charge a card. Tracking follows these updates and is not live GPS. Paid orders cannot be cancelled here; refunds require a separate process.</p><div class="dialog-actions"><span class="form-note">Move through fulfilment one step at a time.</span><button class="btn green" type="submit">Save order update</button></div></form><h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:24px;margin-top:30px">Order history</h3><div class="order-timeline">${events.map((e) => `<div class="order-event"><b>${esc(e.status)}</b><p>${esc(e.note)}</p><small>${esc(date(e.created_at))}</small></div>`).join("")}</div>`,
     );
+    if (o.payment_provider === "paystack") {
+      const form = $("#order-form");
+      form.elements.payment_status.disabled = true;
+      form.elements.payment_status.options[1].textContent = "Paid via Paystack";
+      form.elements.payment_reference.readOnly = true;
+      form.elements.delivery.readOnly = true;
+      form.querySelector(".form-note").textContent =
+        "Paystack confirms payment for products automatically. Arrange delivery charges separately.";
+    }
     const receiptActions = document.createElement("div");
     receiptActions.className = "receipt-order-actions";
     const canReceipt = o.payment_status === "paid" && !["new", "cancelled"].includes(o.status);
     receiptActions.innerHTML = `<button class="btn outline" type="button" data-generate-receipt="${esc(id)}"${canReceipt ? "" : " disabled"}>Generate / View receipt</button><p class="form-note">Save the confirmed order and full payment first. Set delivery charges before marking paid, and verify the total received in your bank account. Receipts are generated only when you click this button.</p>`;
+    if (o.payment_provider === "paystack") receiptActions.querySelector("p").textContent = "Confirm the order and wait for Paystack to verify payment before issuing a receipt.";
     $("#order-form").before(receiptActions);
     $("#order-form").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -566,6 +594,7 @@ async function editOrder(id) {
           method: "PATCH",
           data: {
             ...fd,
+            payment_status: fd.payment_status || o.payment_status,
             delivery: Number(fd.delivery),
             updated_at: o.updated_at,
           },
@@ -672,9 +701,9 @@ async function uploadProfilePhoto(profile, file, input) {
   try {
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size > 5 * 1024 * 1024
+      file.size > 4 * 1024 * 1024
     )
-      throw Error("Choose a JPG, PNG or WebP file up to 5 MB.");
+      throw Error("Choose a JPG, PNG or WebP file up to 4 MB.");
     const bitmap = await createImageBitmap(file);
     if (bitmap.width * bitmap.height > 40000000) {
       bitmap.close();
@@ -743,5 +772,15 @@ document.addEventListener("click", async (e) => {
   } catch (e) {
     status.textContent = e.message;
     button.disabled = false;
+  }
+});
+
+$("#owner-logout").addEventListener("click", async event => {
+  event.preventDefault();
+  try {
+    await api("/api/logout", { method: "POST" });
+    location.replace("/");
+  } catch (error) {
+    toast(error.message);
   }
 });

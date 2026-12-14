@@ -1,43 +1,6 @@
-# 3PeEs Foods: storefront and administration
+# 3PeEs historical source snapshot
 
-HTML, CSS and JavaScript storefront with a Cloudflare Worker backend, D1 database and R2 image library. The homepage retains the supplied Canva design direction.
-
-## Store owner
-
-Visit `/admin.html` and sign in with the existing Site owner's ChatGPT account. All admin APIs authorize the owner server-side using trusted Sites identity headers. A new account cannot gain admin access from a browser setting or an editable request body. Existing Site visitor access is preserved.
-
-The initial catalogue is empty. Use **Import examples as drafts** to copy the previous 16 illustrative entries into the database. Confirm prices, ingredients, images and stock before publishing. Drafts and archived products are excluded from the storefront. The public shop reads live products from the database; it does not fall back to publishing sample content if loading fails.
-
-Products: create/edit, set stock and price, draft/publish/archive/delete. Products referenced by orders cannot be deleted. Image library: upload JPG/PNG/WebP up to 5 MB, edit alt text, draft/publish and delete. New uploads are private drafts. Used images cannot be deleted; images used by published products cannot be made private.
-
-Orders: customer checkout submits an unpaid request with validated customer details. The server calculates prices, reserves stock transactionally and records order history. Owners can review contact/delivery details, record an offline payment reference, add delivery charges and move orders through received → confirmed → processing → dispatched → delivered. Carrier and tracking reference are required before dispatch. Unpaid cancellations before dispatch restore stock. Paid order cancellations/refunds are not supported by this dashboard. The order view shows the latest 200 orders; catalogue/media list limits are 1,000 each.
-
-Tracking: `/track.html` accepts an order reference and a 256-bit private key. Confirmation links put the key in the URL fragment so it is not sent in the URL to server logs; the tracking page removes the fragment after reading it. Only a hash is stored in the database. Tracking responses exclude customer email, phone and address. Signed-in customers can also see their own recent order statuses. Tracking is based on store updates, not live GPS or an automatic courier integration. No email/SMS notifications are sent.
-
-Paystack InlineJS v2 is integrated for online checkout. Client callbacks are not trusted: the server verifies the transaction reference, NGN amount and customer email before recording payment, and signed charge.success webhooks reconcile payment idempotently. Configure PAYSTACK_PUBLIC_KEY and PAYSTACK_SECRET_KEY as environment bindings; the secret key is server-side only. Set PAYSTACK_WEBHOOK_SECRET to validate the timestamped webhook signature. The public webhook endpoint is /api/payments/paystack/webhook. Quote/contact/newsletter preview forms remain local drafts, as labelled.
-
-## Source and hosting
-
-- `public/`: storefront, dashboard, tracking and local assets.
-- `worker/`: server routing, API, admin authorization and sample import data.
-- `drizzle/0000_store.sql`: immutable initial schema, indexes and stock triggers.
-- `.openai/hosting.json`: Site identity plus `DB` and `BUCKET` logical bindings.
-- `scripts/build.mjs`: dependency-free build; embeds static files in a Worker ESM.
-- `tests/store.test.mjs`: Node 24 SQLite-backed tests of backend behaviour.
-
-Run `npm test`, then `npm run build`. Native Sites deployment provisions D1/R2 and applies migrations. A standalone host must provide equivalent bindings, trusted identity headers and apply the migration before serving requests. Never expose this Worker behind a proxy that permits clients to spoof authenticated identity headers. `python -m http.server` only serves the UI files and does not run this backend.
-
-`worker/auth-config.js` holds the SHA-256 hash of the authorized owner's normalized email. In the downloadable source it is replaced by a configuration placeholder. Set it for your deployment; do not trust arbitrary sign-in claims from your own reverse proxy. The Sites owner account is the sole administrator in this implementation. Staff roles and password recovery are managed outside this dashboard.
-
-## Security and limits
-
-Server-side authorization on each admin operation; same-origin/custom-header CSRF checks; parameterized SQL; bounded payloads; image MIME/signature checks; no SVG uploads; image size limits; limited request frequency; private/no-store API responses; output escaping; CSP and other HTTP headers; optimistic product/order edits; authoritative money calculations in kobo; idempotency keys; transactional order creation and stock rollback; audit records for admin changes. No secrets, API keys or customer records are included in the source archive.
-
-The owner should publish verified business contact details and a formal retention policy, and establish backup, refunds and customer support processes before running the business at scale. Deleting images is irreversible. Keep tracking keys private. Delivery taxes/fees require business confirmation; the order records separate product subtotal and admin-entered delivery.
-
-Tests cover admin/CSRF restrictions, draft import and visibility, stale edits, pricing/stock constraints, idempotency, stock rollback/cancellation, ownership and private tracking, fulfilment transitions, payment-reference validation, and image publishing/deletion protections. Browser-control tools are unavailable in the managed environment, so visual browser QA is unverified.
-
-Deployment archives must include `.openai/hosting.json`, `dist/server/` and the root `drizzle/` directory including `meta/_journal.json`. The production schema was verified after deployment. Published uploads are included in the live gallery; draft uploads are excluded.
+The active storefront and backend are one directory up. Follow the [current setup instructions](../README.md) for Supabase, payment and deployment. This folder retains older design assets, tests and source files for reference. The build script delegates to the active project.
 
 ## Responsive readability update
 

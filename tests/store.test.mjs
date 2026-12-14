@@ -1,97 +1,19 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { DatabaseSync } from "node:sqlite";
-import { createHash, createHmac } from "node:crypto";
-const schema = fs
-  .readdirSync("database")
-  .filter((f) => f.endsWith(".sql"))
-  .sort()
-  .map((f) => fs.readFileSync("database/" + f, "utf8"))
-  .join("\n");
-const sql = new DatabaseSync(":memory:");
-sql.exec(schema);
-function statement(query, args = []) {
-  return {
-    bind(...params) {
-      return statement(query, params);
-    },
-    async first() {
-      return sql.prepare(query).get(...args) || null;
-    },
-    async all() {
-      return { results: sql.prepare(query).all(...args) };
-    },
-    async run() {
-      const result = sql.prepare(query).run(...args);
-      return { meta: { changes: result.changes } };
-    },
-  };
-}
-const DB = {
-  prepare: (query) => statement(query),
-  async batch(stmts) {
-    sql.exec("BEGIN");
-    try {
-      const values = [];
-      for (const s of stmts) values.push(await s.run());
-      sql.exec("COMMIT");
-      return values;
-    } catch (e) {
-      sql.exec("ROLLBACK");
-      throw e;
-    }
-  },
-};
-const objects = new Map(),
-  BUCKET = {
-    async put(k, v) {
-      objects.set(k, new Uint8Array(v));
-    },
-    async get(k) {
-      return objects.has(k) ? { body: objects.get(k) } : null;
-    },
-    async delete(k) {
-      objects.delete(k);
-    },
-  };
-const testHash = createHash("sha256")
-  .update("admin@example.test")
-  .digest("hex");
-let code = fs
-  .readFileSync("backend/api.js", "utf8")
-  .replace(
-    /^import \{ OWNER_EMAIL_HASH \}.+;$/m,
-    'const OWNER_EMAIL_HASH="' + testHash + '";',
-  )
-  .replace(
-    /^import seed .+;$/m,
-    "const seed=" +
-      fs.readFileSync("backend/catalogue-seed.json", "utf8") +
-      ";",
-  );
-code = code.replace(
-  /^import suppliedSamples .+;$/m,
-  "const suppliedSamples=" +
-    fs.readFileSync("backend/supplied-samples.json", "utf8") +
-    ";",
-);
-code = code.replace(/^import catalogueBrief .+;$/m, () => "const catalogueBrief=" + fs.readFileSync("backend/catalogue-brief.json", "utf8") + ";");
-const { api, mediaResponse } = await import(
-  "data:text/javascript;base64," + Buffer.from(code).toString("base64")
-);
-const env = { DB, BUCKET },
+import { PGlite } from "@electric-sql/pglite";
+import { createHmac } from "node:crypto";
+import { localDatabase } from "../tools/local-db.mjs";
+import { api, mediaResponse } from "../backend/api.js";
+import { createHandler } from "../backend/server.js";
+
+const { DB, pg } = await localDatabase();
+const env = { DB, admin: true, userId: "owner" },
   assets = new Set(fs.readdirSync("images").map(name => "/images/" + name));
 function request(
   path,
   { method = "GET", data, auth = "admin", csrf = true, extra = {}, raw } = {},
 ) {
   const headers = { "Content-Type": "application/json", ...extra };
-  if (auth) {
-    headers["oai-authenticated-user-id"] =
-      auth === "admin" ? "owner-user" : "customer-user";
-    headers["oai-authenticated-user-email"] =
-      auth === "admin" ? "admin@example.test" : "customer@example.test";
-  }
   if (method !== "GET" && csrf) {
     headers.Origin = "https://store.test";
     headers["X-3pees-Request"] = "1";
@@ -103,7 +25,10 @@ function request(
   });
 }
 async function call(path, opts = {}, status = 200) {
-  const res = await api(request(path, opts), env, assets);
+  const { auth = "admin" } = opts;
+  const res = await api(request(path, opts), {
+    ...env, admin: auth === "admin", userId: auth,
+  }, assets);
   const b = await res.json();
   assert.equal(res.status, status, JSON.stringify(b));
   return b;
@@ -112,7 +37,7 @@ await call("/api/admin/products", { auth: null }, 401);
 await call("/api/admin/products", { auth: "customer" }, 403);
 await call("/api/admin/import", { method: "POST", data: {}, csrf: false }, 403);
 assert.equal((await call("/api/session", { auth: "customer" })).admin, false);
-assert.equal(sql.prepare("SELECT count(*) AS n FROM products").get().n, 33);
+assert.equal((await DB.prepare("SELECT count(*)::int AS n FROM threepees.products").bind().first()).n, 33);
 const frozenProducts = (await call("/api/products")).products.filter((p) => p.category === 7);
 assert.equal(frozenProducts.length, 5);
 assert(frozenProducts.every((p) => !p.catalogueOnly && p.stock === 5));
@@ -122,7 +47,7 @@ assert(
   ),
 );
 // Exercise the admin import path in an empty fixture as well as the migrated one.
-sql.exec("DELETE FROM products");
+await pg.exec("DELETE FROM threepees.products");
 await call("/api/admin/import", { method: "POST", data: {} });
 assert.equal((await call("/api/products")).products.length, 33);
 let ps = (await call("/api/admin/products")).products;
@@ -245,16 +170,14 @@ await call(
 assert.equal((await call("/api/products")).products[0].stock, 3);
 await call("/api/admin/products/" + p.id, { method: "DELETE" }, 409);
 // Verify a failed multi-line order rolls back both the order and its stock reservations.
-const before = sql
-  .prepare("SELECT stock FROM products WHERE id=?")
-  .get(p.id).stock;
+const before = (await DB.prepare("SELECT stock FROM threepees.products WHERE id=$1").bind(p.id).first()).stock;
 try {
   await DB.batch([
     DB.prepare(
-      "INSERT INTO order_items(id,order_id,product_id,name,size,quantity,price) VALUES(?,?,?,?,?,?,?)",
+      "INSERT INTO threepees.order_items(id,order_id,product_id,name,size,quantity,price) VALUES($1,$2,$3,$4,$5,$6,$7)",
     ).bind(crypto.randomUUID(), order.id, p.id, "Rice", "1kg", 1, 360000),
     DB.prepare(
-      "INSERT INTO order_items(id,order_id,product_id,name,size,quantity,price) VALUES(?,?,?,?,?,?,?)",
+      "INSERT INTO threepees.order_items(id,order_id,product_id,name,size,quantity,price) VALUES($1,$2,$3,$4,$5,$6,$7)",
     ).bind(crypto.randomUUID(), order.id, p.id, "Rice", "1kg", 20, 360000),
   ]);
   assert.fail("batch should fail");
@@ -262,7 +185,7 @@ try {
   assert(String(e).includes("insufficient_stock"));
 }
 assert.equal(
-  sql.prepare("SELECT stock FROM products WHERE id=?").get(p.id).stock,
+  (await DB.prepare("SELECT stock FROM threepees.products WHERE id=$1").bind(p.id).first()).stock,
   before,
 );
 const png = new Uint8Array(40);
@@ -280,7 +203,7 @@ assert.equal(
   (
     await mediaResponse(
       request("/media/" + media.id, { auth: "customer" }),
-      env,
+      { ...env, admin: false },
       media.id,
     )
   ).status,
@@ -384,9 +307,7 @@ console.log(
   "PASS: owner-only access; CSRF; draft import/publication; optimistic edits; authoritative pricing; stock reservations and transactional rollback; idempotency; cancellation/restock; private tracking; order ownership; fulfilment transitions; payment reference validation; image visibility and deletion protections; invalid upload rejection.",
 );
 
-const beforeImport = sql
-  .prepare("SELECT name,price,stock,status FROM products WHERE id=?")
-  .get(p.id);
+const beforeImport = (await DB.prepare("SELECT name,price,stock,status FROM threepees.products WHERE id=$1").bind(p.id).first());
 await call(
   "/api/admin/import-supplied",
   { method: "POST", auth: "customer", data: {} },
@@ -399,9 +320,7 @@ const added = await call("/api/admin/import-supplied", {
 assert.equal(added.inserted + added.existing, 33);
 assert.equal(added.inserted, 0);
 assert.deepEqual(
-  sql
-    .prepare("SELECT name,price,stock,status FROM products WHERE id=?")
-    .get(p.id),
+  (await DB.prepare("SELECT name,price,stock,status FROM threepees.products WHERE id=$1").bind(p.id).first()),
   beforeImport,
 );
 const repeat = await call("/api/admin/import-supplied", {
@@ -410,7 +329,7 @@ const repeat = await call("/api/admin/import-supplied", {
 });
 assert.equal(repeat.inserted, 0);
 assert.equal(
-  sql.prepare("SELECT status FROM products WHERE id='zobo-leaves-150g'").get()
+  (await DB.prepare("SELECT status FROM threepees.products WHERE id='zobo-leaves-150g'").bind().first())
     .status,
   "draft",
 );
@@ -435,7 +354,7 @@ let profileImages = (await call("/api/range-images", { auth: null })).images;
 assert.equal(profileImages.length, 1);
 assert.equal(profileImages[0].profile_id, "dates");
 assert.equal(
-  sql.prepare("SELECT status FROM products WHERE id='whole-dates-250g'").get().status,
+  (await DB.prepare("SELECT status FROM threepees.products WHERE id='whole-dates-250g'").bind().first()).status,
   "draft",
 );
 await call(
@@ -449,26 +368,41 @@ assert.equal(
   (await call("/api/range-images", { auth: null })).images.length,
   0,
 );
-assert(sql.prepare("SELECT id FROM media WHERE id=?").get(media.id));
+assert((await DB.prepare("SELECT id FROM threepees.media WHERE id=$1").bind(media.id).first()));
 console.log(
   "PASS: profile-photo authorization, public visibility, independent product drafts, image-use protections and non-destructive removal.",
 );
 
 // Reference checkout, isolated database and simulated gateway. No network or real charges.
-Object.assign(env, {PAYSTACK_PUBLIC_KEY: "pk_test_fixture", PAYSTACK_SECRET_KEY: "sk_test_fixture"});
+env.PAYSTACK_SECRET_KEY = "sk_test_fixture_only";
+assert.equal((await call("/api/products")).onlinePayment, true);
 const gatewayOrder = await call("/api/orders", {
   method: "POST", auth: "customer", data: {...orderData, items: [{id:p.id,quantity:1,price:3600}]},
   extra: {"Idempotency-Key":crypto.randomUUID()}
 }, 201);
 const start = () => call("/api/payments/paystack/initialize", {method:"POST",auth:"customer",data:{id:gatewayOrder.id}});
-const charge = await start();
-assert.equal(charge.amount, 360000);
-assert.equal(charge.public_key, env.PAYSTACK_PUBLIC_KEY);
-assert.equal((await start()).reference, charge.reference);
-const details = {status:"success", reference:charge.reference, currency:"NGN",amount:charge.amount,customer:{email:charge.email}};
-const verifyPath = "/api/payments/paystack/verify?reference=" + charge.reference;
 const nativeFetch = globalThis.fetch;
 try {
+  await call("/api/payments/paystack/initialize", {method:"POST",auth:"stranger",data:{id:gatewayOrder.id}}, 404);
+  globalThis.fetch = async () => Response.json({status:false}, {status:503});
+  await call("/api/payments/paystack/initialize", {method:"POST",auth:"customer",data:{id:gatewayOrder.id}}, 502);
+  let initialized;
+  globalThis.fetch = async (url, opts) => {
+    assert.equal(url, "https://api.paystack.co/transaction/initialize");
+    initialized = JSON.parse(opts.body);
+    return Response.json({status:true,data:{reference:initialized.reference,authorization_url:"https://checkout.paystack.com/test"}});
+  };
+  const charge = await start();
+  assert.equal(initialized.amount, 360000);
+  assert.equal(initialized.currency, "NGN");
+  assert.equal(initialized.callback_url, "https://store.test/track.html");
+  assert.equal(initialized.email, orderData.email);
+  assert.equal(charge.authorization_url, "https://checkout.paystack.com/test");
+  assert.equal((await start()).reference, charge.reference);
+  const details = {status:"success", reference:charge.reference, currency:"NGN",amount:initialized.amount,customer:{email:initialized.email}};
+  const verifyPath = "/api/payments/paystack/verify?reference=" + charge.reference;
+  await call(verifyPath, {auth:"stranger"}, 404);
+  await call("/api/payments/paystack/webhook",{method:"POST",auth:null,csrf:false,raw:"{}"},401);
   globalThis.fetch = async () => Response.json({status:true,data:{...details,amount:1}});
   await call(verifyPath,{auth:"customer"},409);
   const body = JSON.stringify({event:"charge.success",data:details});
@@ -480,7 +414,7 @@ try {
   assert.equal((await call(verifyPath,{auth:"customer"})).paid,true);
   await webhook(200);
   await webhook(200);
-  assert.equal(sql.prepare("SELECT count(*) AS n FROM order_events WHERE id=?").get("paid:"+gatewayOrder.id).n,1);
+  assert.equal((await DB.prepare("SELECT count(*)::int AS n FROM threepees.order_events WHERE id=$1").bind("paid:"+gatewayOrder.id).first()).n,1);
 } finally { globalThis.fetch = nativeFetch; }
 console.log("PASS: Parboiled Rice checkout, kobo amount, retry reference, verification and webhook reconciliation.");
 
@@ -522,3 +456,137 @@ await call("/api/admin/products", {
 });
 assert(!(await call("/api/products")).products.some((item) => item.id === custom.id));
 console.log("PASS: a newly created product stays hidden as a draft, can be sold when published, and disappears when archived.");
+
+// Exercise the same cookie and Supabase Auth boundary as the deployed function.
+const production = createHandler({
+  SUPABASE_URL: "https://example.supabase.co",
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture_only",
+  SUPABASE_ADMIN_USER_ID: "owner-id",
+}, DB);
+const forged = { "oai-authenticated-user-id": "owner-id", "oai-authenticated-user-email": "admin@example.test" };
+assert.equal((await production(request("/api/admin/products", {extra:forged}))).status, 403);
+const guest = await production(request("/api/products"));
+assert.equal((await guest.json()).onlinePayment, false);
+assert.match(guest.headers.get("set-cookie"), /HttpOnly; SameSite=Lax; Secure/);
+const login = () => production(request("/api/login", {
+  method:"POST", data:{email:"owner@example.test",password:"fixture"},
+}));
+try {
+  globalThis.fetch = async () => Response.json({access_token:"other",user:{id:"other-id"}});
+  assert.equal((await login()).status, 401);
+  globalThis.fetch = async () => Response.json({access_token:"owner-token",expires_in:3600,user:{id:"owner-id"}});
+  const authenticated = await login();
+  assert.equal(authenticated.status, 200);
+  const cookie = authenticated.headers.get("set-cookie").split(";")[0];
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, "https://example.supabase.co/auth/v1/user");
+    assert.equal(options.headers.Authorization, "Bearer owner-token");
+    return Response.json({id:"owner-id"});
+  };
+  assert.equal((await production(request("/api/admin/products", {extra:{cookie}}))).status, 200);
+  globalThis.fetch = async () => Response.json({}, {status:401});
+  assert.equal((await production(request("/api/admin/products", {extra:{cookie}}))).status, 403);
+} finally { globalThis.fetch = nativeFetch; }
+console.log("PASS: guest cookie, forged identity rejection and verified Supabase owner access.");
+
+const retryOrder = await call("/api/orders", {
+  method: "POST", auth: "customer", data: {...orderData,items:[{id:p.id,quantity:1,price:3600}]},
+  extra: {"Idempotency-Key":crypto.randomUUID()}
+}, 201);
+const retry = () => call("/api/payments/paystack/initialize", {method:"POST",auth:"customer",data:{id:retryOrder.id}});
+try {
+  globalThis.fetch = async (_, options) => Response.json({status:true,data:{
+    reference:JSON.parse(options.body).reference,authorization_url:"https://checkout.paystack.com/test"
+  }});
+  const first = await retry();
+  const initialize = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({status:true,data:{reference:first.reference,status:"failed"}});
+  assert.equal((await call("/api/payments/paystack/verify?reference="+first.reference,{auth:"customer"})).paid,false);
+  globalThis.fetch = initialize;
+  const second = await retry();
+  assert.notEqual(second.reference, first.reference);
+  const notify = async (amount) => {
+    const raw = JSON.stringify({event:"charge.success",data:{
+      reference:second.reference,status:"success",currency:"NGN",amount,customer:{email:orderData.email},
+    }});
+    const signature = createHmac("sha512",env.PAYSTACK_SECRET_KEY).update(raw).digest("hex");
+    await call("/api/payments/paystack/webhook",{method:"POST",auth:null,csrf:false,raw,extra:{"x-paystack-signature":signature}});
+  };
+  const getRetryOrder = async () => (await call("/api/admin/orders/"+retryOrder.id)).order;
+  await notify(1);
+  assert.equal((await getRetryOrder()).payment_status,"unpaid");
+  await notify(360000);
+  assert.equal((await getRetryOrder()).payment_status,"paid");
+  await call("/api/admin/orders/"+retryOrder.id,{method:"PATCH",data:{...await getRetryOrder(),status:"confirmed"}});
+  const issue = () => call("/api/admin/orders/"+retryOrder.id+"/receipt",{method:"POST",data:{}});
+  const {receipt} = await issue();
+  assert.equal(receipt.payment_reference, second.reference);
+  assert.equal(receipt.total, 3600);
+  assert.deepEqual((await issue()).receipt,receipt);
+} finally { globalThis.fetch = nativeFetch; }
+console.log("PASS: failed payment retry, signed webhook before redirect, wrong amount rejection and stable receipt.");
+
+await pg.close();
+
+const setup = fs.readFileSync("database/0000_store.sql", "utf8").replaceAll("\r\n", "\n");
+assert.equal(setup, fs.readFileSync("supabase/setup.sql", "utf8").replaceAll("\r\n", "\n"),
+  "Keep both Supabase SQL Editor entry points identical");
+assert.doesNotMatch(setup, /\bPRAGMA\b|RAISE\(ABORT/i);
+for (const file of fs.readdirSync("supabase/migrations").filter(name => name.endsWith(".sql"))) {
+  const migration = fs.readFileSync("supabase/migrations/" + file, "utf8").replaceAll("\r\n", "\n").trim();
+  assert(setup.includes(migration), "Update supabase/setup.sql to include " + file);
+}
+const fresh = new PGlite();
+try {
+  const optional = fs.readdirSync("database").filter(f => /^000[1-6]_.*\.sql$/.test(f))
+    .sort().map(f => fs.readFileSync("database/" + f, "utf8"));
+  assert.equal(optional.length, 6);
+  const missing = await fresh.exec(optional[0]);
+  assert.match(missing.at(-1).rows[0].status, /0000_store/);
+  const result = await fresh.exec(setup);
+  assert.deepEqual(result.at(-1).rows, [{ products: 33, units: 165 }]);
+  const categories = await fresh.query(
+    "SELECT id,name,display_order FROM threepees.product_categories ORDER BY id",
+  );
+  assert.equal(categories.rows.length, 8);
+  assert.deepEqual(categories.rows[0], {
+    id: 0,
+    name: "Rice & Staples",
+    display_order: 0,
+  });
+  const columns = await fresh.query(
+    "SELECT column_name,data_type FROM information_schema.columns WHERE table_schema='threepees' AND table_name='products' AND column_name IN ('category','created_at') ORDER BY column_name",
+  );
+  assert.deepEqual(columns.rows, [
+    { column_name: "category", data_type: "smallint" },
+    { column_name: "created_at", data_type: "timestamp with time zone" },
+  ]);
+  assert.equal(
+    (await fresh.query(
+      "SELECT relrowsecurity FROM pg_class WHERE oid='threepees.product_categories'::regclass",
+    )).rows[0].relrowsecurity,
+    true,
+  );
+  await fresh.exec("UPDATE threepees.products SET stock=2 WHERE id='parboiled-rice-1kg'");
+  // Simulate a missing mapping in this isolated test database, then run all files twice.
+  await fresh.exec("DROP TABLE threepees.range_images");
+  for (let run = 0; run < 2; run++) {
+    for (const script of optional) await fresh.exec(script);
+  }
+  const imageCheck = await fresh.query(`
+    SELECT c.relrowsecurity AS protected, to_regclass('public.range_images') IS NULL AS private_only
+    FROM pg_class c JOIN pg_constraint fk ON fk.conrelid = c.oid
+    WHERE c.oid = 'threepees.range_images'::regclass
+      AND fk.confrelid = 'threepees.media'::regclass AND fk.contype = 'f'
+  `);
+  assert.deepEqual(imageCheck.rows, [{ protected: true, private_only: true }]);
+  const rerun = await fresh.exec(setup);
+  assert.deepEqual(rerun.at(-1).rows, [{ products: 33, units: 162 }]);
+  assert.equal(
+    (await fresh.query("SELECT count(*)::int AS n FROM threepees.product_categories")).rows[0].n,
+    8,
+  );
+} finally {
+  await fresh.close();
+}
+console.log("PASS: Supabase setup, missing media guidance, image mapping repair and repeat scripts preserve inventory.");

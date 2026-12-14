@@ -995,7 +995,7 @@ function product() {
         <div class="purchase ${canPurchase ? "" : "pending-purchase"}">
           ${`<div class="quantity-picker"><span class="quantity-label">${quantityLabel}</span><div class="quantity"><button type="button" data-detail-qty="-1" aria-label="Decrease quantity"${canPurchase ? "" : " disabled"}>−</button><span id="detail-quantity" data-max="${Math.min(20, p.stock)}">1</span><button type="button" data-detail-qty="1" aria-label="Increase quantity"${canPurchase ? "" : " disabled"}>+</button></div></div>`}
           <button class="btn add-to-basket" type="button" id="detail-add" data-id="${esc(p.id)}"${canPurchase ? "" : " disabled"}>${icon.bag} Add to Basket</button>
-          <p class="${canPurchase ? 'secure-payment-note' : 'pending-note'}">${canPurchase ? frozen ? "Sold per full pack. Pay by bank transfer; the store confirms payment and delivery." : "Pay by bank transfer. Payment is confirmed by the store." : availability}</p>
+          <p class="${canPurchase ? 'secure-payment-note' : 'pending-note'}">${canPurchase ? frozen ? "Sold per full pack. Choose payment at checkout." : "Payment options are shown at checkout." : availability}</p>
         </div>
         <div class="detail-outlets">
           <span>${frozen ? "For business orders" : "Prefer another way to shop?"}</span>
@@ -1049,21 +1049,32 @@ function renderCart() {
     )
     .join(
       "",
-    )}<div style="margin-top:25px"><a href="shop.html" class="text-link">Keep exploring</a></div></div><aside class="summary-box"><h3>Your order subtotal</h3><div class="summary-row"><span>Subtotal (${cartCount()} items)</span><span>${money(subtotal())}</span></div><div class="summary-row"><span>Delivery</span><span>To be confirmed</span></div><div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><a class="btn" href="checkout.html">Review checkout</a><p style="font-size:.875rem;margin-top:20px">An order request reserves available stock. Delivery charges are confirmed by the store. Bank transfers are checked and confirmed by the store.</p></aside>`;
+    )}<div style="margin-top:25px"><a href="shop.html" class="text-link">Keep exploring</a></div></div><aside class="summary-box"><h3>Your order subtotal</h3><div class="summary-row"><span>Subtotal (${cartCount()} items)</span><span>${money(subtotal())}</span></div><div class="summary-row"><span>Delivery</span><span>To be confirmed</span></div><div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><a class="btn" href="checkout.html">Review checkout</a><p style="font-size:.875rem;margin-top:20px">An order request reserves available stock. Delivery charges are confirmed by the store. Choose your payment method at checkout.</p></aside>`;
 }
 function bankTransferDetails(orderId = "", amount) {
   return `<section class="bank-transfer-details" aria-label="Bank transfer details"><h3>Pay by bank transfer</h3><dl><div><dt>Bank</dt><dd>GTBank</dd></div><div><dt>Account name</dt><dd>Three Pees Foods</dd></div><div><dt>Account number</dt><dd><strong>0614077088</strong></dd></div>${Number.isFinite(amount) ? `<div><dt>Product subtotal</dt><dd>${money(amount)}</dd></div>` : ""}</dl><button class="btn outline" type="button" data-copy-bank>Copy account number</button><span class="bank-copy-status" role="status"></span><p>${orderId ? `Use <strong>${esc(orderId)}</strong> as your transfer narration. Keep your bank transfer reference for verification.` : "Submit your order first to receive a reference for your transfer."}</p><p class="form-note">Transfers are confirmed manually. Submitting an order does not confirm payment.</p></section>`;
+}
+function checkoutIntro() {
+  return globalThis.STORE_ONLINE_PAYMENT
+    ? "Pay online with Paystack or choose bank transfer. We’ll confirm delivery charges separately."
+    : "Place your order to get bank transfer instructions. We’ll confirm payment and delivery with you.";
+}
+function paymentOptions() {
+  return `<label class="full">Payment method<select name="payment_provider" required>
+    ${globalThis.STORE_ONLINE_PAYMENT ? '<option value="paystack">Pay online with Paystack</option>' : ""}
+    <option value="bank_transfer">Bank transfer · manual confirmation</option>
+  </select></label>`;
 }
 function checkout() {
   return (
     intro(
       "Secure checkout",
       "Nearly at your table.",
-      "Place your order, then pay by bank transfer or wait for the store to contact you. Payment is confirmed manually.",
+      checkoutIntro(),
     ) +
     `<section class="wrap cart-layout">${
       cartCount()
-        ? `<form class="form-card" id="checkout-form"><h3>Delivery details</h3><div class="form-grid"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Phone number<input type="tel" name="phone" required pattern="[+0-9 ()-]{7,20}" maxlength="20" autocomplete="tel"></label><label>Delivery area<select name="area" required><option value="">Select a Lagos area</option><option>Ikeja</option><option>Lekki</option><option>Victoria Island</option><option>Yaba</option><option>Surulere</option><option>Other Lagos area</option></select></label><label class="full">Street address<input name="address" required maxlength="250" autocomplete="street-address"></label><label class="full">Delivery notes (optional)<textarea name="notes" maxlength="500"></textarea></label></div><label class="order-consent"><input type="checkbox" required><span>I understand my order and any bank transfer await confirmation by the store. Delivery charges are confirmed separately. I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label><p class="form-note">Your details are sent securely to the store to manage this order. Do not enter card details.</p><button class="btn" type="submit">Submit order request</button><div id="checkout-status" role="status"></div></form><aside class="summary-box"><h3>Your basket</h3>${products
+        ? `<form class="form-card" id="checkout-form"><h3>Delivery details</h3><div class="form-grid"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Phone number<input type="tel" name="phone" required pattern="[+0-9 \\(\\)\\-]{7,20}" maxlength="20" autocomplete="tel"></label><label>Delivery area<select name="area" required><option value="">Select a Lagos area</option><option>Ikeja</option><option>Lekki</option><option>Victoria Island</option><option>Yaba</option><option>Surulere</option><option>Other Lagos area</option></select></label><label class="full">Street address<input name="address" required maxlength="250" autocomplete="street-address"></label><label class="full">Delivery notes (optional)<textarea name="notes" maxlength="500"></textarea></label>${paymentOptions()}</div><label class="order-consent"><input type="checkbox" required><span>I understand that delivery charges are confirmed separately. I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label><p class="form-note">Your details are sent securely to the store to manage this order. Do not enter card details.</p><button class="btn" type="submit" ${globalThis.STORE_USING_FALLBACK ? "disabled" : ""}>Place order</button><div id="checkout-status" role="status">${globalThis.STORE_USING_FALLBACK ? inventoryNotice() : ""}</div></form><aside class="summary-box"><h3>Your basket</h3>${products
             .filter((p) => cart[p.id])
             .map(
               (p) =>
@@ -1071,7 +1082,7 @@ function checkout() {
             )
             .join(
               "",
-            )}<div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><p style="font-size:.875rem">Delivery is not included in this subtotal. Wait for the store to confirm delivery charges before paying the full order total.</p>${bankTransferDetails()}<a href="cart.html" class="text-link" style="display:inline-block;margin-top:25px">Edit basket</a></aside>`
+            )}<div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><p style="font-size:.875rem">Delivery is arranged separately. Place your order to see payment instructions.</p><a href="cart.html" class="text-link" style="display:inline-block;margin-top:25px">Edit basket</a></aside>`
         : '<div class="empty full"><h2>Your basket is empty.</h2><p>Add your favourites to place an order request.</p><a class="btn" href="shop.html">Shop products</a></div>'
     }</section>`
   );
@@ -1278,7 +1289,7 @@ const policies = {
   delivery: [
     "Delivery & returns",
     "Before a real order is placed.",
-    "The store confirms delivery coverage and charges separately. When online payment is available, Bank transfers are verified manually by the store. An unpaid order request reserves available stock while the store confirms payment and delivery.",
+    "The store confirms delivery coverage and charges separately. Paystack handles online payments when available. We check bank transfers manually. An unpaid order request reserves available stock while the store confirms payment and delivery.",
     "Perishable and frozen products",
     "Storage instructions, cold-chain requirements, use-by dates and handling guidance must be confirmed by the business before purchase.",
     "Returns & support",
@@ -1287,7 +1298,7 @@ const policies = {
   privacy: [
     "Privacy policy",
     "Your order and your privacy.",
-    "Your basket stores product IDs and quantities in your browser. When you place an order, the store securely stores your name, email, phone, delivery address, items and order history to manage fulfilment. Bank transfers are made through your banking app. The store records a payment reference after checking receipt of funds; this website does not collect card or bank login details. Contact messages open in WhatsApp and are sent only when you choose to send them.",
+    "Your basket stores product IDs and quantities in your browser. When you place an order, the store securely stores your name, email, phone, delivery address, items and order history to manage fulfilment. For online payment, Paystack receives your email, order amount and payment reference. Bank transfers are made through your banking app. The store records a payment reference after checking receipt of funds; this website does not collect card or bank login details. Contact messages open in WhatsApp and are sent only when you choose to send them.",
     "Images & fonts",
     "Google Fonts loads the website typography. Food photographs are served with the site; the original imagery comes from the supplied reference and Unsplash. No analytics or advertising trackers have been added.",
     "Order tracking and retention",
@@ -1296,7 +1307,7 @@ const policies = {
   terms: [
     "Terms of use",
     "Order requests.",
-    "Published products are managed by the store. Placing an order creates an order record and reserves available stock. Payment is by bank transfer to Three Pees Foods at GTBank. The store manually confirms payment, delivery charges and fulfilment, and issues receipts after verification. This website does not collect or store card details.",
+    "Published products are managed by the store. Placing an order creates an order record and reserves available stock. Pay by bank transfer to Three Pees Foods at GTBank or online via Paystack when available. We confirm bank transfers manually and arrange delivery separately. This website does not collect or store card details.",
     "Product information",
     "Read the actual product packaging and obtain verified ingredient and allergen information before consuming any product. Illustrative photographs may differ from final packaging.",
     "Order enquiries",
@@ -1648,12 +1659,18 @@ document.addEventListener("submit", async (e) => {
       ? "track.html#" +
         new URLSearchParams({ id: result.id, key: result.token }).toString()
       : "track.html?order=" + encodeURIComponent(result.id);
-    form.innerHTML =
-      '<div class="order-confirmation"><div class="eyebrow">Order request received</div><h3>Thank you. We have your order.</h3><p>Reference: <b>' +
-      esc(result.id) +
-      '</b></p><p>Your order is awaiting manual confirmation. If you transfer now, pay only the product subtotal; delivery is confirmed separately. We will verify the transfer and issue your receipt.</p>' + bankTransferDetails(result.id, result.subtotal) + '<a class="btn green" href="' +
-      esc(href) +
-      '">Track your order</a><p class="form-note">Save your tracking link. Its private key gives access to your order’s status.</p></div>';
+    const nextStep = result.onlinePayment
+      ? `<p>Pay the product subtotal now. We’ll arrange delivery separately.</p>
+         <button class="btn green" type="button" data-pay-order="${esc(result.id)}">Pay ${money(result.subtotal)} with Paystack</button>
+         <p role="status"></p>`
+      : bankTransferDetails(result.id, result.subtotal);
+    form.innerHTML = `<div class="order-confirmation">
+      <div class="eyebrow">Order received</div><h3>Thank you. We have your order.</h3>
+      <p>Reference <b>${esc(result.id)}</b></p>${nextStep}
+      <a class="btn outline" href="${esc(href)}">Track your order</a>
+      <p class="form-note">Save your private tracking link to check payment and delivery.</p></div>`;
+    $(".summary-box a[href='cart.html']")?.remove();
+    form.scrollIntoView({ block: "start" });
   } catch (error) {
     status.className = "form-error";
     status.textContent = error.message;
@@ -1782,6 +1799,8 @@ document.addEventListener("click", (e) => {
 });
 
 globalThis.addEventListener("store-data-ready", () => {
+  if (page === "checkout" && globalThis.STORE_USING_FALLBACK && $("#checkout-status"))
+    $("#checkout-status").textContent = "Checkout is unavailable. Please refresh to try again.";
   const liveProducts = globalThis.STORE_PRODUCTS;
   if (!globalThis.STORE_USING_FALLBACK && Array.isArray(liveProducts) && liveProducts.length) {
     products = liveProducts;
@@ -1804,7 +1823,13 @@ globalThis.addEventListener("store-data-ready", () => {
     } else if (page === "checkout") {
       const introCopy = $("#main .page-intro > p");
       if (introCopy)
-        introCopy.textContent = "Place your order, then pay by bank transfer or wait for the store to contact you. Payment is confirmed manually.";
+        introCopy.textContent = checkoutIntro();
+      const form = $("#checkout-form");
+      if (form?.elements.payment_provider) {
+        form.elements.payment_provider.closest("label").outerHTML = paymentOptions();
+        form.querySelector('[type="submit"]').disabled = false;
+        $("#checkout-status").textContent = "";
+      }
       const oldSummary = $("#main .summary-box");
       if (oldSummary) {
         const freshCheckout = document.createElement("div");

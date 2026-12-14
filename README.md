@@ -1,117 +1,64 @@
-# 3PeEs Foods — Storefront & Administration
+# 3PeEs Foods
 
-All HTML pages are at the top level, with styles, browser scripts, images, and backend code in organized folders:
+The storefront uses a Node.js API with Supabase PostgreSQL, Supabase Auth for the store owner, and Paystack hosted checkout. Bank transfer remains available. The active project is this directory. The nested `3pees/` folder is an older source snapshot.
 
-```text
-3pees/
-├── index.html                 Homepage
-├── shop.html                  Product catalogue
-├── product.html               Product details
-├── our-products.html          Product learning hub
-├── learn-product.html         Product profile
-├── cart.html / checkout.html  Basket and checkout
-├── admin.html                 Store administration
-├── track.html                 Order tracking
-├── about.html, contact.html, recipes.html, ...
-├── css/
-│   ├── styles.css             Website styling
-│   ├── admin.css              Admin and tracking styling
-│   └── responsive.css         Mobile/tablet responsive layouts
-├── js/
-│   ├── app.js                 Storefront content and client interactions
-│   ├── store-data.js          API product loader
-│   ├── product-range.js       Sample product guidance profiles
-│   ├── admin.js               Admin dashboard management
-│   ├── tracking.js            Customer order tracking
-│   └── responsive.js          Navigation accessibility
-├── images/                    Logo, product photography, and placeholders
-├── backend/                   Cloudflare Worker routing and database logic
-├── database/                  SQL migrations and schema
-├── tools/
-│   ├── dev.mjs                Zero-dependency local dev server (SQLite)
-│   └── build.mjs              Worker bundler
-├── tests/                     Backend unit tests
-└── package.json               Scripts (start, dev, build, test)
-```
+## Run locally
 
-## Running the Application Locally
-
-Start the local server with Node.js (v20+):
-
-```sh
-npm start
-```
-
-This launches the full application at **http://localhost:3000**:
-- **Storefront:** http://localhost:3000/
-- **Shop:** http://localhost:3000/shop.html
-- **Admin Portal:** http://localhost:3000/admin.html (auto-authenticated in local dev)
-- **Order Tracking:** http://localhost:3000/track.html
-
-The server automatically initializes SQLite in `.data/store.db`, seeds sample catalogue items, and provides local media storage.
-
-### Paystack checkout
-
-The checkout sends the product subtotal to Paystack in NGN. The secret key is read only by the backend.
-
-For local testing, configure matching Paystack test keys before starting the server:
+Use Node.js 22.13+ or 24 LTS. From the project root, run the following commands in PowerShell.
 
 ```powershell
-$env:PAYSTACK_PUBLIC_KEY = "pk_test_..."
-$env:PAYSTACK_SECRET_KEY = "sk_test_..."
+npm ci
+Copy-Item .env.example .env
 npm start
 ```
 
-## Cloudflare deployment
+Skip the copy if you already have an `.env` file. Visit [the shop](http://localhost:3000/shop.html), [checkout](http://localhost:3000/checkout.html), [tracking](http://localhost:3000/track.html) or [admin](http://localhost:3000/admin.html).
 
-The Cloudflare Worker serves the storefront through Cloudflare Static Assets and sends `/api/*` requests through the D1-backed backend. The production D1 database is `threepees-store`; the migrations in `database/` seed the catalogue and track future schema changes.
+With the Supabase settings blank, the loopback-only development server uses embedded PostgreSQL in `.data/postgres`. It applies the migrations on startup and grants local admin access. A deployed function never enables local admin or falls back to a local database.
 
-Install the locked dependencies and deploy from the project root:
+## Connect a new Supabase project
 
-```sh
-npm ci
-npm run deploy
+1. In the intended account, create a separate project for 3PeEs. Open the [Supabase dashboard](https://supabase.com/dashboard) and select the project.
+2. In Supabase SQL Editor, start a new query, paste the entire [database/0000_store.sql](database/0000_store.sql) file and click **Run**. This script includes all PostgreSQL migrations. [supabase/setup.sql](supabase/setup.sql) is an identical copy. Stop after this step. Files 0001 through 0006 are optional. The first can repair the product image mapping, and the others only check existing data and tables. In the Supabase Table Editor, select the `threepees` schema to see the store tables.
+3. Check the initial catalogue with the query below. Expect 33 products and 165 units. Review stock before taking orders. These are initial quantities. Historical orders, uploaded media and inventory changes from another system require a separate import.
+4. In Authentication → Users, create or invite the store owner. Set a password, confirm the email and copy the user UUID. Only this UUID can access administration.
+5. Fill the server environment variables below and restart the server. Use the same variables on the hosting provider. Keep database credentials and payment keys out of HTML, client scripts, repositories and chat.
+
+```sql
+select count(*) as products, sum(stock) as units
+from threepees.products
+where status = 'published';
 ```
 
-Apply future schema changes from the project root:
+| Variable | Value |
+| --- | --- |
+| `SUPABASE_DB_URL` | PostgreSQL connection URI from Connect → Transaction pooler, port 6543. Replace the password placeholder with the URL-encoded database password. Use the database owner that ran the migration. |
+| `SUPABASE_URL` | Project URL from the project settings, without a trailing slash |
+| `SUPABASE_PUBLISHABLE_KEY` | Publishable key from API Keys |
+| `SUPABASE_ADMIN_USER_ID` | Confirmed owner's Supabase Auth user UUID |
+| `SITE_URL` | Exact public HTTPS origin for the store. Local default is `http://localhost:3000`. |
+| `PAYSTACK_SECRET_KEY` | Paystack test secret for testing. Leave blank for bank transfers only. |
 
-```sh
-npx wrangler d1 migrations apply threepees-store --remote
-```
+Tables are grouped in the private `threepees` schema with row-level security. `product_categories` is the category lookup for products; orders own their item and event history; payment attempts and receipts are stored separately; `range_images` references uploaded media. Product and order timestamps use PostgreSQL `timestamptz`. Do not add this schema to the public Data API. The server stores uploaded image bytes with their metadata in PostgreSQL. JPG, PNG and WebP uploads are limited to 4 MB. Only published media is public.
 
-For payment setup, add these secrets to the deployed Worker:
+## Payment and hosting
 
-```sh
-wrangler secret put PAYSTACK_PUBLIC_KEY
-wrangler secret put PAYSTACK_SECRET_KEY
-```
+1. Deploy the **repository root** to Vercel using the Other preset, `npm run build` and `dist/site` as the static output. Include the `api/` functions. Uploading only the generated static folder leaves checkout disconnected.
+2. Set `SITE_URL` to the storefront origin and use that same origin for checkout and return visits. Set `PAYSTACK_SECRET_KEY` to the test secret from [Paystack API Keys & Webhooks](https://dashboard.paystack.com/#/settings/developers). Redeploy after changing the environment.
+3. In Paystack's test webhook field, enter `https://YOUR-STORE-DOMAIN/api/payments/paystack/webhook`, replacing the host. Allow public POST requests to this endpoint. The server checks the raw request signature using the Paystack secret. If your account uses a separate timestamped signing secret, set `PAYSTACK_WEBHOOK_SECRET` for that signature format. Each transaction sets its own callback to `SITE_URL/track.html`.
+4. Check `/api/products` for 33 products and `onlinePayment: true`. Place a test order, choose Paystack and click the payment button after placing the order. The server generates a link for that order using its stored subtotal in NGN kobo. No static payment link or browser API key is needed.
+5. Confirm the return page shows paid and the admin dashboard has one payment event. Also try bank transfer and confirm it stays unpaid until the owner records the transfer reference. Verify the displayed GTBank details with the owner before launch.
+6. For live checkout, configure the live webhook and secret in production after test checkout passes. Keep live keys out of development and previews.
 
-Configure the Paystack dashboard webhook to call `https://your-domain.example/api/payments/paystack/webhook`. The endpoint must be reachable by Paystack without a visitor login. Set PAYSTACK_WEBHOOK_SECRET when using Paystack’s timestamped signing header. Checkout uses InlineJS v2 with the public key and a server-issued order reference. Never add a Paystack secret key to browser JavaScript or commit it to this repository.
+Paystack covers the products only. Delivery is arranged separately. The server checks amount, currency, reference and customer email before confirming payment. A signed webhook can confirm payment if the browser closes. Check the order timeline for payments received after cancellation or duplicate charges. Refunds must be handled in Paystack.
 
-Image uploads and the admin media library require an R2 bucket binding named `BUCKET`. Enable R2 for the Cloudflare account, create the `threepees-media` bucket, and add the binding before deploying to enable those features. Existing product photography is served as static assets and does not require R2.
+Customers can reopen recent orders in the same browser for 30 days using an HttpOnly cookie. The private tracking link also works on another device. Bank transfers require owner confirmation in `/admin.html`. Existing WhatsApp quote links use `WHATSAPP_BUSINESS_NUMBER` in `js/app.js`.
 
-### Vercel static hosting
+## Checks
 
-Vercel publishes the static files generated in `dist/site` and proxies `/api/*` and `/media/*` through serverless functions to the Cloudflare Worker. Deploy the Worker with `npm run deploy`, then set `CLOUDFLARE_WORKER_URL` in the Vercel project to the Worker’s HTTPS origin (for example, `https://threepees-store.<account-subdomain>.workers.dev`). The Worker still requires its D1 database and migrations. Do not put the Cloudflare API token in the repository or share it in chat.
-
-Orders currently use manually verified bank transfers; Paystack checkout is disabled. A successful order request reserves stock and displays the bank transfer details for manual payment confirmation.
-
-### Store admin and catalogue launch
-
-The admin portal at `/admin.html` only authorizes the configured owner identity. `backend/auth-config.js` contains the SHA-256 hash of the normalized owner email, not the email itself. If the owner account changes, update the hash before deploying. Only deploy behind the trusted Sites identity integration; a public proxy must not allow visitors to forge the `oai-authenticated-user-*` headers.
-
-Migration `0006_catalogue_live_stock.sql` publishes the 33 approved product variants with the owner-requested initial quantity of 5 each. The admin editor also defaults newly created products to 5 units; review inventory in the dashboard and adjust it as stock changes. Legacy illustrative entries are not included in this launch migration.
-
-WhatsApp quote links prepare a message for the basket, product, or business quote form. Set `WHATSAPP_BUSINESS_NUMBER` near the top of `js/app.js` to the verified business number in international digits, without `+`, to route directly to the business. Until then, WhatsApp opens its recipient picker with the message prefilled.
-
-## Testing and Building
-
-Run automated tests:
-```sh
+```powershell
 npm test
-```
-
-Build the deployment Worker package:
-```sh
 npm run build
 ```
+
+Tests use an isolated database and simulated Paystack and Supabase Auth responses. No money moves and no hosted account is needed.
