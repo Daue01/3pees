@@ -28,7 +28,7 @@ export function connect(url) {
   if (!url) return null;
   const sql = postgres(url, {
     prepare: false, // Supavisor transaction mode
-    ssl: "verify-full",
+    ssl: "require",
     types: { int8: { to: 20, from: [20], serialize: String, parse: Number } },
     max: 3,
     idle_timeout: 15,
