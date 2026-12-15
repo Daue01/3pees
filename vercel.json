@@ -3,7 +3,19 @@
   "rewrites": [
     {
       "source": "/media/:id",
-      "destination": "/api/media/:id"
+      "destination": "/api/route?endpoint=media/:id"
+    },
+    {
+      "source": "/api/:group/:item",
+      "destination": "/api/route?endpoint=:group/:item"
+    },
+    {
+      "source": "/api/:group/:item/:action",
+      "destination": "/api/route?endpoint=:group/:item/:action"
+    },
+    {
+      "source": "/api/:group/:item/:action/:id",
+      "destination": "/api/route?endpoint=:group/:item/:action/:id"
     },
     {
       "source": "/admin",

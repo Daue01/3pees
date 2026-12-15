@@ -4,6 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { createHmac } from "node:crypto";
 import { localDatabase } from "../tools/local-db.mjs";
 import { api, mediaResponse } from "../backend/api.js";
+import { originalRequest } from "../api/route.js";
 import { createHandler } from "../backend/server.js";
 
 const { DB, pg } = await localDatabase();
@@ -590,3 +591,34 @@ try {
   await fresh.close();
 }
 console.log("PASS: Supabase setup, missing media guidance, image mapping repair and repeat scripts preserve inventory.");
+
+// Apply the configured segment mappings as a host that supplies the rewritten URL.
+const rules = JSON.parse(fs.readFileSync("vercel.json", "utf8")).rewrites;
+for (const path of [
+  "/api/orders/mine", "/api/admin/products", "/api/admin/orders/3P-ABC/receipt",
+  "/api/payments/paystack/verify?reference=3P-ABC", "/api/payments/paystack/webhook",
+  "/media/7e34811d-da06-4184-982f-c0633c0cde2f",
+]) {
+  const original = new URL(path, "https://store.test");
+  const segments = original.pathname.split("/");
+  const rule = rules.find(({source}) => source.split("/").length === segments.length &&
+    source.split("/").every((part, i) => part.startsWith(":") || part === segments[i]));
+  assert(rule, "Missing Vercel rewrite for " + path);
+  const params = Object.fromEntries(rule.source.split("/").map((part, i) => [part, segments[i]]));
+  const target = new URL(rule.destination.replace(/:\w+/g, key => params[key]), original);
+  assert.equal(target.pathname, "/api/route");
+  original.searchParams.forEach((value, key) => target.searchParams.append(key,value));
+  const options = path.endsWith("/webhook")
+    ? { method: "POST", body: '{ "event": "charge.success" }', headers: { "x-paystack-signature": "fixture" } }
+    : {};
+  const incoming = new Request(original, options);
+  assert.equal(originalRequest(incoming),incoming);
+  const restored = originalRequest(new Request(target, options));
+  assert.equal(restored.url, original.href.replace("store.test/media/", "store.test/api/media/"));
+  if (options.body) {
+    assert.equal(restored.method, "POST");
+    assert.equal(restored.headers.get("x-paystack-signature"), "fixture");
+    assert.equal(await restored.text(), options.body);
+  }
+}
+console.log("PASS: Vercel restores nested API paths, payment references and unmodified webhook bytes.");
