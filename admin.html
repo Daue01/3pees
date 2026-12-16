@@ -3,17 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="robots" content="noindex,nofollow" />
+    <meta name="robots" content="noindex,nofollow,noarchive,nosnippet" />
+    <meta name="googlebot" content="noindex,nofollow,noarchive,nosnippet" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <title>Store admin | 3Pees</title>
     <link rel="icon" href="images/3pees-favicon.png" type="image/png" />
     <link rel="stylesheet" href="css/styles.css" />
     <link rel="stylesheet" href="css/admin.css" />
-    <script src="js/product-range.js" defer></script>
-    <script src="js/admin.js?v=brand-1" defer></script>
+    <link rel="stylesheet" href="css/receipts.css" />
+    <script src="js/admin.js?v=brand-2" defer></script>
     <script src="js/responsive.js" defer></script>
 <link rel="stylesheet" href="css/responsive.css?v=mobile-carousel-1" />
   </head>
-  <body class="admin-body">
+  <body class="admin-body admin-loading">
     <a class="skip" href="#admin-main">Skip to dashboard</a>
     <aside class="admin-sidebar">
       <a href="/" class="brand" aria-label="3Pees home"><span class="brand-symbol" aria-hidden="true"></span><span class="brand-wordmark">3Pees</span></a>
@@ -22,7 +24,9 @@
           ◈ <span>Overview</span></button
         ><button data-view="products">▦ <span>Products</span></button
         ><button data-view="media">▧ <span>Image library</span></button
-        ><button data-view="orders">▤ <span>Orders</span></button>
+        ><button data-view="orders">▤ <span>Orders</span></button
+        ><button data-view="recipes">✳ <span>Recipes</span></button
+        ><button data-view="staff" hidden>♙ <span>Staff</span></button>
       </div>
       <div class="sidebar-bottom">
         <span class="owner-badge">Owner access</span

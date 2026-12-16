@@ -1,0 +1,10 @@
+project_id = "threepees"
+
+[functions.store]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/store/index.ts"
+import_map = "./functions/store/deno.json"
+# Public catalogue and payment webhooks share this function.
+# The handler verifies the owner's Supabase Auth session for admin operations,
+# and verifies Paystack signatures for webhooks.

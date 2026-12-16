@@ -42,6 +42,8 @@
   background: transparent;
   font-size: 13px;
 }
+.admin-nav[hidden],
+.admin-nav button[hidden] { display: none !important; }
 .admin-nav button.selected,
 .admin-nav button:hover {
   color: #ffffff;
@@ -71,6 +73,19 @@
 .admin-workspace {
   margin-left: 225px;
 }
+.admin-body.admin-loading .admin-sidebar,
+.admin-body.admin-loading .admin-workspace { visibility: hidden; }
+.admin-body.admin-login-mode .admin-sidebar { display: none; }
+.admin-body.admin-login-mode .admin-workspace { min-height: 100vh; margin-left: 0; }
+.admin-body.admin-login-mode .admin-topbar,
+.admin-body.admin-login-mode .admin-title { display: none; }
+.admin-body.admin-login-mode .admin-main {
+  display: grid;
+  min-height: 100vh;
+  align-content: center;
+  padding: 1.5rem;
+}
+.admin-body.admin-login-mode #admin-content { width: min(100%, 34rem); margin-inline: auto; }
 .admin-topbar {
   display: flex;
   align-items: center;

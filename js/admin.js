@@ -35,6 +35,39 @@ const cats = [
   "Frozen Pastries",
 ];
 const builtinImages = [
+  { label: "Parboiled Rice 1 kg", value: "images/parboiled-rice-1kg.webp" },
+  { label: "Parboiled Rice 2 kg", value: "images/parboiled-rice-2kg.webp" },
+  { label: "Brown Beans 1 kg", value: "images/brown-beans-1kg.webp" },
+  { label: "Brown Beans 2 kg", value: "images/brown-beans-2kg.webp" },
+  { label: "Ofada Brown Rice 1 kg", value: "images/ofada-brown-rice-1kg.webp" },
+  { label: "Ofada Brown Rice 2 kg", value: "images/ofada-brown-rice-2kg.webp" },
+  { label: "White Garri 1 kg", value: "images/white-garri-1kg.webp" },
+  { label: "White Garri 2 kg", value: "images/white-garri-2kg.webp" },
+  { label: "White Flour 1 kg", value: "images/white-flour-1kg.webp" },
+  { label: "White Flour 2 kg", value: "images/white-flour-2kg.webp" },
+  { label: "Oat Flour 500 g", value: "images/oat-flour-500g.webp" },
+  { label: "Quick Oats 500 g", value: "images/quick-oat-500g.webp" },
+  { label: "Crushed Tomatoes 450 g", value: "images/crushed-tomatoes-450g.webp" },
+  { label: "Pepper Relish 450 g", value: "images/pepper-relish-450g.webp" },
+  { label: "Groundnut Oil 500 ml", value: "images/groundnuts-oil-500ml.webp" },
+  { label: "Groundnut Oil 1 litre", value: "images/groundnuts-oil-1l.webp" },
+  { label: "Palm Oil 500 ml", value: "images/palm-oil-500ml.webp" },
+  { label: "Palm Oil 1 litre", value: "images/palm-oil-1l.webp" },
+  { label: "Popcorn Kernels 300 g", value: "images/popcorn-kernels-300g.webp" },
+  { label: "Ripe Plantain Chips 80 g", value: "images/ripe-plantain-chips-80g.webp" },
+  { label: "Ripe Plantain Chips 200 g", value: "images/ripe-plantain-chips-200g.webp" },
+  { label: "Unripe Plantain Chips 200 g", value: "images/unripe-plantain-chips-200g.webp" },
+  { label: "Sweet Potato Chips 200 g", value: "images/sweet-potato-chips-200g.webp" },
+  { label: "Tigernuts 250 g", value: "images/tigernut-seeds-250g.webp" },
+  { label: "Whole Dates 250 g", value: "images/whole-dates-250g.webp" },
+  { label: "Dates Powder 150 g", value: "images/dates-powder-150g.webp" },
+  { label: "Zobo Leaves 150 g", value: "images/zobo-leaves-150g.webp" },
+  { label: "Zobo Drink 500 ml", value: "images/zobo-drink-500ml.webp" },
+  { label: "Frozen Meat Pie 150 g", value: "images/frozen-meat-pie-150g.webp" },
+  { label: "Frozen Chicken Pie 150 g", value: "images/frozen-chicken-pie-150g.webp" },
+  { label: "Frozen Fish Pie 150 g", value: "images/frozen-fish-pie-150g.webp" },
+  { label: "Frozen Beef Samosa 40 g", value: "images/frozen-beef-samosa-40g.webp" },
+  { label: "Frozen Vegetable Spring Roll 50 g", value: "images/frozen-vegetable-spring-roll-50g.webp" },
   { label: "White Flour (3Pees Pack)", value: "images/white-flour.png" },
   { label: "White Garri 1 kg (3Pees Pack)", value: "images/white-garri-1kg.png" },
   { label: "Brown Beans 2 kg (3Pees Pack)", value: "images/brown-beans-2kg.png" },
@@ -89,12 +122,16 @@ let state = {
     products: [],
     media: [],
     orders: [],
-    profileImages: [],
+    recipes: [],
+    staff: [],
+    owner: false,
     search: "",
     filter: "all",
   },
   toastTimer;
 async function api(path, { method = "GET", data, raw, headers = {} } = {}) {
+  if (location.protocol === "file:")
+    throw Error("This admin page was opened as a local file. Start the 3Pees server, then open http://localhost:3000/admin.html so the secure admin API can connect.");
   const res = await fetch(path, {
     method,
     credentials: "same-origin",
@@ -109,7 +146,7 @@ async function api(path, { method = "GET", data, raw, headers = {} } = {}) {
   try {
     b = await res.json();
   } catch {
-    throw Error("The server returned an unexpected response. Please refresh.");
+    throw Error("The admin service is unavailable. The store backend needs to be connected before you can sign in.");
   }
   if (!res.ok) throw Error(b.error || "Unable to complete this action.");
   return b;
@@ -135,8 +172,40 @@ function closeDialog() {
   $("#admin-dialog").close();
 }
 async function load() {
+  const invite = new URLSearchParams(location.hash.slice(1));
+  const inviteToken = invite.get("access_token");
+  if (inviteToken && invite.get("type") === "invite") {
+    history.replaceState(null, "", location.pathname + location.search);
+    document.body.classList.remove("admin-loading");
+    document.body.classList.add("admin-login-mode");
+    $(".admin-nav").hidden = true;
+    $("#admin-content").innerHTML = `<form id="staff-password-form" class="form-card"><h2>Finish setting up your staff account</h2><p>Choose a password to access the 3Pees store dashboard.</p><div class="form-grid"><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label><label>Confirm password<input name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label></div><button class="btn green" type="submit">Set password</button><p role="alert"></p></form>`;
+    $("#staff-password-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const password = new FormData(form).get("password");
+      const alert = form.querySelector("[role=alert]");
+      const button = form.querySelector("button");
+      if (password !== new FormData(form).get("confirm_password")) {
+        alert.textContent = "Those passwords do not match.";
+        return;
+      }
+      button.disabled = true;
+      try {
+        await api("/api/staff-setup", { method: "POST", data: { access_token: inviteToken, password } });
+        location.reload();
+      } catch (error) {
+        alert.textContent = error.message;
+        button.disabled = false;
+      }
+    });
+    return;
+  }
   const b = await api("/api/session");
   if (!b.admin) {
+    document.body.classList.remove("admin-loading");
+    document.body.classList.add("admin-login-mode");
+    $(".admin-nav").hidden = true;
     $("#admin-content").innerHTML = `<form id="owner-login" class="form-card">
       <h2>Sign in to manage your store</h2>
       <div class="form-grid"><label>Email<input name="email" type="email" autocomplete="username" required></label>
@@ -158,16 +227,21 @@ async function load() {
     });
     return;
   }
-  const [p, m, o, profiles] = await Promise.all([
+  document.body.classList.remove("admin-loading", "admin-login-mode");
+  $(".admin-nav").hidden = false;
+  state.owner = !!b.owner;
+  const [p, m, o, r, s] = await Promise.all([
     api("/api/admin/products"),
     api("/api/admin/media"),
     api("/api/admin/orders"),
-    api("/api/admin/range-images"),
+    api("/api/admin/recipes"),
+    state.owner ? api("/api/admin/staff") : Promise.resolve({ staff: [] }),
   ]);
   state.products = p.products;
   state.media = m.media;
   state.orders = o.orders;
-  state.profileImages = profiles.images;
+  state.recipes = r.recipes;
+  state.staff = s.staff;
   render();
 }
 function title(title, desc) {
@@ -233,35 +307,90 @@ function productList() {
     ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>State</th><th>Edit</th></tr></thead><tbody>${ps.map((p) => `<tr><td><div class="product-cell">${p.image ? `<img src="${esc(p.image)}" alt="">` : ""}<div><b>${esc(p.name)}</b><small>${esc(p.size)}</small></div></div></td><td>${esc(cats[p.category])}</td><td>${money(p.price)}</td><td>${p.stock}</td><td>${pill(p.status)}</td><td><button class="table-action" data-product="${esc(p.id)}">Edit</button></td></tr>`).join("")}</tbody></table></div>`
     : '<div class="admin-empty"><h3>Room for something good.</h3><p>No products match this view. Add a product or change the filters.</p><button class="btn outline" data-action="new-product">Add your first product +</button></div>';
 }
-function profilePhotoPanel() {
-  return `<section class="admin-panel"><div class="admin-panel-head"><div><div class="eyebrow">The supplied sample range</div><h2>Put your own products in the picture.</h2><p>Upload a photo directly to each product profile. This publishes the photo on the homepage explorer and learning page, while the catalogue product stays in draft.</p></div><a class="text-link" href="/our-products.html" target="_blank" rel="noopener">View product profiles</a></div><div class="profile-photo-grid">${(
-    globalThis.PRODUCT_RANGE || []
-  )
-    .map((p) => {
-      const current = state.profileImages.find((i) => i.profile_id === p.id);
-      return `<article class="profile-photo-card"><img src="${current ? esc(current.url) : "images/product-placeholder.svg"}" alt="${esc(p.name)} profile photo"><div><h3>${esc(p.name)}</h3><label class="profile-file-label">Upload & publish this product’s photo<input type="file" data-profile-upload="${p.id}" accept="image/jpeg,image/png,image/webp" aria-label="Upload and publish ${esc(p.name)} photo"></label><label>Or use a published library image<select data-profile-select="${p.id}"><option value="">Choose a photo</option>${state.media
-        .filter((m) => m.status === "published")
-        .map(
-          (m) =>
-            `<option value="${m.id}" ${current?.media_id === m.id ? "selected" : ""}>${esc(m.alt || m.filename)}</option>`,
-        )
-        .join(
-          "",
-        )}</select></label><div class="profile-photo-actions"><button class="table-action" data-profile-save="${p.id}">Use selected photo</button>${current ? `<button class="danger-button" data-profile-remove="${p.id}">Remove from profile</button>` : ""}</div><p class="profile-upload-status" id="profile-status-${p.id}" role="status"></p></div></article>`;
-    })
-    .join(
-      "",
-    )}</div><p class="form-note">JPG, PNG or WebP, up to 4 MB. Profile photos are public content. Prices, stock and product publishing are managed separately.</p></section>`;
+function recipesView() {
+  title("Your recipe book.", "Write a recipe, choose a photo and publish it to the storefront.");
+  return `<section class="admin-panel"><div class="admin-toolbar"><input class="toolbar-search" id="admin-search" type="search" placeholder="Search recipes…" aria-label="Search recipes" value="${esc(state.search)}"><div class="toolbar-right"><select id="admin-filter" aria-label="Filter recipe state"><option value="all">All states</option>${["draft", "published"].map((x) => `<option value="${x}" ${state.filter === x ? "selected" : ""}>${x}</option>`).join("")}</select><button class="btn green" data-action="new-recipe">Add recipe +</button></div></div><div id="recipe-list">${recipeList()}</div></section>`;
+}
+function recipeList() {
+  const recipes = state.recipes.filter((recipe) =>
+    (state.filter === "all" || recipe.status === state.filter) &&
+    `${recipe.title} ${recipe.meta}`.toLowerCase().includes(state.search.toLowerCase()),
+  );
+  return recipes.length
+    ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Recipe</th><th>Details</th><th>State</th><th>Edit</th></tr></thead><tbody>${recipes.map((recipe) => `<tr><td><div class="product-cell">${recipe.image ? `<img src="${esc(recipe.image)}" alt="">` : ""}<div><b>${esc(recipe.title)}</b><small>${esc(recipe.id)}</small></div></div></td><td>${recipe.ingredients.length} ingredients · ${recipe.steps.length} steps</td><td>${pill(recipe.status)}</td><td><button class="table-action" data-recipe="${esc(recipe.id)}">Edit</button></td></tr>`).join("")}</tbody></table></div>`
+    : '<div class="admin-empty"><h3>Your next recipe can go here.</h3><p>Add a recipe and publish it to show it on the website.</p><button class="btn outline" data-action="new-recipe">Add your first recipe +</button></div>';
+}
+function staffView() {
+  title("Your team.", "Invite staff to manage the store. You can disable their access at any time.");
+  return `<section class="admin-panel"><div class="admin-toolbar"><div><h2>Staff access</h2><p>Invited staff sign in with their own email and password.</p></div><div class="toolbar-right"><button class="btn green" data-action="invite-staff">Invite staff +</button></div></div>${state.staff.length
+    ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Access</th><th>Added</th><th>Manage</th></tr></thead><tbody>${state.staff.map((member) => `<tr><td>${esc(member.full_name || "Team member")}</td><td>${esc(member.email)}</td><td>${pill(member.status)}</td><td>${esc(new Date(member.created_at).toLocaleDateString("en-NG"))}</td><td><button class="table-action" data-staff="${esc(member.user_id)}" data-status="${member.status === "active" ? "disabled" : "active"}">${member.status === "active" ? "Disable access" : "Restore access"}</button></td></tr>`).join("")}</tbody></table></div>`
+    : '<div class="admin-empty"><h3>No staff accounts yet.</h3><p>Invite a trusted team member to give them their own dashboard sign-in.</p></div>'}</section>`;
+}
+const recipeImageChoices = [
+  ["Party jollof rice", "images/recipe-party-jollof.webp"],
+  ["Asun rice", "images/recipe-asun-rice.webp"],
+  ["Moi moi", "images/recipe-moi-moi.webp"],
+  ["Puff puff", "images/recipe-puff-puff.webp"],
+  ["Banana oat pancakes", "images/recipe-banana-oat-pancakes.webp"],
+  ["Gizdodo", "images/recipe-gizdodo.webp"],
+  ["Oat swallow", "images/recipe-oat-swallow.webp"],
+];
+function editRecipe(id) {
+  const recipe = state.recipes.find((item) => item.id === id) || {
+    title: "", image: "", image_alt: "", meta: "", intro: "", ingredients: [],
+    steps: [], productIds: [], reference: null, status: "draft",
+  };
+  const mediaChoices = state.media.filter((image) => image.status === "published").map((image) => [image.alt || image.filename, image.url]);
+  const choices = [...new Map([...recipeImageChoices, ...mediaChoices].map(([label, value]) => [value, [label, value]])).values()];
+  dialog(`<div class="eyebrow">Recipe editor</div><h2>${id ? "Edit this recipe." : "Add a recipe."}</h2><p class="dialog-intro">Add one ingredient or method step per line. Draft recipes stay out of the storefront.</p><form id="recipe-form"><div class="form-grid"><label class="full">Recipe title<input name="title" value="${esc(recipe.title)}" required maxlength="160"></label><label>Recipe photo<select name="image" required><option value="">Choose a photo</option>${choices.map(([label, value]) => `<option value="${esc(value)}" ${recipe.image === value ? "selected" : ""}>${esc(label)}</option>`).join("")}</select></label><label>Photo description<input name="image_alt" value="${esc(recipe.imageAlt || recipe.image_alt || "")}" maxlength="300" placeholder="Describe the finished dish"></label><label>Time and servings<input name="meta" value="${esc(recipe.meta)}" maxlength="120" placeholder="40 mins · Serves 4"></label><label>Linked products<select name="product_ids" multiple size="4" aria-describedby="recipe-products-help">${state.products.filter((product) => product.status === "published").map((product) => `<option value="${esc(product.id)}" ${(recipe.productIds || []).includes(product.id) ? "selected" : ""}>${esc(product.name)}</option>`).join("")}</select><small id="recipe-products-help">Use Ctrl or Command to select more than one.</small></label><label class="full">Short introduction<textarea name="intro" rows="3" maxlength="1500" required>${esc(recipe.intro)}</textarea></label><label class="full">Ingredients<textarea name="ingredients" rows="7" required>${esc((recipe.ingredients || []).join("\n"))}</textarea></label><label class="full">Method steps<textarea name="steps" rows="7" required>${esc((recipe.steps || []).join("\n"))}</textarea></label><label>Source name<input name="reference_name" value="${esc(recipe.reference?.name || "")}" maxlength="160"></label><label>Source URL<input name="reference_url" type="url" value="${esc(recipe.reference?.url || "")}" maxlength="500"></label><label>Publishing state<select name="status"><option value="draft" ${recipe.status === "draft" ? "selected" : ""}>Draft</option><option value="published" ${recipe.status === "published" ? "selected" : ""}>Published</option></select></label></div><div class="dialog-actions">${id ? '<button type="button" class="danger-button" id="delete-recipe">Delete recipe</button>' : '<span class="form-note">Published recipes appear on the website.</span>'}<button class="btn green" type="submit">Save recipe</button></div></form>`);
+  $("#recipe-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    saveForm(form, async () => {
+      const fd = new FormData(form);
+      const data = Object.fromEntries(fd);
+      if (id) data.id = id;
+      else {
+        const base = data.title.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        let candidate = base;
+        let suffix = 2;
+        while (state.recipes.some((recipe) => recipe.id === candidate)) candidate = `${base}-${suffix++}`;
+        data.id = candidate;
+      }
+      data.ingredients = String(data.ingredients).split("\n").map((line) => line.trim()).filter(Boolean);
+      data.steps = String(data.steps).split("\n").map((line) => line.trim()).filter(Boolean);
+      data.product_ids = fd.getAll("product_ids");
+      await api("/api/admin/recipes", { method: "POST", data });
+      toast("Recipe saved.");
+    });
+  });
+  $("#delete-recipe")?.addEventListener("click", async () => {
+    if (!confirm("Delete this recipe permanently?")) return;
+    try {
+      await api("/api/admin/recipes/" + encodeURIComponent(id), { method: "DELETE" });
+      closeDialog();
+      await load();
+      toast("Recipe deleted.");
+    } catch (error) { formError($("#recipe-form"), error.message); }
+  });
+}
+function inviteStaff() {
+  dialog(`<div class="eyebrow">Team access</div><h2>Invite a staff member.</h2><p class="dialog-intro">Supabase will email them a secure link to finish setting up their sign-in.</p><form id="staff-form"><div class="form-grid"><label>Full name<input name="full_name" maxlength="120" autocomplete="name"></label><label>Email address<input name="email" type="email" required maxlength="254" autocomplete="email"></label></div><p class="form-note">Staff accounts can manage products, images, orders and recipes. Only the owner can invite or disable staff.</p><div class="dialog-actions"><button class="btn green" type="submit">Send invitation</button></div></form>`);
+  $("#staff-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    saveForm(form, async () => {
+      await api("/api/admin/staff", { method: "POST", data: Object.fromEntries(new FormData(form)) });
+      toast("Staff invitation sent.");
+    });
+  });
 }
 function mediaView() {
   title(
     "Your image library.",
     "Upload food and product photography, then choose what is ready to publish.",
   );
-  return (
-    profilePhotoPanel() +
-    `<section class="admin-panel"><div class="upload-drop" id="upload-drop"><h3>Make room for something beautiful.</h3><p>Choose or drop images here. JPG, PNG or WebP · up to 4 MB each.<br>New uploads are saved as drafts and stay private.</p><input type="file" id="upload-images" accept="image/jpeg,image/png,image/webp" multiple aria-label="Upload images"><div id="upload-progress" class="upload-progress" role="status"></div></div><div class="admin-toolbar"><input class="toolbar-search" id="admin-search" type="search" placeholder="Search image names…" aria-label="Search images" value="${esc(state.search)}"><select id="admin-filter" aria-label="Filter images"><option value="all">All images</option><option value="draft" ${state.filter === "draft" ? "selected" : ""}>Draft images</option><option value="published" ${state.filter === "published" ? "selected" : ""}>Published images</option></select></div><div id="media-list">${mediaList()}</div></section>`
-  );
+  return `<section class="admin-panel"><div class="upload-drop" id="upload-drop"><h3>Make room for something beautiful.</h3><p>Choose or drop images here. JPG, PNG or WebP · up to 4 MB each.<br>New uploads are saved as drafts and stay private.</p><input type="file" id="upload-images" accept="image/jpeg,image/png,image/webp" multiple aria-label="Upload images"><div id="upload-progress" class="upload-progress" role="status"></div></div><div class="admin-toolbar"><input class="toolbar-search" id="admin-search" type="search" placeholder="Search image names…" aria-label="Search images" value="${esc(state.search)}"><select id="admin-filter" aria-label="Filter images"><option value="all">All images</option><option value="draft" ${state.filter === "draft" ? "selected" : ""}>Draft images</option><option value="published" ${state.filter === "published" ? "selected" : ""}>Published images</option></select></div><div id="media-list">${mediaList()}</div></section>`;
 }
 function mediaList() {
   const ms = state.media.filter(
@@ -293,6 +422,9 @@ function ordersList() {
   return ordersTable(os);
 }
 function render() {
+  $(".owner-badge").textContent = state.owner ? "Owner access" : "Staff access";
+  const staffTab = $('.admin-nav [data-view="staff"]');
+  if (staffTab) staffTab.hidden = !state.owner;
   document.querySelectorAll(".admin-nav [data-view]").forEach((b) => {
     b.classList.toggle("selected", b.dataset.view === state.view);
     b.setAttribute(
@@ -305,6 +437,8 @@ function render() {
     products: productView,
     media: mediaView,
     orders: ordersView,
+    recipes: recipesView,
+    staff: staffView,
   }[state.view]();
   if (state.view === "media") setupUpload();
   labelTables();
@@ -314,6 +448,7 @@ function refreshList() {
     products: ["#product-list", productList],
     media: ["#media-list", mediaList],
     orders: ["#orders-list", ordersList],
+    recipes: ["#recipe-list", recipeList],
   }[state.view];
   if (target) $(target[0]).innerHTML = target[1]();
   labelTables();
@@ -351,16 +486,22 @@ function editProduct(id) {
     stock: 5,
     status: "draft",
     image: "",
+    lead: "",
     description: "",
     ingredients: "",
     storage: "",
+    family: "",
+    casePack: "",
   };
+  const familyOptions = [...new Map(
+    state.products.map((item) => [item.family || item.id, `${item.name} (${item.family || item.id})`])
+  ).entries()];
   const hasCurrentPhoto = builtinImages.some(({ value }) => value === p.image);
   const photoOptions = !hasCurrentPhoto && /^(images|assets)\//.test(p.image)
     ? [{ label: "Current product photo", value: p.image }, ...builtinImages]
     : builtinImages;
   dialog(
-    `<div class="eyebrow">Product editor</div><h2>${p.id ? "A little polish." : "Add something good."}</h2><p class="dialog-intro">Confirm product details and allergens before publishing. Prices are in Nigerian naira.</p><form id="product-form"><div class="editor-image"><img id="product-image-preview" src="${esc(p.image || "images/white-flour.png")}" alt="Product image preview"><label>Product photograph<select name="image" id="product-image-select"><option value="">No image selected</option><optgroup label="3Pees Packaging & Products">${photoOptions.map((b) => `<option value="${esc(b.value)}" ${p.image === b.value ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</optgroup><optgroup label="Your uploaded images">${state.media.map((m) => `<option value="${m.url}" ${p.image === m.url ? "selected" : ""}>${esc(m.filename)} · ${m.status}</option>`).join("")}</optgroup></select></label><div style="margin-top:8px;display:flex;align-items:center;gap:10px;"><label class="btn outline" style="padding:6px 14px;font-size:0.875rem;cursor:pointer;"><span>📷 Upload photo from device</span><input type="file" id="product-file-upload" accept="image/jpeg,image/png,image/webp" style="display:none"></label><span id="product-file-upload-status" style="font-size:0.85rem;color:var(--muted)"></span></div></div><div class="form-grid"><label class="full">Product name<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>Category<select name="category">${cats.map((c, i) => `<option value="${i}" ${p.category === i ? "selected" : ""}>${c}</option>`).join("")}</select></label><label>Pack size<input name="size" value="${esc(p.size)}" required maxlength="80" placeholder="e.g. 500 g"></label><label>Price (₦)<input name="price" type="number" value="${p.price}" step="0.01" min="0" max="1000000" required></label><label>Available stock<input name="stock" type="number" value="${p.stock}" step="1" min="0" max="1000000" required></label><label class="full">Description<textarea name="description" maxlength="3000">${esc(p.description)}</textarea></label><label class="full">Ingredients & allergens<textarea name="ingredients" maxlength="2000">${esc(p.ingredients)}</textarea></label><label class="full">Storage instructions<textarea name="storage" maxlength="1000">${esc(p.storage)}</textarea></label><label class="full">Publishing state<select name="status">${["draft", "published", "archived"].map((x) => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div><div class="dialog-actions">${p.id ? `<button type="button" class="danger-button" id="delete-product">Delete product</button>` : '<span class="form-note">Draft products cannot be purchased.</span>'}<button class="btn green" type="submit">Save product</button></div></form>`,
+    `<div class="eyebrow">Product editor</div><h2>${p.id ? "A little polish." : "Add something good."}</h2><p class="dialog-intro">Confirm product details and allergens before publishing. Prices are in Nigerian naira.</p><form id="product-form"><div class="editor-image"><img id="product-image-preview" src="${esc(p.image || "images/white-flour.png")}" alt="Product image preview"><label>Product photograph<select name="image" id="product-image-select"><option value="">No image selected</option><optgroup label="3Pees Packaging & Products">${photoOptions.map((b) => `<option value="${esc(b.value)}" ${p.image === b.value ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</optgroup><optgroup label="Your uploaded images">${state.media.map((m) => `<option value="${m.url}" ${p.image === m.url ? "selected" : ""}>${esc(m.filename)} · ${m.status}</option>`).join("")}</optgroup></select></label><div style="margin-top:8px;display:flex;align-items:center;gap:10px;"><label class="btn outline" style="padding:6px 14px;font-size:0.875rem;cursor:pointer;"><span>📷 Upload photo from device</span><input type="file" id="product-file-upload" accept="image/jpeg,image/png,image/webp" style="display:none"></label><span id="product-file-upload-status" style="font-size:0.85rem;color:var(--muted)"></span></div></div><div class="form-grid"><label class="full">Product name<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>Category<select name="category">${cats.map((c, i) => `<option value="${i}" ${p.category === i ? "selected" : ""}>${c}</option>`).join("")}</select></label><label>Pack size<input name="size" value="${esc(p.size)}" required maxlength="80" placeholder="e.g. 500 g"></label><label>Price (₦)<input name="price" type="number" value="${p.price}" step="0.01" min="0" max="1000000" required></label><label>Available stock<input name="stock" type="number" value="${p.stock}" step="1" min="0" max="1000000" required></label><label>Product group ID (optional)<input name="family" list="product-family-options" value="${esc(p.family && p.family !== p.id ? p.family : "")}" maxlength="80" placeholder="Link size variants together"></label><label>Units per full pack (optional)<input name="case_pack" type="number" value="${p.casePack || ""}" step="1" min="1" max="10000" placeholder="e.g. 40 for wholesale packs"></label><label class="full">Short card summary<input name="lead" value="${esc(p.lead || "")}" maxlength="300" placeholder="One-line summary shown on shop cards"></label><label class="full">Description<textarea name="description" maxlength="3000">${esc(p.description)}</textarea></label><label class="full">Ingredients & allergens<textarea name="ingredients" maxlength="2000">${esc(p.ingredients)}</textarea></label><label class="full">Storage instructions<textarea name="storage" maxlength="1000">${esc(p.storage)}</textarea></label><label class="full">Publishing state<select name="status">${["draft", "published", "archived"].map((x) => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div><datalist id="product-family-options">${familyOptions.map(([fid, label]) => `<option value="${esc(fid)}">${esc(label)}</option>`).join("")}</datalist><div class="dialog-actions">${p.id ? `<button type="button" class="danger-button" id="delete-product">Delete product</button>` : '<span class="form-note">Draft products cannot be purchased.</span>'}<button class="btn green" type="submit">Save product</button></div></form>`,
   );
   $("#product-image-select").addEventListener(
     "change",
@@ -411,6 +552,7 @@ function editProduct(id) {
           category: Number(fd.category),
           price: Number(fd.price),
           stock: Number(fd.stock),
+          case_pack: fd.case_pack ? Number(fd.case_pack) : null,
           ...(p.id
             ? { id: p.id, updated_at: p.updated_at, original_stock: p.stock }
             : {}),
@@ -629,8 +771,25 @@ document.addEventListener("click", async (e) => {
   if (m) editMedia(m.dataset.media);
   const o = e.target.closest("[data-order]");
   if (o) editOrder(o.dataset.order);
+  const recipe = e.target.closest("[data-recipe]");
+  if (recipe) editRecipe(recipe.dataset.recipe);
+  const staff = e.target.closest("[data-staff]");
+  if (staff) {
+    staff.disabled = true;
+    try {
+      await api("/api/admin/staff/" + encodeURIComponent(staff.dataset.staff), {
+        method: "PATCH", data: { status: staff.dataset.status },
+      });
+      await load();
+      toast(staff.dataset.status === "active" ? "Staff access restored." : "Staff access disabled.");
+    } catch (error) { toast(error.message); staff.disabled = false; }
+    return;
+  }
   const action = e.target.closest("[data-action]");
   if (action?.dataset.action === "new-product") editProduct();
+  if (action?.dataset.action === "new-recipe") editRecipe();
+  if (action?.dataset.action === "invite-staff") inviteStaff();
+  if (action?.dataset.action === "delete-recipe") editRecipe(action.dataset.id);
   if (action?.dataset.action === "import-supplied") {
     action.disabled = true;
     try {
@@ -679,100 +838,11 @@ $("#refresh-admin").addEventListener("click", async (e) => {
     $("#refresh-admin").disabled = false;
   }
 });
-load().catch((e) => ($("#admin-content").innerHTML = errorHTML(e)));
-
-async function uploadProfilePhoto(profile, file, input) {
-  const label =
-    (globalThis.PRODUCT_RANGE || []).find((p) => p.id === profile)?.name ||
-    "this product";
-  if (
-    !confirm(
-      "Publish this photo on the " +
-        label +
-        " learning page and homepage explorer? The product will remain in its current catalogue state.",
-    )
-  ) {
-    input.value = "";
-    return;
-  }
-  const status = document.querySelector("#profile-status-" + profile);
-  input.disabled = true;
-  status.textContent = "Uploading your original photo…";
-  try {
-    if (
-      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      file.size > 4 * 1024 * 1024
-    )
-      throw Error("Choose a JPG, PNG or WebP file up to 4 MB.");
-    const bitmap = await createImageBitmap(file);
-    if (bitmap.width * bitmap.height > 40000000) {
-      bitmap.close();
-      throw Error("Please resize this image before uploading.");
-    }
-    bitmap.close();
-    const m = await api("/api/admin/media", {
-      method: "POST",
-      raw: file,
-      headers: {
-        "Content-Type": file.type,
-        "X-Filename": encodeURIComponent(file.name),
-        "X-Alt": encodeURIComponent(label + " — 3Pees product packaging"),
-      },
-    });
-    await api("/api/admin/media/" + m.id, {
-      method: "PATCH",
-      data: { status: "published", alt: label + " — 3Pees product packaging" },
-    });
-    await api("/api/admin/range-images", {
-      method: "POST",
-      data: { profile_id: profile, media_id: m.id },
-    });
-    await load();
-    toast(label + " photo published. Refresh the storefront to see it.");
-  } catch (e) {
-    status.textContent = e.message;
-    input.disabled = false;
-  }
-}
-document.addEventListener("change", (e) => {
-  if (e.target.matches("[data-profile-upload]") && e.target.files[0])
-    uploadProfilePhoto(
-      e.target.dataset.profileUpload,
-      e.target.files[0],
-      e.target,
-    );
-});
-document.addEventListener("click", async (e) => {
-  const save = e.target.closest("[data-profile-save]"),
-    remove = e.target.closest("[data-profile-remove]");
-  if (!save && !remove) return;
-  const profile = save?.dataset.profileSave || remove.dataset.profileRemove;
-  const status = document.querySelector("#profile-status-" + profile);
-  const button = save || remove;
-  button.disabled = true;
-  try {
-    if (save) {
-      const id = document.querySelector(
-        '[data-profile-select="' + profile + '"]',
-      ).value;
-      if (!id) throw Error("Choose a published library photo first.");
-      await api("/api/admin/range-images", {
-        method: "POST",
-        data: { profile_id: profile, media_id: id },
-      });
-    } else {
-      await api("/api/admin/range-images/" + profile, { method: "DELETE" });
-    }
-    await load();
-    toast(
-      save
-        ? "Profile photo updated."
-        : "Photo removed from the profile. The library copy is preserved.",
-    );
-  } catch (e) {
-    status.textContent = e.message;
-    button.disabled = false;
-  }
+load().catch((e) => {
+  document.body.classList.remove("admin-loading");
+  document.body.classList.add("admin-login-mode");
+  $(".admin-nav").hidden = true;
+  $("#admin-content").innerHTML = errorHTML(e);
 });
 
 $("#owner-logout").addEventListener("click", async event => {

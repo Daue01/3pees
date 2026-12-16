@@ -1,4 +1,3 @@
-import suppliedSamples from "./supplied-samples.json" with { type: "json" };
 import catalogueBrief from "./catalogue-brief.json" with { type: "json" };
 const now = () => new Date().toISOString(),
   uuid = () => crypto.randomUUID();
@@ -93,54 +92,100 @@ function integer(v, min, max) {
 function currency(v) {
   return Math.round(num(v, 0, 1000000) * 100);
 }
-const pubProduct = (p) => ({
-  ...p,
-  price: p.price / 100,
-  desc: p.description,
-  tag: p.stock === 0 ? "Out of stock" : undefined,
+const pubProduct = (p) => {
+  const details = p.details && typeof p.details === "object" ? p.details : {};
+  const paragraphs = String(p.description || "")
+    .split(/\n{2,}/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return {
+    ...details,
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    size: p.size,
+    price: p.price / 100,
+    stock: p.stock,
+    image: p.image,
+    description: p.description,
+    desc: p.description,
+    lead: p.lead || paragraphs[0] || p.description,
+    about: paragraphs.length
+      ? paragraphs
+      : (Array.isArray(details.about) ? details.about : []),
+    ingredients: p.ingredients,
+    storage: p.storage,
+    status: p.status,
+    family: p.family || p.id,
+    ...(p.case_pack ? { casePack: p.case_pack } : {}),
+    tag: p.stock === 0 ? "Out of stock" : undefined,
+    created_at: p.created_at,
+    updated_at: p.updated_at,
+  };
+};
+const pubRecipe = (r) => ({
+  id: r.id,
+  title: r.title,
+  image: r.image,
+  imageAlt: r.image_alt,
+  meta: r.meta,
+  intro: r.intro,
+  ingredients: r.ingredients || [],
+  steps: r.steps || [],
+  productIds: r.product_ids || [],
+  ...(r.reference_name && r.reference_url
+    ? { reference: { name: r.reference_name, url: r.reference_url } }
+    : {}),
 });
+function recipeLines(value, label, maxItems, maxLength, minItems = 1) {
+  if (!Array.isArray(value) || value.length > maxItems || value.length < minItems)
+    fail(400, minItems ? `Add between ${minItems} and ${maxItems} ${label}.` : `Add up to ${maxItems} ${label}.`);
+  return value.map((line) => str(line, maxLength));
+}
+async function supabaseAdminRequest(env, path, options = {}) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY)
+    fail(503, "Set the Supabase service role key to invite or manage staff.");
+  const response = await fetch(env.SUPABASE_URL.replace(/\/+$/, "") + "/auth/v1/" + path, {
+    ...options,
+    headers: {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...options.headers,
+    },
+    signal: AbortSignal.timeout(10000),
+  });
+  let result = null;
+  try { result = await response.json(); } catch {}
+  if (!response.ok) {
+    const message = result?.msg || result?.message || result?.error_description || result?.error;
+    fail(response.status === 429 ? 429 : 400, message || "Supabase could not complete the staff invitation.");
+  }
+  return result;
+}
 const briefProducts = catalogueBrief.families.flatMap(({ variants, ...family }) =>
-  variants.map((variant) => ({
-    ...family,
-    ...variant,
-    family: variants[0].id,
-    description: family.about.join("\n\n"),
-  })),
+  variants.map((variant) => {
+    const details = {};
+    for (const key of ["directions", "uses", "usesTitle", "related", "origin", "preparation"]) {
+      const value = variant[key] ?? family[key];
+      if (value !== undefined && value !== "" && !(Array.isArray(value) && value.length === 0)) {
+        details[key] = value;
+      }
+    }
+    return {
+      ...family,
+      ...variant,
+      family: variants[0].id,
+      lead: family.lead || "",
+      case_pack: variant.casePack ?? family.casePack ?? null,
+      details,
+      description: family.about.join("\n\n"),
+    };
+  }),
 );
-const briefIds = new Set(briefProducts.map(({ id }) => id));
-const legacyIds = new Set(catalogueBrief.legacyIds);
-const approvedById = new Map(briefProducts.map(product => [product.id, product]));
 
 function bundledProductImage(image, assets) {
   return /^(images|assets)\//.test(image || "") && assets.has("/" + image);
-}
-
-function catalogueProducts(rows, assets) {
-  const storedById = new Map(rows.map((product) => [product.id, product]));
-  const approved = briefProducts.flatMap((brief) => {
-    const stored = storedById.get(brief.id);
-    if (stored?.status === "archived") return [];
-    const published = stored?.status === "published" && stored.price > 0;
-    const savedImage = published ? stored.image : "";
-    const validSavedImage = bundledProductImage(savedImage, assets)
-      || /^\/media\/[a-f0-9-]{36}$/.test(savedImage);
-    return [{
-      ...brief,
-      price: brief.price,
-      stock: published ? stored.stock : 0,
-      created_at: published ? stored.created_at : null,
-      ingredients: published ? stored.ingredients : (brief.ingredients || ""),
-      image: validSavedImage
-        ? savedImage
-        : bundledProductImage(brief.image, assets) ? brief.image : "",
-      catalogueOnly: !published,
-      desc: brief.lead,
-    }];
-  });
-  const otherPublished = rows
-    .filter(({ id, status }) => status === "published" && !briefIds.has(id) && !legacyIds.has(id))
-    .map((row) => ({ ...pubProduct(row), pricePending: row.price === 0 }));
-  return [...approved, ...otherPublished];
 }
 function paymentsEnabled(env) {
   return /^sk_(test|live)_[a-zA-Z0-9_]+$/.test(env.PAYSTACK_SECRET_KEY || "");
@@ -230,7 +275,7 @@ async function importSupplied(db, actor, assets) {
     briefProducts.map((p) =>
       db
         .prepare(
-          "INSERT INTO threepees.products(id,name,category,size,price,stock,image,description,ingredients,storage,status,created_at,updated_at) VALUES($1,$2,$3,$4,$5,0,$6,$7,$8,$9,'draft',$10,$11) ON CONFLICT DO NOTHING",
+          "INSERT INTO threepees.products(id,name,category,size,price,stock,image,description,ingredients,storage,family,lead,case_pack,details,status,created_at,updated_at) VALUES($1,$2,$3,$4,$5,0,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,'draft',$14,$15) ON CONFLICT DO NOTHING",
         )
         .bind(
           p.id,
@@ -242,6 +287,10 @@ async function importSupplied(db, actor, assets) {
           p.description,
           p.ingredients || "",
           p.storage,
+          p.family || p.id,
+          p.lead || "",
+          p.case_pack ?? null,
+          JSON.stringify(p.details || {}),
           t,
           t,
         ),
@@ -318,14 +367,23 @@ async function route(req, env, assets) {
     return json({
       signedIn: !!admin,
       admin,
+      owner: !!env.owner,
     });
   if (path.startsWith("/api/admin/")) {
     user(env);
     if (!admin)
       fail(403, "This area is restricted to the store administrator.");
+    if (path.startsWith("/api/admin/staff") && !env.owner)
+      fail(403, "Only the store owner can manage staff accounts.");
   }
   const db = env.DB;
   if (!db) fail(503, "Store database is not connected yet.");
+  if (path === "/api/recipes" && method === "GET") {
+    const { results } = await db.prepare(
+      "SELECT * FROM threepees.recipes WHERE status='published' ORDER BY created_at DESC,id LIMIT 200",
+    ).all();
+    return json({ recipes: results.map(pubRecipe) });
+  }
   if (path === "/api/payments/paystack/initialize" && method === "POST") {
     const uid = user(env);
     await rate(db, "paystack-start:" + uid, 15, 60);
@@ -483,55 +541,6 @@ async function route(req, env, assets) {
     await markPaystackPaid(db, order, "paystack", reference);
     return json({ received: true });
   }
-  if (path === "/api/range-images" && method === "GET") {
-    const rows = await db
-      .prepare(
-        "SELECT r.profile_id,r.media_id FROM threepees.range_images r JOIN threepees.media m ON m.id=r.media_id WHERE m.status='published'",
-      )
-      .all();
-    return json({
-      images: rows.results.map((r) => ({
-        profile_id: r.profile_id,
-        url: "/media/" + r.media_id,
-      })),
-    });
-  }
-  if (path === "/api/admin/range-images" && method === "GET") {
-    const rows = await db.prepare("SELECT * FROM threepees.range_images").all();
-    return json({
-      images: rows.results.map((r) => ({ ...r, url: "/media/" + r.media_id })),
-    });
-  }
-  if (path === "/api/admin/range-images" && method === "POST") {
-    const b = await body(req),
-      profile = str(b.profile_id, 80),
-      id = str(b.media_id, 80);
-    if (!suppliedSamples.some((s) => s.id === profile))
-      fail(400, "Choose one of the supplied product profiles.");
-    const media = await db
-      .prepare("SELECT status FROM threepees.media WHERE id=$1")
-      .bind(id)
-      .first();
-    if (!media || media.status !== "published")
-      fail(400, "Publish the photo before assigning it.");
-    await db
-      .prepare(
-        "INSERT INTO threepees.range_images(profile_id,media_id,updated_at) VALUES($1,$2,$3) ON CONFLICT(profile_id) DO UPDATE SET media_id=excluded.media_id,updated_at=excluded.updated_at",
-      )
-      .bind(profile, id, now())
-      .run();
-    await audit(db, user(env), "assign_profile_photo", profile);
-    return json({ ok: true });
-  }
-  if (/^\/api\/admin\/range-images\/[^/]+$/.test(path) && method === "DELETE") {
-    const id = path.split("/").pop();
-    await db
-      .prepare("DELETE FROM threepees.range_images WHERE profile_id=$1")
-      .bind(id)
-      .run();
-    await audit(db, user(env), "remove_profile_photo", id);
-    return json({ ok: true });
-  }
   if (path === "/api/media" && method === "GET") {
     const r = await db
       .prepare(
@@ -547,18 +556,16 @@ async function route(req, env, assets) {
     });
   }
   if (path === "/api/products" && method === "GET") {
-    const ids = [...briefIds];
     const { results } = await db
       .prepare(
-        `SELECT id,name,category,size,price,stock,image,description,ingredients,storage,status,created_at FROM threepees.products
-         WHERE id IN (${ids.map((_, i) => "$" + (i + 1)).join(",")})
-            OR id IN (SELECT id FROM threepees.products WHERE status='published' ORDER BY created_at,id LIMIT 1000)
-         ORDER BY created_at,id`,
+        `SELECT id,name,category,size,price,stock,image,description,ingredients,storage,status,family,lead,case_pack,details,created_at,updated_at
+         FROM threepees.products
+         WHERE status='published'
+         ORDER BY created_at,id LIMIT 1000`,
       )
-      .bind(...ids)
       .all();
     return json({
-      products: catalogueProducts(results, assets),
+      products: results.map(pubProduct),
       onlinePayment: paymentsEnabled(env),
     });
   }
@@ -567,6 +574,99 @@ async function route(req, env, assets) {
       .prepare("SELECT * FROM threepees.products ORDER BY created_at DESC LIMIT 1000")
       .all();
     return json({ products: r.results.map(pubProduct) });
+  }
+  if (path === "/api/admin/recipes" && method === "GET") {
+    const { results } = await db.prepare(
+      "SELECT * FROM threepees.recipes ORDER BY updated_at DESC,id LIMIT 500",
+    ).all();
+    return json({ recipes: results.map((recipe) => ({ ...pubRecipe(recipe), status: recipe.status, updated_at: recipe.updated_at })) });
+  }
+  if (path === "/api/admin/recipes" && method === "POST") {
+    const b = await body(req);
+    const title = str(b.title, 160);
+    const id = (b.id ? str(b.id, 80) : title.toLowerCase()
+      .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")).toLowerCase();
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) fail(400, "Use a recipe title with letters and numbers for its web address.");
+    const status = str(b.status, 12);
+    if (!["draft", "published"].includes(status)) fail(400, "Choose draft or published.");
+    const image = str(b.image || "", 150, false);
+    if (status === "published" && !image) fail(400, "Choose a photo before publishing the recipe.");
+    await validateImage(db, image, status, assets);
+    const ingredients = recipeLines(b.ingredients, "ingredients", 80, 500);
+    const steps = recipeLines(b.steps, "steps", 80, 1500);
+    const productIds = recipeLines(b.product_ids || [], "product links", 30, 80, 0);
+    const referenceName = str(b.reference_name || "", 160, false);
+    const referenceUrl = str(b.reference_url || "", 500, false);
+    if (referenceUrl) {
+      try {
+        const reference = new URL(referenceUrl);
+        if (!["http:", "https:"].includes(reference.protocol)) throw new Error();
+      } catch { fail(400, "Enter a valid recipe reference URL."); }
+    }
+    if (Boolean(referenceName) !== Boolean(referenceUrl))
+      fail(400, "Enter both the recipe source name and its URL, or leave both blank.");
+    const t = now();
+    await db.prepare(
+      `INSERT INTO threepees.recipes(id,title,image,image_alt,meta,intro,ingredients,steps,product_ids,reference_name,reference_url,status,created_at,updated_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11,$12,$13,$13)
+       ON CONFLICT(id) DO UPDATE SET title=EXCLUDED.title,image=EXCLUDED.image,image_alt=EXCLUDED.image_alt,meta=EXCLUDED.meta,intro=EXCLUDED.intro,ingredients=EXCLUDED.ingredients,steps=EXCLUDED.steps,product_ids=EXCLUDED.product_ids,reference_name=EXCLUDED.reference_name,reference_url=EXCLUDED.reference_url,status=EXCLUDED.status,updated_at=EXCLUDED.updated_at`,
+    ).bind(
+      id, title, image, str(b.image_alt || "", 300, false), str(b.meta || "", 120, false),
+      str(b.intro || "", 1500, false), JSON.stringify(ingredients), JSON.stringify(steps),
+      JSON.stringify(productIds), referenceName, referenceUrl, status, t,
+    ).run();
+    await audit(db, user(env), "save_recipe_" + status, id);
+    return json({ ok: true, id });
+  }
+  if (/^\/api\/admin\/recipes\/[a-z0-9-]+$/.test(path) && method === "DELETE") {
+    const id = decodeURIComponent(path.split("/").pop());
+    await db.prepare("DELETE FROM threepees.recipes WHERE id=$1").bind(id).run();
+    await audit(db, user(env), "delete_recipe", id);
+    return json({ ok: true });
+  }
+  if (path === "/api/admin/staff" && method === "GET") {
+    const { results } = await db.prepare(
+      "SELECT user_id,email,full_name,status,created_at FROM threepees.staff ORDER BY created_at DESC,email LIMIT 500",
+    ).all();
+    return json({ staff: results });
+  }
+  if (path === "/api/admin/staff" && method === "POST") {
+    const b = await body(req);
+    const email = str(b.email, 254).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, "Enter a valid staff email address.");
+    const fullName = str(b.full_name || "", 120, false);
+    await rate(db, "staff-invite:" + user(env), 10, 60);
+    const target = env.SITE_URL
+      ? "invite?redirect_to=" + encodeURIComponent(env.SITE_URL.replace(/\/+$/, "") + "/admin.html")
+      : "invite";
+    const invited = await supabaseAdminRequest(env, target, {
+      method: "POST",
+      body: JSON.stringify({ email, data: { full_name: fullName } }),
+    });
+    const invitedId = invited?.id || invited?.user?.id;
+    if (!invitedId) fail(502, "Supabase did not return the invited staff account.");
+    try {
+      await db.prepare(
+        "INSERT INTO threepees.staff(user_id,email,full_name,status,created_at) VALUES($1,$2,$3,'active',$4)",
+      ).bind(invitedId, email, fullName, now()).run();
+    } catch {
+      await supabaseAdminRequest(env, "admin/users/" + encodeURIComponent(invitedId), { method: "DELETE" }).catch(() => {});
+      fail(409, "A staff account with this email already exists or could not be saved.");
+    }
+    await audit(db, user(env), "invite_staff", invitedId);
+    return json({ ok: true, user_id: invitedId });
+  }
+  if (/^\/api\/admin\/staff\/[a-f0-9-]+$/.test(path) && method === "PATCH") {
+    const id = decodeURIComponent(path.split("/").pop());
+    if (id === env.SUPABASE_ADMIN_USER_ID) fail(400, "The store owner cannot be disabled here.");
+    const status = str((await body(req)).status, 12);
+    if (!["active", "disabled"].includes(status)) fail(400, "Choose active or disabled.");
+    const result = await db.prepare("UPDATE threepees.staff SET status=$1 WHERE user_id=$2")
+      .bind(status, id).run();
+    if (result.meta.changes !== 1) fail(404, "Staff account not found.");
+    await audit(db, user(env), "staff_" + status, id);
+    return json({ ok: true });
   }
   if (path === "/api/admin/import-supplied" && method === "POST")
     return json(await importSupplied(db, user(env), assets));
@@ -586,6 +686,16 @@ async function route(req, env, assets) {
       fail(400, "Invalid product state.");
     const image = str(b.image || "", 150, false);
     await validateImage(db, image, status, assets);
+    const hasFamily = Object.hasOwn(b, "family");
+    const hasLead = Object.hasOwn(b, "lead");
+    const hasCasePack = Object.hasOwn(b, "case_pack") || Object.hasOwn(b, "casePack");
+    const family = hasFamily ? (str(b.family || "", 80, false) || id) : id;
+    const lead = hasLead ? str(b.lead || "", 300, false) : "";
+    const rawPack = b.case_pack ?? b.casePack;
+    const casePack =
+      rawPack === undefined || rawPack === null || rawPack === ""
+        ? null
+        : integer(Number(rawPack), 1, 10000);
     const values = [
       str(b.name, 120),
       integer(b.category, 0, 7),
@@ -596,16 +706,23 @@ async function route(req, env, assets) {
       str(b.description || "", 3000, false),
       str(b.ingredients || "", 2000, false),
       str(b.storage || "", 1000, false),
+      b.id ? (hasFamily ? family : null) : family,
+      b.id ? (hasLead ? lead : null) : lead,
+      casePack,
       status,
       now(),
     ];
     if (b.id) {
       const result = await db
         .prepare(
-          "UPDATE threepees.products SET name=$1,category=$2,size=$3,price=$4,stock=$5,image=$6,description=$7,ingredients=$8,storage=$9,status=$10,updated_at=$11 WHERE id=$12 AND updated_at=$13 AND stock=$14",
+          "UPDATE threepees.products SET name=$1,category=$2,size=$3,price=$4,stock=$5,image=$6,description=$7,ingredients=$8,storage=$9,family=COALESCE($10,family),lead=COALESCE($11,lead),case_pack=CASE WHEN $12::boolean THEN $13 ELSE case_pack END,status=$14,updated_at=$15 WHERE id=$16 AND date_trunc('milliseconds', updated_at)=date_trunc('milliseconds', $17::timestamptz) AND stock=$18",
         )
         .bind(
-          ...values,
+          ...values.slice(0, 11),
+          hasCasePack,
+          casePack,
+          status,
+          values[13],
           id,
           str(b.updated_at, 40),
           integer(b.original_stock, 0, 1000000),
@@ -617,11 +734,15 @@ async function route(req, env, assets) {
           "This product changed while you were editing. Reload it before saving.",
         );
     } else {
+      const details =
+        b.details && typeof b.details === "object" && !Array.isArray(b.details)
+          ? JSON.stringify(b.details)
+          : "{}";
       await db
         .prepare(
-          "INSERT INTO threepees.products(name,category,size,price,stock,image,description,ingredients,storage,status,updated_at,id,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+          "INSERT INTO threepees.products(name,category,size,price,stock,image,description,ingredients,storage,family,lead,case_pack,status,updated_at,details,id,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17)",
         )
-        .bind(...values, id, now())
+        .bind(...values, details, id, now())
         .run();
     }
     await audit(db, user(env), "save_product_" + status, id);
@@ -673,7 +794,7 @@ async function route(req, env, assets) {
       alt = str(decodeURIComponent(req.headers.get("x-alt") || ""), 300, false);
     await db.prepare(
       "INSERT INTO threepees.media(id,filename,mime,bytes,alt,status,created_at,content) VALUES($1,$2,$3,$4,$5,'draft',$6,$7)"
-    ).bind(id, filename, mime, bytes.length, alt, now(), Buffer.from(bytes)).run();
+    ).bind(id, filename, mime, bytes.length, alt, now(), new Uint8Array(bytes)).run();
     await audit(db, user(env), "upload_image", id);
     return json({ ok: true, id, url: "/media/" + id });
   }
@@ -685,17 +806,6 @@ async function route(req, env, assets) {
       if (!["draft", "published"].includes(status))
         fail(400, "Choose draft or published.");
       if (status === "draft") {
-        const profileUse = await db
-          .prepare(
-            "SELECT profile_id FROM threepees.range_images WHERE media_id=$1 LIMIT 1",
-          )
-          .bind(id)
-          .first();
-        if (profileUse)
-          fail(
-            409,
-            "This image is used by a product profile. Remove it from that profile first.",
-          );
         const used = await db
           .prepare(
             "SELECT id FROM threepees.products WHERE image=$1 AND status='published' LIMIT 1",
@@ -716,15 +826,6 @@ async function route(req, env, assets) {
       return json({ ok: true });
     }
     if (method === "DELETE") {
-      const profileUse = await db
-        .prepare("SELECT profile_id FROM threepees.range_images WHERE media_id=$1 LIMIT 1")
-        .bind(id)
-        .first();
-      if (profileUse)
-        fail(
-          409,
-          "This image is used by a product profile. Remove it from that profile first.",
-        );
       const used = await db
         .prepare("SELECT id FROM threepees.products WHERE image=$1 LIMIT 1")
         .bind("/media/" + id)
@@ -791,17 +892,11 @@ async function route(req, env, assets) {
         .prepare("SELECT * FROM threepees.products WHERE id=$1 AND status='published'")
         .bind(id)
         .first();
-      const approved = approvedById.get(id);
-      if (!p || p.stock < quantity || (!approved && (legacyIds.has(id) || p.price <= 0)))
+      if (!p || p.stock < quantity || p.price <= 0)
         fail(
           409,
           "A product is unavailable or has insufficient stock. Please review your basket.",
         );
-      if (approved) {
-        p.price = currency(approved.price);
-        p.name = approved.name;
-        p.size = approved.size;
-      }
       if (!Number.isFinite(i.price) || Math.round(i.price * 100) !== p.price)
         fail(
           409,
@@ -1078,7 +1173,7 @@ async function route(req, env, assets) {
       const result = await db.batch([
         db
           .prepare(
-            "UPDATE threepees.orders SET status=$1,payment_status=$2,payment_reference=$3,delivery=$4,carrier=$5,tracking_reference=$6,updated_at=$7 WHERE id=$8 AND updated_at=$9",
+            "UPDATE threepees.orders SET status=$1,payment_status=$2,payment_reference=$3,delivery=$4,carrier=$5,tracking_reference=$6,updated_at=$7 WHERE id=$8 AND date_trunc('milliseconds', updated_at)=date_trunc('milliseconds', $9::timestamptz)",
           )
           .bind(
             status,
@@ -1093,7 +1188,7 @@ async function route(req, env, assets) {
           ),
         db
           .prepare(
-            "INSERT INTO threepees.order_events(id,order_id,status,note,created_at) SELECT $1,$2,$3,$4,$5 WHERE EXISTS(SELECT 1 FROM threepees.orders WHERE id=$6 AND updated_at=$7)",
+            "INSERT INTO threepees.order_events(id,order_id,status,note,created_at) SELECT $1,$2,$3,$4,$5 WHERE EXISTS(SELECT 1 FROM threepees.orders WHERE id=$6 AND date_trunc('milliseconds', updated_at)=date_trunc('milliseconds', $7::timestamptz))",
           )
           .bind(
             uuid(),

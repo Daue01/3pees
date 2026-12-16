@@ -6,6 +6,9 @@ dist/
 !.env.example
 .dev.vars*
 .wrangler/
+.netlify/
+supabase/functions/.env*
+!supabase/functions/.env.example
 supabase/.temp/
 .DS_Store
 Thumbs.db

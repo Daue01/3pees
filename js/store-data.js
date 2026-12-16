@@ -37,25 +37,21 @@
 
   function publishStoreData(catalogue, media) {
     const liveProducts = Array.isArray(catalogue?.products) ? catalogue.products : [];
-    globalThis.STORE_USING_FALLBACK = liveProducts.length === 0;
-    globalThis.STORE_PRODUCTS = liveProducts.length
-      ? liveProducts
-      : (globalThis.STATIC_CATALOGUE_FALLBACK ?? []);
+    globalThis.STORE_READY = true;
+    globalThis.STORE_LOAD_ERROR = !catalogue || !Array.isArray(catalogue.products);
+    globalThis.STORE_USING_FALLBACK = globalThis.STORE_LOAD_ERROR;
+    globalThis.STORE_PRODUCTS = liveProducts;
     globalThis.STORE_ONLINE_PAYMENT = catalogue?.onlinePayment === true;
-    globalThis.STORE_LOAD_ERROR = !catalogue;
     if (media) globalThis.STORE_MEDIA = media.media;
     globalThis.dispatchEvent(new CustomEvent("store-data-ready"));
   }
 
   loadEnhancements();
   if (document.querySelector("[data-admin-links]")) {
-    get("/api/session", 4000).then((session) => {
-      if (!session?.admin) return;
-      const adminLink = document.createElement("a");
-      adminLink.href = "admin.html";
-      adminLink.textContent = "Store administration";
-      document.querySelector("[data-admin-links]")?.append(adminLink);
-    });
+    const adminLink = document.createElement("a");
+    adminLink.href = "/admin.html";
+    adminLink.textContent = "Store administration";
+    document.querySelector("[data-admin-links]")?.append(adminLink);
   }
 
   const needsCatalogue = [

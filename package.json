@@ -7,13 +7,13 @@
     "start": "node --env-file-if-exists=.env tools/dev.mjs",
     "dev": "npm start",
     "build": "node tools/build.mjs",
-    "test": "node tests/store.test.mjs"
+    "test": "node tests/store.test.mjs && node tests/edge.test.mjs"
   },
   "dependencies": {
-    "three": "0.187.0",
     "postgres": "3.4.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.5.15"
+    "@electric-sql/pglite": "0.5.15",
+    "supabase": "^3.6.0"
   }
 }

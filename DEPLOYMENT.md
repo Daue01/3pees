@@ -1,0 +1,87 @@
+# Supabase Edge Function deployment
+
+The frontend is plain HTML, CSS and JavaScript on Netlify. The store Supabase
+Edge Function handles the catalogue, owner login, uploads, inventory, orders and
+payments. Netlify forwards /api/* and /media/* to that function using
+netlify.toml. No Netlify function or hosted Node server is required.
+Keeping these paths on the storefront domain preserves secure login cookies.
+
+## Supabase
+
+Use project mtqvfdoamddzptvljvwe, matching the current project URL.
+Before running setup on an existing database, inspect its schema and migrations.
+For a new database, run database/0000_store.sql in the SQL Editor.
+This contains the complete schema and initial catalogue. Review initial stock
+before accepting orders.
+
+Create or select the confirmed store owner's Supabase Auth account. Set these
+Edge Function secrets in the project's dashboard.
+
+| Secret | Value |
+| --- | --- |
+| SITE_URL | https://3pees.netlify.app |
+| STORE_ADMIN_USER_ID | Confirmed owner's Auth user UUID |
+| STORE_SERVICE_ROLE_KEY | Supabase secret key used only to send staff invitations. Keep it private. |
+| STORE_DATABASE_URL | Optional transaction pooler URL, including a URL-encoded password. Defaults to Supabase's built-in SUPABASE_DB_URL. |
+| STORE_PUBLISHABLE_KEY | Optional key override. Defaults to Supabase's built-in project keys. |
+| PAYSTACK_SECRET_KEY | Optional. Leave empty for bank transfers only. |
+
+Supabase supplies SUPABASE_URL and database credentials inside hosted Edge
+Functions. Do not upload the root .env as function secrets. Custom settings use
+the STORE_ prefix because SUPABASE_ is reserved.
+
+Deploy from the repository root with an authenticated Supabase CLI.
+
+Apply `supabase/migrations/20261216010000_recipes_and_staff.sql` to the store
+database before deploying the recipe and staff dashboard changes. Set
+`STORE_SERVICE_ROLE_KEY` in the Supabase Edge Function secrets to enable staff
+invitations. This key stays server-side.
+
+    supabase functions deploy store --project-ref mtqvfdoamddzptvljvwe
+
+The CLI bundles the shared modules imported by supabase/functions/store/index.ts.
+The Deno import map pins postgres to version 3.4.7.
+The function's verify_jwt setting is false because browsing and webhooks are
+public. The function checks the owner's or an active staff member's Auth session
+on admin requests, checks the storefront origin for browser writes, and validates
+payment webhook signatures. Only the owner can invite or disable staff. Local
+admin access is never enabled in the hosted function.
+
+## Netlify
+
+Deploy the repository root to the existing Netlify site. The checked-in
+netlify.toml sets npm run build and dist/site and includes the proxy rules.
+Keep backend credentials in Supabase. A static folder upload without these
+proxy rules leaves the backend disconnected.
+
+Deploy the Edge Function before publishing the frontend routing change.
+Future changes to backend modules also require a Supabase function deployment.
+A Netlify frontend deployment alone does not deploy Supabase functions.
+
+## Verify the published store
+
+1. Open /api/products on the Netlify domain and confirm a JSON catalogue.
+2. Open /admin.html, or use Store administration in the footer.
+3. Sign in with the configured owner's email and password.
+4. Upload and publish an image, create a product, and confirm it appears in the shop.
+5. Change its stock and confirm the shop shows the new quantity.
+6. Submit a test bank-transfer order and confirm it appears in admin.
+
+For Paystack, set the test secret and register
+https://3pees.netlify.app/api/payments/paystack/webhook as the webhook.
+Confirm a test checkout before configuring live payments. SITE_URL controls
+the payment return origin and must match the public storefront.
+
+## Local verification
+
+    npm test
+    npm run build
+
+Tests use an isolated database and simulated Auth/payment responses. They do not
+change production stock or charge customers. Edge tests exercise the same
+request handler used by the function. Hosted proxy behavior still needs the live
+checks above after deployment.
+
+Uploaded images remain in the private PostgreSQL media table. The Edge Function
+handles upload and retrieval. Supabase Storage is not required by this
+implementation.

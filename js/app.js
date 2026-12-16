@@ -48,24 +48,19 @@ const categories = [
 let products = Array.isArray(globalThis.STORE_PRODUCTS)
   ? globalThis.STORE_PRODUCTS
   : [];
-const bundledPackshots = new Map(
-  (globalThis.STATIC_CATALOGUE_FALLBACK ?? []).map((product) => [product.id, product.image]),
-);
+const frozenPastryProducts = () => products.filter((p) => p.category === 7);
 const purchasable = (p) => !p.catalogueOnly && p.price > 0 && p.stock > 0;
 const imageSrc = (p) =>
   p.image
     ? esc(
-        p.image.startsWith("/media/")
+        p.image.startsWith("/media/") || /^images\//.test(p.image)
           ? p.image
-          : bundledPackshots.get(p.id) ||
-              (/^images\//.test(p.image)
-                ? p.image
-                : /^assets\//.test(p.image)
-                  ? "images/" + p.id + ".webp"
-                  : "images/" + p.image + ".jpg"),
+          : /^assets\//.test(p.image)
+            ? "images/" + p.id + ".webp"
+            : "images/" + p.image + ".jpg",
       )
     : "images/product-placeholder.svg";
-const recipeData = [
+const builtInRecipeData = [
   {
     id: "jollof",
     title: "Nigerian Party Jollof Rice",
@@ -265,6 +260,7 @@ const recipeData = [
     ]
   }
 ];
+let recipeData = [...builtInRecipeData];
 
 // Keep earlier recipe links working for visitors who saved them.
 const previousRecipes = [
@@ -411,23 +407,25 @@ const page = (location.pathname.split("/").pop() || "index.html").replace(
 );
 if (page === "index") document.body.classList.add("page-home");
 const navigation = [
-  ["Shop Products", "shop.html", ["shop", "product"]],
-  ["For Businesses", "business.html", ["business"]],
-  ["Where to Buy", "where-to-buy.html", ["where-to-buy"]],
-  ["Recipes", "recipes.html", ["recipes", "recipe"]],
-  ["About Us", "about.html", ["about"]],
+  ["Shop Products", "#products", "products", ["shop", "product"]],
+  ["For Businesses", "business.html#quote-form", "quote-form", ["business"]],
+  ["Where to Buy", "#where-to-buy", "where-to-buy", ["where-to-buy"]],
+  ["Recipes", "#recipes", "recipes", ["recipes", "recipe"]],
+  ["About Us", "#about", "about", ["about"]],
 ];
-const homeAnchors = ["shop.html", "business.html", "where-to-buy.html", "#recipes", "#about"];
 const nav = navigation
-  .map(([label, href, pages], index) => {
-    return `<a href="${page === "index" ? homeAnchors[index] : href}"${pages.includes(page) ? ' class="active" aria-current="page"' : ""}>${label}</a>`;
+  .map(([label, anchor, section, pages]) => {
+    const href = section === "quote-form"
+      ? page === "business" ? "#quote-form" : "business.html#quote-form"
+      : page === "index" ? anchor : `index.html${anchor}`;
+    return `<a href="${href}"${pages.includes(page) ? ' class="active" aria-current="page"' : ""}>${label}</a>`;
   })
   .join("");
 const glovoUrl = "https://glovoapp.com/ng/en/lagos/";
 const announcements = [
   ["Glovo", "Your pantry favourites, without the grocery run.", "Shop on Glovo", glovoUrl],
-  ["Mall Availability", "On your next grocery run, look out for 3Pees.", "Find a Store", "where-to-buy.html#find-in-stores"],
-  ["B2B Orders", "You run the kitchen. We’ll handle the pastries.", "Shop frozen pastries", "business.html#frozen-range"],
+  ["Mall Availability", "On your next grocery run, look out for 3Pees.", "Find a Store", page === "index" ? "#find-in-stores" : "index.html#find-in-stores"],
+  ["B2B Orders", "You run the kitchen. We’ll handle the pastries.", "Request a Quote", page === "business" ? "#quote-form" : "business.html#quote-form"],
 ];
 $("header").innerHTML = `
   <div class="announcement-bar" role="region" aria-label="Store announcements">
@@ -594,7 +592,7 @@ const stockistLogos = [
   ["Pick n Pay", "stockist-pick-n-pay.jpg"],
   ["Shoprite", "stockist-shoprite.jpg"],
 ];
-const stockistCarousel = () => `<section class="stockist-carousel" data-stockist-carousel aria-label="Places to buy 3Pees">
+const stockistCarousel = () => `<section class="stockist-carousel" id="find-in-stores" data-stockist-carousel aria-label="Places to buy 3Pees">
   <div class="stockist-carousel-head"><div><span class="eyebrow">Where to buy</span><h2>Find 3Pees near you.</h2></div>
     <div class="stockist-carousel-controls"><button type="button" data-stockist-prev aria-label="Show previous retailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" data-stockist-next aria-label="Show next retailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
   </div>
@@ -602,6 +600,48 @@ const stockistCarousel = () => `<section class="stockist-carousel" data-stockist
     ${stockistLogos.map(([name, file]) => `<figure class="stockist-slide"><img src="images/${file}" alt="${esc(name)} logo" loading="lazy" decoding="async"><figcaption>${esc(name)}</figcaption></figure>`).join("")}
   </div>
 </section>`;
+const buyingOptions = () => `<div class="buying-options" aria-label="Ways to buy 3Pees">
+  <article class="buying-option"><span class="buying-option-number">01</span><div class="eyebrow">Shop online</div><h3>Get it on Glovo.</h3><p>Your pantry favourites, delivered to your door.</p><a class="text-link" href="${glovoUrl}" target="_blank" rel="noopener">Shop on Glovo <span aria-hidden="true">↗</span></a></article>
+  <article class="buying-option"><span class="buying-option-number">02</span><div class="eyebrow">Find a retailer</div><h3>Shop in store.</h3><p>Find 3Pees at supermarkets and local retailers near you.</p><a class="text-link" href="#find-in-stores">Find a Store <span aria-hidden="true">↓</span></a></article>
+  <article class="buying-option"><span class="buying-option-number">03</span><div class="eyebrow">For your kitchen</div><h3>Order for business.</h3><p>Frozen pies, samosas and spring rolls for busy kitchens.</p><a class="text-link" href="business.html#quote-form">Request a Quote <span aria-hidden="true">↓</span></a></article>
+</div>`;
+const pastryQuoteForm = () => {
+  const options = frozenPastryProducts()
+    .map((product) => `<option value="${esc(product.name)}">${esc(product.name)}</option>`)
+    .join("");
+  return `<section class="wrap section pastry-quote-section" id="quote-form" aria-labelledby="quote-heading">
+    <div class="pastry-quote-grid">
+      <div class="pastry-quote-copy"><div class="eyebrow">Business orders</div><h2 id="quote-heading">Let’s plan your pastry supply.</h2>
+        <p>Tell us what your kitchen needs. Our team will follow up with availability, pack sizes and a tailored quote.</p>
+        <div class="pastry-quote-points"><span>Made for bakeries, restaurants and caterers</span><span>Choose the products and volumes that suit your kitchen</span><span>Our team will confirm delivery and pricing</span></div>
+      </div>
+      <form class="inline-quote" id="pastry-quote-form">
+        <div class="eyebrow">Request a quote</div><h3>Tell us about your kitchen.</h3>
+        <div class="form-grid">
+          <label>Your name<input name="name" required maxlength="100" autocomplete="name"></label>
+          <label>Business name<input name="business" required maxlength="120" autocomplete="organization"></label>
+          <label>Phone number<input name="phone" type="tel" required maxlength="30" autocomplete="tel"></label>
+          <label>Email address<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+          <label>Pastry of interest<select name="pastry"><option value="Any pastry">Any pastry</option>${options}</select></label>
+          <label>Estimated packs per order<input name="volume" maxlength="80" placeholder="For example, 20 packs"></label>
+          <label class="full">What would you like us to know?<textarea name="message" rows="3" maxlength="1000" placeholder="Tell us about your order or delivery needs"></textarea></label>
+        </div>
+        <p class="form-note" id="quote-status" aria-live="polite">Your details will open as a prepared WhatsApp message for our team.</p>
+        <button class="btn" type="submit">Request a Quote</button>
+      </form>
+    </div>
+  </section>`;
+};
+const refreshPastryQuoteOptions = () => {
+  const select = $('#pastry-quote-form select[name="pastry"]');
+  if (!select) return;
+  const selected = select.value;
+  select.innerHTML = `<option value="Any pastry">Any pastry</option>${frozenPastryProducts()
+    .map((product) => `<option value="${esc(product.name)}">${esc(product.name)}</option>`)
+    .join("")}`;
+  if ([...select.options].some((option) => option.value === selected))
+    select.value = selected;
+};
 const recipeCard = (recipe) => {
   const href = `recipe.html?id=${encodeURIComponent(recipe.id)}`;
   return `<article class="card retail-card recipe-card">
@@ -611,7 +651,7 @@ const recipeCard = (recipe) => {
     <div class="card-body recipe-body">
       <span class="recipe-meta">${esc(recipe.meta)}</span>
       <h3><a href="${href}">${esc(recipe.title)}</a></h3>
-      <p class="card-description">${recipe.productIds.map(id => globalThis.STATIC_CATALOGUE_FALLBACK?.find(p => p.id === id)).filter(Boolean).map(p => `<a href="${productUrl(p)}">${esc(p.name)}</a>`).join(", ")}</p>
+      <p class="card-description">${recipe.productIds.map(id => products.find(p => p.id === id)).filter(Boolean).map(p => `<a href="${productUrl(p)}">${esc(p.name)}</a>`).join(", ")}</p>
       <div class="card-purchase-row recipe-card-purchase">
         <a href="${href}" class="btn small card-cta" aria-label="View recipe for ${esc(recipe.title)}"><span class="card-cta-full">View recipe</span><span class="card-cta-short" aria-hidden="true">View</span></a>
       </div>
@@ -654,9 +694,9 @@ const featuredProducts = () => {
     .filter((variants) => variants[0].category < categories.length)
     .reverse()
     .map((variants) => variants
-      .filter((p) => p.created_at && !p.catalogueOnly)
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0] || variants[0])
-    .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+      .filter((p) => p.created_at)
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || variants[0])
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   return homeCategory === "all"
     ? matching.slice(0, 4)
     : matching.filter((product) => product.category === Number(homeCategory));
@@ -667,7 +707,11 @@ function renderHomeProducts() {
   const matching = featuredProducts();
   grid.innerHTML = matching.length
     ? productShelf(matching, "Featured Products")
-    : '<p class="empty">No products in this category yet.</p>';
+    : !globalThis.STORE_READY
+      ? '<p class="empty">Loading products…</p>'
+      : globalThis.STORE_LOAD_ERROR
+        ? '<p class="empty">We could not load the catalogue right now. Please refresh in a moment.</p>'
+        : '<p class="empty">No products in this category yet.</p>';
   $("#home-filter-description").textContent = homeCategory === "all"
     ? "Latest products from our range"
     : `${categories[Number(homeCategory)]} products`;
@@ -694,7 +738,7 @@ function home() {
     <div class="home-featured" id="featured-products" aria-labelledby="featured-heading">
       <div class="section-head"><h3 id="featured-heading">Featured Products</h3><a class="text-link" id="home-view-all" href="shop.html">View All Products</a></div>
       ${catalogueStatusNote()}
-      <div id="home-product-list">${productShelf(featured, "Featured Products")}</div>
+      <div id="home-product-list">${featured.length ? productShelf(featured, "Featured Products") : !globalThis.STORE_READY ? '<p class="empty">Loading products…</p>' : '<p class="empty">No products in this category yet.</p>'}</div>
     </div>
   </section>
 
@@ -705,16 +749,17 @@ function home() {
         <div class="eyebrow">FROZEN PASTRY SUPPLY</div>
         <h2 id="business-heading">Less prep. More serving.</h2>
         <p>Frozen pies, samosas and spring rolls for bakeries, restaurants and more.</p>
-        <a href="business.html#frozen-range" class="btn">View all ${frozenPastryRange.length} frozen pastries</a>
+        <a href="business.html#quote-form" class="btn">Request a Quote</a>
       </div>
     </div>
   </div></section>
 
   <section class="home-channels" id="where-to-buy" aria-labelledby="channels-heading"><div class="wrap section">
-    <div class="section-head"><h2 id="channels-heading">Where to Buy</h2></div>
+    <div class="section-head"><div><div class="eyebrow">Three easy ways to shop</div><h2 id="channels-heading">Where to Buy</h2></div></div>
+    ${buyingOptions()}
     ${stockistCarousel()}
   </div></section>
-  <section class="wrap section" id="recipes"><div class="section-head"><h2>Recipes &amp; Food Inspiration</h2><a href="recipes.html" class="text-link">All recipes</a></div><div class="recipes">${recipeData.slice(0, 3).map(recipeCard).join("")}</div></section>
+  <section class="wrap section" id="recipes"><div class="section-head"><h2>Recipes &amp; Food Inspiration</h2><a href="recipes.html" class="text-link">All recipes</a></div><div class="recipes">${recipeData.slice(0, 4).map(recipeCard).join("")}</div></section>
   <section class="wrap section" id="about"><div class="story-strip"><img src="images/chef.jpg" alt="Preparing everyday ingredients in the kitchen" loading="lazy"><div><h2>Our Story</h2><p>We’re a Nigerian food-processing company bringing everyday pantry essentials, cooking ingredients, snacks and drinks to households, while supplying frozen pastries to businesses that need to keep their kitchens moving.</p><a href="about.html" class="btn">Meet 3Pees</a></div></div></section>`;
 }
 
@@ -890,13 +935,17 @@ function renderProducts() {
   }
   $("#catalogue").innerHTML = !products.length
     ? '<div class="empty"><h3>' +
-      (globalThis.STORE_LOAD_ERROR
-        ? "Our shop is taking a moment."
-        : "Something good is on its way.") +
+      (!globalThis.STORE_READY
+        ? "Loading products…"
+        : globalThis.STORE_LOAD_ERROR
+          ? "Our shop is taking a moment."
+          : "Something good is on its way.") +
       "</h3><p>" +
-      (globalThis.STORE_LOAD_ERROR
-        ? "We could not load the catalogue. Please refresh in a moment."
-        : "The store is preparing its products. Please check back soon.") +
+      (!globalThis.STORE_READY
+        ? "Fetching the latest store catalogue."
+        : globalThis.STORE_LOAD_ERROR
+          ? "We could not load the catalogue. Please refresh in a moment."
+          : "The store is preparing its products. Please check back soon.") +
       "</p></div>"
     : list.length
       ? sort === "featured" || selectedCategory !== "all"
@@ -934,10 +983,13 @@ function currentProduct() {
 function product() {
   const p = currentProduct();
   if (!p)
-    return (
-      intro("Our pantry", "Product not found.") +
-      '<div class="wrap section"><a class="btn" href="shop.html">Back to shop</a></div>'
-    );
+    return !globalThis.STORE_READY
+      ? intro("Our pantry", "Loading product…") +
+        '<div class="wrap section"><p>Fetching the latest product details…</p></div>'
+      : (
+          intro("Our pantry", "Product not found.") +
+          '<div class="wrap section"><a class="btn" href="shop.html">Back to shop</a></div>'
+        );
   document.title = p.name + " | 3 Pees Foods";
   const canPurchase = purchasable(p);
   const variants = variantsFor(p);
@@ -1041,6 +1093,11 @@ function renderCart() {
       '<div class="empty full"><h2>Your pantry adventure starts here.</h2><p>Your basket is empty. Let’s find you something good.</p><a href="shop.html" class="btn">Explore the shop</a></div>';
     return;
   }
+  if (!globalThis.STORE_READY && !products.length) {
+    $("#cart-content").innerHTML =
+      '<div class="empty full"><h2>Loading your basket…</h2><p>Checking live stock and prices.</p></div>';
+    return;
+  }
   $("#cart-content").innerHTML = `<div>${products
     .filter((p) => cart[p.id])
     .map(
@@ -1066,6 +1123,7 @@ function paymentOptions() {
   </select></label>`;
 }
 function checkout() {
+  const waitingForCatalogue = cartCount() && !globalThis.STORE_READY && !products.length;
   return (
     intro(
       "Secure checkout",
@@ -1073,7 +1131,9 @@ function checkout() {
       checkoutIntro(),
     ) +
     `<section class="wrap cart-layout">${
-      cartCount()
+      waitingForCatalogue
+        ? '<div class="empty full"><h2>Checking your basket…</h2><p>Loading live prices and stock before checkout.</p></div>'
+        : cartCount()
         ? `<form class="form-card" id="checkout-form"><h3>Delivery details</h3><div class="form-grid"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Phone number<input type="tel" name="phone" required pattern="[+0-9 \\(\\)\\-]{7,20}" maxlength="20" autocomplete="tel"></label><label>Delivery area<select name="area" required><option value="">Select a Lagos area</option><option>Ikeja</option><option>Lekki</option><option>Victoria Island</option><option>Yaba</option><option>Surulere</option><option>Other Lagos area</option></select></label><label class="full">Street address<input name="address" required maxlength="250" autocomplete="street-address"></label><label class="full">Delivery notes (optional)<textarea name="notes" maxlength="500"></textarea></label>${paymentOptions()}</div><label class="order-consent"><input type="checkbox" required><span>I understand that delivery charges are confirmed separately. I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label><p class="form-note">Your details are sent securely to the store to manage this order. Do not enter card details.</p><button class="btn" type="submit" ${globalThis.STORE_USING_FALLBACK ? "disabled" : ""}>Place order</button><div id="checkout-status" role="status">${globalThis.STORE_USING_FALLBACK ? inventoryNotice() : ""}</div></form><aside class="summary-box"><h3>Your basket</h3>${products
             .filter((p) => cart[p.id])
             .map(
@@ -1088,13 +1148,6 @@ function checkout() {
   );
 }
 
-const frozenPastryRange = [
-  { id: "frozen-meat-pie-150g", name: "Frozen Meat Pie", weight: "150 g", pack: "40 pieces per pack", price: 21500, image: "images/frozen-meat-pie-150g.webp", desc: "A familiar bakery favourite, ready for your kitchen." },
-  { id: "frozen-chicken-pie-150g", name: "Frozen Chicken Pie", weight: "150 g", pack: "40 pieces per pack", price: 21500, image: "images/frozen-chicken-pie-150g.webp", desc: "A savoury chicken pie that helps keep service moving." },
-  { id: "frozen-fish-pie-150g", name: "Frozen Fish Pie", weight: "150 g", pack: "40 pieces per pack", price: 21500, image: "images/frozen-fish-pie-150g.webp", desc: "A fish pie option for cafés, caterers and busy kitchens." },
-  { id: "frozen-beef-samosa-40g", name: "Frozen Beef Samosa", weight: "40 g", pack: "100 pieces per pack", price: 26875, image: "images/frozen-beef-samosa-40g.webp", desc: "Crisp, savoury small bites without the folding prep." },
-  { id: "frozen-vegetable-spring-roll-50g", name: "Frozen Vegetable Spring Roll", weight: "50 g", pack: "100 pieces per pack", price: 26875, image: "images/frozen-vegetable-spring-roll-50g.webp", desc: "A convenient vegetable option for menus and events." },
-];
 function remainingPastryPacks(product) {
   return product && purchasable(product)
     ? Math.max(0, Math.min(20, product.stock - (cart[product.id] || 0)))
@@ -1148,34 +1201,45 @@ function contactDetails() {
   </div>`;
 }
 
-function business() {
-  const pastryCard = (pastry) => {
-    const liveProduct = products.find((product) => product.id === pastry.id);
-    const price = liveProduct?.price > 0 ? liveProduct.price : pastry.price;
-    const maxPacks = remainingPastryPacks(liveProduct);
+function renderBusinessPastries() {
+  const host = $("#business-pastry-list");
+  if (!host) return;
+  const pastries = frozenPastryProducts();
+  if (!pastries.length) {
+    host.innerHTML = `<div class="empty"><h3>${!globalThis.STORE_READY ? "Loading frozen pastries…" : globalThis.STORE_LOAD_ERROR ? "We could not load frozen pastries right now." : "No frozen pastries are currently published."}</h3><p>${!globalThis.STORE_READY ? "Fetching the latest wholesale packs." : "Please check back soon or contact our team."}</p></div>`;
+    return;
+  }
+  const pastryCard = (p) => {
+    const price = p.price;
+    const maxPacks = remainingPastryPacks(p);
     const available = maxPacks > 0;
-    const productHref = `product.html?id=${encodeURIComponent(pastry.id)}`;
-    return `<article class="pastry-range-card" data-pastry-id="${esc(pastry.id)}" data-pastry-price="${price}" data-pastry-max="${maxPacks}">
-      <a class="pastry-range-photo" href="${productHref}" aria-label="View ${esc(pastry.name)} details"><img src="${esc(pastry.image)}" alt="${esc(pastry.name)} packaging" loading="lazy" decoding="async"></a>
-      <div class="pastry-range-copy"><div class="eyebrow">Frozen pastry supply</div><h3><a href="${productHref}">${esc(pastry.name)} · ${esc(pastry.weight.replace(/\s+/g, ""))}</a></h3><p>${esc(pastry.desc)}</p>
-        <ul class="pastry-pack-facts"><li>${esc(pastry.pack)}</li></ul>
-        <div class="pastry-range-price"><strong>${money(price)}</strong><span>per pack</span></div>
-        <div class="pastry-quantity-row"><span class="pastry-quantity-label">Packs</span><div class="pastry-quantity-stepper" role="group" aria-label="${esc(pastry.name)} pack quantity">
+    const productHref = `product.html?id=${encodeURIComponent(p.id)}`;
+    const packFact = p.casePack ? `${p.casePack} pieces per pack · ${p.size} each` : p.size;
+    return `<article class="pastry-range-card" data-pastry-id="${esc(p.id)}" data-pastry-price="${price}" data-pastry-max="${maxPacks}">
+      <a class="pastry-range-photo" href="${productHref}" aria-label="View ${esc(p.name)} details"><img src="${imageSrc(p)}" alt="${esc(p.name)} packaging" loading="lazy" decoding="async"></a>
+      <div class="pastry-range-copy"><div class="eyebrow">Frozen pastry supply</div><h3><a href="${productHref}">${esc(p.name)} · ${esc(String(p.size || "").replace(/\s+/g, ""))}</a></h3><p>${esc(p.lead || p.desc || "")}</p>
+        <ul class="pastry-pack-facts"><li>${esc(packFact)}</li></ul>
+        <div class="pastry-range-price"><strong>${price > 0 ? money(price) : "Enquire for price"}</strong><span>${price > 0 ? "per pack" : ""}</span></div>
+        <div class="pastry-quantity-row"><span class="pastry-quantity-label">Packs</span><div class="pastry-quantity-stepper" role="group" aria-label="${esc(p.name)} pack quantity">
           <button type="button" data-pastry-qty="-1" aria-label="Remove one pack" disabled>−</button>
           <output data-pastry-count="1" aria-live="polite">1 pack</output>
           <button type="button" data-pastry-qty="1" aria-label="Add one pack"${!available || maxPacks <= 1 ? " disabled" : ""}>+</button>
         </div></div>
-        <div class="pastry-range-total"><span>Total</span><strong data-pastry-total>${money(price)}</strong></div>
-        <div class="pastry-card-actions"><a class="btn outline" href="${productHref}">View Product</a><button class="btn small" type="button" data-add="${esc(pastry.id)}" data-quantity="1"${!available ? " disabled" : ""}>Add to Basket</button></div>
-        <p class="pastry-availability"${available ? " hidden" : ""}>${liveProduct && purchasable(liveProduct) ? "Your basket has the maximum available packs." : "Currently unavailable online."}</p>
+        <div class="pastry-range-total"><span>Total</span><strong data-pastry-total>${price > 0 ? money(price) : "—"}</strong></div>
+        <div class="pastry-card-actions"><a class="btn outline" href="${productHref}">View Product</a><button class="btn small" type="button" data-add="${esc(p.id)}" data-quantity="1"${!available ? " disabled" : ""}>Add to Basket</button></div>
+        <p class="pastry-availability"${available ? " hidden" : ""}>${purchasable(p) ? "Your basket has the maximum available packs." : "Currently unavailable online."}</p>
       </div>
     </article>`;
   };
+  host.innerHTML = productShelf(pastries, "Frozen Pastry Supply", "pastry-range-grid", pastryCard);
+}
+
+function business() {
   return `<section class="pastry-hero pastry-hero--wide" aria-labelledby="pastry-heading">
     <div class="pastry-hero-copy"><div class="eyebrow">Frozen Pastry Supply</div>
       <h1 id="pastry-heading">Less prep.<br><em>More serving.</em></h1>
       <p>Frozen pies, samosas and spring rolls for bakeries, restaurants, caterers and busy kitchens.</p>
-      <div class="hero-buttons"><a class="btn" href="#frozen-range">Explore the range</a><a class="btn outline" href="contact.html?topic=business">Contact us</a></div>
+      <div class="hero-buttons"><a class="btn" href="#quote-form">Request a Quote</a><a class="btn outline" href="#frozen-range">Explore the range</a></div>
       <p class="pastry-hero-note">Prepared and stocked frozen. Order by the full pack.</p>
     </div>
     <div class="pastry-hero-visual">
@@ -1184,9 +1248,10 @@ function business() {
       <span class="pastry-video-caption">Meat pies · samosas · spring rolls</span>
     </div>
   </section>
+  ${pastryQuoteForm()}
   <section class="wrap section pastry-range-section" id="frozen-range" aria-labelledby="frozen-range-heading">
     <div class="section-head"><div><div class="eyebrow">A little less prep</div><h2 id="frozen-range-heading">Your pastry line-up.</h2><p>Choose full packs for your bakery, restaurant, catering team or event kitchen.</p></div><a class="text-link" href="contact.html?topic=business">Contact us</a></div>
-    ${productShelf(frozenPastryRange, "Frozen Pastry Supply", "pastry-range-grid", pastryCard)}
+    <div id="business-pastry-list"><div class="empty"><h3>Loading frozen pastries…</h3><p>Fetching the latest wholesale packs.</p></div></div>
     <p class="pastry-range-note">Keep frozen until ready to prepare. Cook thoroughly and follow the storage and preparation directions on each pack. Order full packs online; delivery and payment details are confirmed at checkout.</p>
   </section>
   <section class="wrap section business-contact" aria-labelledby="business-contact-heading">
@@ -1416,7 +1481,7 @@ function openWhatsApp(message) {
     "noopener,noreferrer",
   );
 }
-function bindWhatsAppForm(formId, statusId, makeMessage) {
+function bindWhatsAppForm(formId, statusId, makeMessage, buttonLabel = "Continue in WhatsApp") {
   const form = $(formId);
   if (!form) return;
   const note = form.querySelector(".form-note"),
@@ -1425,7 +1490,7 @@ function bindWhatsAppForm(formId, statusId, makeMessage) {
     note.textContent = whatsappTarget
       ? "Your message opens in WhatsApp addressed to 3Pees. Review it and tap Send."
       : "Your message opens in WhatsApp. Select your saved 3Pees contact to send it.";
-  if (button) button.textContent = "Continue in WhatsApp";
+  if (button) button.textContent = buttonLabel;
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const status = $(statusId);
@@ -1433,6 +1498,27 @@ function bindWhatsAppForm(formId, statusId, makeMessage) {
     openWhatsApp(makeMessage(form));
   });
 }
+function loadPublishedRecipes() {
+  fetch("/api/recipes", { headers: { Accept: "application/json" } })
+    .then((response) => response.ok ? response.json() : null)
+    .then((data) => {
+      if (!Array.isArray(data?.recipes)) return;
+      const managed = data.recipes;
+      const ids = new Set(managed.map((item) => item.id));
+      recipeData = [...managed, ...builtInRecipeData.filter((item) => !ids.has(item.id))];
+      if (page === "index") {
+        const list = $("#recipes .recipes");
+        if (list) list.innerHTML = recipeData.slice(0, 4).map(recipeCard).join("");
+      } else if (page === "recipes") {
+        const list = $("#main .recipes");
+        if (list) list.innerHTML = recipeData.map(recipeCard).join("");
+      } else if (page === "recipe") {
+        $("#main").innerHTML = recipe();
+      }
+    })
+    .catch(() => {});
+}
+
 const views = {
   index: home,
   "our-products": shop,
@@ -1448,8 +1534,9 @@ const views = {
   "where-to-buy": () =>
     intro("Where to Buy", "Your Favourites. Your Way.", "Your pantry favourites, without the grocery run.") +
     `<section class="wrap section no-margin">
+      ${buyingOptions()}
       ${stockistCarousel()}
-      <section class="store-locator" id="find-in-stores" aria-labelledby="stockists-heading">
+      <section class="store-locator" aria-labelledby="stockists-heading">
         <h2 id="stockists-heading">Find in Stores</h2>
         <p>Tell us your neighbourhood and the product you’re looking for. We can help you find a stockist and check availability before you make the trip.</p>
         <a class="btn" href="contact.html?topic=stockists">Ask about a stockist</a>
@@ -1469,6 +1556,7 @@ const views = {
   terms: () => policy("terms"),
 };
 $("#main").insertAdjacentHTML("beforeend", (views[page] || home)());
+loadPublishedRecipes();
 const waFloat = document.createElement("a");
 waFloat.className = "wa-float";
 waFloat.href = buildWhatsAppLink("Hello 3 Pees Foods! I have a question about your products.");
@@ -1539,7 +1627,7 @@ if (page === "contact")
       `Message: ${fields.get("message")}`,
     ].join("\n");
   });
-if (["#products", "#featured-products", "#where-to-buy", "#find-in-stores", "#business", "#recipes", "#about"].includes(location.hash)) {
+if (["#products", "#featured-products", "#where-to-buy", "#find-in-stores", "#business", "#quote-form", "#frozen-range", "#recipes", "#about"].includes(location.hash)) {
   document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
 }
 if (page === "shop" || page === "our-products") {
@@ -1559,6 +1647,21 @@ if (page === "shop" || page === "our-products") {
   if (location.search.includes("search=1")) $("#search").focus();
 }
 if (page === "cart") renderCart();
+if (page === "business") renderBusinessPastries();
+if (page === "business" || page === "index")
+  bindWhatsAppForm("#pastry-quote-form", "#quote-status", (form) => {
+    const fields = new FormData(form);
+    return [
+      "Hello 3Pees, I’d like a frozen pastry supply quote.",
+      `Name: ${fields.get("name")}`,
+      `Business: ${fields.get("business")}`,
+      `Phone: ${fields.get("phone")}`,
+      `Email: ${fields.get("email")}`,
+      `Pastry: ${fields.get("pastry")}`,
+      `Estimated packs per order: ${fields.get("volume") || "Not specified"}`,
+      `Notes: ${fields.get("message") || "None"}`,
+    ].join("\n");
+  }, "Request a Quote");
 document.addEventListener("click", (e) => {
   const pastryStep = e.target.closest("[data-pastry-qty]");
   if (pastryStep) {
@@ -1799,60 +1902,61 @@ document.addEventListener("click", (e) => {
 });
 
 globalThis.addEventListener("store-data-ready", () => {
-  if (page === "checkout" && globalThis.STORE_USING_FALLBACK && $("#checkout-status"))
-    $("#checkout-status").textContent = "Checkout is unavailable. Please refresh to try again.";
   const liveProducts = globalThis.STORE_PRODUCTS;
-  if (!globalThis.STORE_USING_FALLBACK && Array.isArray(liveProducts) && liveProducts.length) {
-    products = liveProducts;
-    indexProductFamilies();
-    updateCount();
+  products = Array.isArray(liveProducts) ? liveProducts : [];
+  refreshPastryQuoteOptions();
+  reconcileCart();
+  indexProductFamilies();
+  updateCount();
 
-    if (page === "shop" || page === "our-products") {
-      renderProducts();
-    } else if (page === "index") {
-      renderHomeProducts();
-      $("#featured-products .catalogue-preview-note")?.remove();
-    } else if (page === "product" || page === "learn-product") {
-      const quantity = Number($("#detail-quantity")?.textContent || 1);
-      $("#main").innerHTML = product();
-      const quantityLabel = $("#detail-quantity");
-      if (quantityLabel)
-        quantityLabel.textContent = Math.min(quantity, Number(quantityLabel.dataset.max));
-    } else if (page === "cart") {
-      renderCart();
-    } else if (page === "checkout") {
-      const introCopy = $("#main .page-intro > p");
-      if (introCopy)
-        introCopy.textContent = checkoutIntro();
-      const form = $("#checkout-form");
-      if (form?.elements.payment_provider) {
-        form.elements.payment_provider.closest("label").outerHTML = paymentOptions();
-        form.querySelector('[type="submit"]').disabled = false;
-        $("#checkout-status").textContent = "";
-      }
-      const oldSummary = $("#main .summary-box");
-      if (oldSummary) {
-        const freshCheckout = document.createElement("div");
-        freshCheckout.innerHTML = checkout();
-        const freshSummary = freshCheckout.querySelector(".summary-box");
-        if (freshSummary) oldSummary.replaceWith(freshSummary);
-      }
-    } else if (page === "business") {
-      document.querySelectorAll("[data-pastry-id]").forEach((card) => {
-        const product = products.find((item) => item.id === card.dataset.pastryId);
-        syncPastryCard(card, product);
-      });
-    }
+  if (page === "shop" || page === "our-products") {
+    renderProducts();
+  } else if (page === "index") {
+    renderHomeProducts();
+    $("#featured-products .catalogue-preview-note")?.remove();
+    const homeRecipes = $("#recipes .recipes");
+    if (homeRecipes) homeRecipes.innerHTML = recipeData.slice(0, 4).map(recipeCard).join("");
+  } else if (page === "recipes") {
+    const list = $("#main .recipes");
+    if (list) list.innerHTML = recipeData.map(recipeCard).join("");
+  } else if (page === "recipe") {
+    $("#main").innerHTML = recipe();
+  } else if (page === "product" || page === "learn-product") {
+    const quantity = Number($("#detail-quantity")?.textContent || 1);
+    $("#main").innerHTML = product();
+    const quantityLabel = $("#detail-quantity");
+    if (quantityLabel)
+      quantityLabel.textContent = Math.min(quantity, Number(quantityLabel.dataset.max));
+  } else if (page === "cart") {
+    renderCart();
+  } else if (page === "checkout") {
+    $("#main").innerHTML = checkout();
+    if (globalThis.STORE_LOAD_ERROR && $("#checkout-status"))
+      $("#checkout-status").textContent = "Checkout is unavailable. Please refresh to try again.";
+  } else if (page === "business") {
+    renderBusinessPastries();
   }
 
-  if (page === "gallery" && Array.isArray(globalThis.STORE_MEDIA)) {
-    const productImages = galleryImages.filter((item) => item.label !== "From our image library");
-    const mediaImages = globalThis.STORE_MEDIA.map((media) => ({
+  if (page === "gallery") {
+    const mediaImages = (globalThis.STORE_MEDIA ?? []).map((media) => ({
       url: media.url,
       title: media.alt || "A little goodness from 3Pees",
       label: "From our image library",
       type: "food",
     }));
+    const productImages = products
+      .filter((p) => p.image)
+      .map((p) => ({
+        url: imageSrc(p),
+        title: p.name,
+        label: categories[p.category] || "Frozen pastries",
+        type:
+          p.category === 7
+            ? "kitchen"
+            : [0, 1, 4, 5].includes(p.category)
+              ? "pantry"
+              : "food",
+      }));
     const seen = new Set();
     galleryImages = [...mediaImages, ...productImages].filter((item) => {
       if (!item.url || seen.has(item.url)) return false;
