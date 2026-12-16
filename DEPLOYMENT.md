@@ -58,6 +58,15 @@ Deploy the Edge Function before publishing the frontend routing change.
 Future changes to backend modules also require a Supabase function deployment.
 A Netlify frontend deployment alone does not deploy Supabase functions.
 
+## Vercel
+
+The checked-in vercel.json sets npm run build, serves dist/site, forwards /api/*
+and /media/* to the Supabase Edge Function, and preserves the admin no-index
+headers. Deploy the repository root from the connected Git project. Set SITE_URL
+in Supabase to the exact Vercel production domain. Keep database credentials and
+payment keys in Supabase Edge Function secrets. Vercel frontend deployments do
+not deploy Supabase functions.
+
 ## Verify the published store
 
 1. Open /api/products on the Netlify domain and confirm a JSON catalogue.
