@@ -189,3 +189,28 @@
 #main .business-contact h2 { max-width: 18ch; margin: 0; }
 #main .business-contact p { max-width: 55ch; margin: .7rem 0 1.25rem; }
 #main .business-contact-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem 1.5rem; }
+
+/* Keep each page's primary hero on one responsive height system. */
+#main > .shared-hero,
+#main > .shared-hero .page-hero-inner {
+  min-height: clamp(34rem, 72svh, 48rem);
+}
+#main > .shared-hero .page-hero-inner { padding-block: clamp(2rem, 5vh, 4rem); }
+#main > .shared-hero .page-intro .breadcrumbs { margin-bottom: clamp(1.5rem, 4vh, 3rem); }
+.size-option { transition: none !important; }
+.size-option:focus-visible,
+.cart-size-label select:focus-visible { outline: 3px solid var(--brand-red, #d72b1e); outline-offset: 3px; }
+#main .cart-page-heading { padding-block: clamp(1.5rem, 4vw, 3rem) 1rem; }
+#main .cart-page-heading h1 { max-width: 18ch; margin: .35rem 0; font-size: clamp(2rem, 4vw, 3rem); }
+#main .cart-page-heading p { margin: 0; color: var(--muted); }
+#main .cart-size-label { display: grid; max-width: 18rem; gap: .35rem; margin: .5rem 0; font-size: .8rem; }
+#main .cart-size-label select { min-height: 2.65rem; padding: .4rem .65rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--paper); color: var(--ink); }
+#main .fulfillment-choice { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; margin: 0; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: .75rem; }
+#main .fulfillment-choice legend { padding-inline: .25rem; font-weight: 700; }
+#main .fulfillment-choice label { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; padding-inline: .65rem; border-radius: .5rem; background: var(--cool-grey); }
+#main [data-delivery-field][hidden] { display: none !important; }
+@media (max-width: 700px) {
+  #main > .shared-hero,
+  #main > .shared-hero .page-hero-inner { min-height: clamp(34rem, 80svh, 44rem); }
+  #main > .shared-hero .page-hero-inner { padding-block: 2.25rem; }
+}

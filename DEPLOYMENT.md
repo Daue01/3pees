@@ -48,6 +48,18 @@ order index. Use Git Bash from the repository root to deploy the Edge Function.
 Apply `supabase/migrations/20261217054219_announcements_visibility_setting.sql`
 as well so the Admin announcement toggle can persist across visitors.
 
+The delivery and pickup update also needs
+`supabase/migrations/20261217110000_fulfilment_delivery_settings.sql` on an
+existing database. Review the target project's current schema, then run this
+file in that project's SQL Editor before deploying the updated Edge Function.
+This migration adds fulfillment mode and landmark fields to orders, plus
+delivery areas, opening hours and pickup instructions to site settings. It is
+prepared in the repository and has not been applied to the hosted database.
+Configure areas, fees, estimated delivery times and weekly opening hours in the
+Admin settings after deployment. Until areas are configured, customers can
+choose pickup while delivery remains unavailable. Empty opening hours mean
+online ordering is accepted at all times.
+
     npx supabase functions deploy store --project-ref mtqvfdoamddzptvljvwe
 
 ## Transactional email with Resend

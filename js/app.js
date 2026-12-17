@@ -336,6 +336,7 @@ function basketNotice() {
 function saveCart() {
   try {
     sessionStorage.removeItem("3pees-checkout-key");
+    sessionStorage.removeItem("3pees-tracking-token");
   } catch {}
   try {
     localStorage.setItem("3pees-cart", JSON.stringify(cart));
@@ -421,11 +422,13 @@ const navigation = [
   ["For Businesses", "business.html#frozen-range", "frozen-range", ["business"]],
   ["Where to Buy", "#where-to-buy", "where-to-buy", ["where-to-buy"]],
   ["Recipes", "#recipes", "recipes", ["recipes", "recipe"]],
-  ["About Us", "#about", "about", ["about"]],
+  ["About Us", "about.html", "about", ["about"]],
 ];
 const nav = navigation
   .map(([label, anchor, section, pages]) => {
-    const href = section === "frozen-range"
+    const href = section === "about"
+      ? "about.html"
+      : section === "frozen-range"
       ? page === "business" ? "#frozen-range" : "business.html#frozen-range"
       : page === "index" ? anchor : `index.html${anchor}`;
     return `<a href="${href}"${pages.includes(page) ? ' class="active" aria-current="page"' : ""}>${label}</a>`;
@@ -464,7 +467,10 @@ const announcementTrack = $("#announcement-slides");
 fetch("/api/storefront-settings", { credentials: "same-origin" })
   .then((response) => response.ok ? response.json() : null)
   .then((settings) => {
-    if (settings) announcementBar.hidden = !settings.announcementsEnabled;
+    if (settings) {
+      globalThis.STORE_SETTINGS = settings;
+      announcementBar.hidden = !settings.announcementsEnabled;
+    }
   })
   .catch(() => {});
 const reducedAnnouncementMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -782,17 +788,17 @@ const pageHeroVideos = {
   about: "about-hero.mp4",
 };
 function pageHeroFilm(video) {
-  return `<video class="page-hero-video" data-page-hero-video autoplay muted loop playsinline preload="auto" aria-hidden="true"><source src="images/${video}" type="video/mp4"></video>`;
+  return `<video class="page-hero-video" data-page-hero-video autoplay muted loop playsinline preload="metadata" aria-hidden="true"><source src="images/${video}" type="video/mp4"></video>`;
 }
 function intro(kicker, title, desc = "") {
   const copy = `<div class="page-intro"><div class="breadcrumbs"><a href="index.html">Home</a><span aria-hidden="true">/</span>${esc(title)}</div><div class="eyebrow">${esc(kicker)}</div><h1 id="page-heading">${esc(title)}</h1>${desc ? `<p>${esc(desc)}</p>` : ""}</div>`;
   const film = pageHeroVideos[page];
-  if (film) return `<section class="page-hero page-hero--video" aria-labelledby="page-heading">
+  if (film) return `<section class="page-hero shared-hero page-hero--video" aria-labelledby="page-heading">
     ${pageHeroFilm(film)}
     <div class="page-hero-shade" aria-hidden="true"></div>
     <div class="wrap page-hero-inner">${copy}</div>
   </section>`;
-  return `<section class="page-hero${page === "contact" ? " page-hero--contact" : ""}" aria-labelledby="page-heading"><div class="wrap page-hero-inner">${copy}${pageHeroArt()}</div></section>`;
+  return `<section class="page-hero shared-hero${page === "contact" ? " page-hero--contact" : ""}" aria-labelledby="page-heading"><div class="wrap page-hero-inner">${copy}${pageHeroArt()}</div></section>`;
 }
 function catalogueStatusNote() {
   return "";
@@ -964,8 +970,7 @@ function product() {
   const p = currentProduct();
   if (!p)
     return !globalThis.STORE_READY
-      ? intro("Our pantry", "Loading product…") +
-        '<div class="wrap section"><p>Fetching the latest product details…</p></div>'
+      ? '<section class="wrap section product-loading" role="status" aria-live="polite"><p>Loading product details…</p></section>'
       : (
           intro("Our pantry", "Product not found.") +
           '<div class="wrap section"><a class="btn" href="shop.html">Back to shop</a></div>'
@@ -991,7 +996,7 @@ function product() {
       ? `<div class="product-size-picker"><span>Available size &amp; price</span><div>${variants
           .map(
             (x) =>
-              `<a class="size-option ${x.id === p.id ? "active" : ""}" href="${productUrl(x)}"${x.id === p.id ? ' aria-current="page"' : ""}><b>${esc(x.size)}</b> <span>${money(x.price)}</span></a>`,
+              `<button type="button" class="size-option ${x.id === p.id ? "active" : ""}" data-size-id="${esc(x.id)}" aria-pressed="${x.id === p.id}"><b>${esc(x.size)}</b> <span>${money(x.price)}</span></button>`,
           )
           .join("")}</div></div>`
       : "";
@@ -1059,13 +1064,7 @@ function product() {
     ${related.length ? `<section class="wrap section brief-related"><div class="section-head"><div><span class="eyebrow">You may also like</span><h2>Related Products</h2><p>${esc(relatedIntro)}</p></div><a class="text-link" href="shop.html">Explore More Products <span aria-hidden="true">→</span></a></div>${productShelf(related, "Related Products")}</section>` : ""}`;
 }
 function basket() {
-  return (
-    intro(
-      "Your basket",
-      "A little basket of goodness.",
-      "Review your products and add delivery details at checkout.",
-    ) + `<section class="wrap cart-layout" id="cart-content"></section>`
-  );
+  return `<section class="wrap section cart-page-heading"><div class="eyebrow">Your basket</div><h1>A little basket of goodness.</h1><p>Review your products before checkout.</p></section><section class="wrap cart-layout" id="cart-content"></section>`;
 }
 function renderCart() {
   if (!cartCount()) {
@@ -1082,7 +1081,7 @@ function renderCart() {
     .filter((p) => cart[p.id])
     .map(
       (p) =>
-        `<article class="cart-item"><a href="product.html?id=${p.id}"><img src="${imageSrc(p)}" alt="${esc(p.name)}"></a><div><h3><a href="product.html?id=${p.id}">${esc(p.name)}</a></h3><p>${esc(p.size)} · ${money(p.price)}</p><button class="remove" data-remove="${p.id}">Remove</button></div><div class="item-end"><div class="quantity"><button data-qty="${p.id}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><span>${cart[p.id]}</span><button data-qty="${p.id}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity">+</button></div><p>${money(p.price * cart[p.id])}</p></div></article>`,
+        `<article class="cart-item"><a href="product.html?id=${encodeURIComponent(p.id)}"><img src="${imageSrc(p)}" alt="${esc(p.name)}"></a><div><h3><a href="product.html?id=${encodeURIComponent(p.id)}">${esc(p.name)}</a></h3>${variantsFor(p).length > 1 ? `<label class="cart-size-label">Available size<select data-cart-size="${esc(p.id)}" aria-label="Choose size for ${esc(p.name)}">${variantsFor(p).map((variant) => `<option value="${esc(variant.id)}" ${variant.id === p.id ? "selected" : ""} ${!purchasable(variant) && variant.id !== p.id ? "disabled" : ""}>${esc(variant.size)} · ${money(variant.price)}${purchasable(variant) ? "" : " · unavailable"}</option>`).join("")}</select></label>` : `<p>${esc(p.size)} · ${money(p.price)}</p>`}<button class="remove" data-remove="${esc(p.id)}">Remove</button></div><div class="item-end"><div class="quantity"><button type="button" data-qty="${esc(p.id)}" data-delta="-1" aria-label="Decrease ${esc(p.name)} quantity">−</button><span>${cart[p.id]}</span><button type="button" data-qty="${esc(p.id)}" data-delta="1" aria-label="Increase ${esc(p.name)} quantity">+</button></div><p>${money(p.price * cart[p.id])}</p></div></article>`,
     )
     .join(
       "",
@@ -1092,8 +1091,8 @@ function bankTransferDialog(order, trackingHref) {
   const expires = Date.parse(order.created_at) + 30 * 60 * 1000;
   return `<dialog class="transfer-dialog" id="transfer-dialog" aria-labelledby="transfer-heading" data-expires="${expires}" data-order="${esc(order.id)}" data-token="${esc(order.token)}">
     <div class="transfer-dialog-head"><div><div class="invoice-kicker">Order ${esc(order.id)}</div><h2 id="transfer-heading">Pay by bank transfer</h2></div><button type="button" class="transfer-close" data-close-transfer aria-label="Close transfer details">×</button></div>
-    <p class="transfer-amount-label">Amount to transfer</p><strong class="transfer-amount">${money(order.subtotal)}</strong>
-    <dl class="transfer-account"><div><dt>Bank</dt><dd>GTBank</dd></div><div><dt>Account name</dt><dd>Three Pees Foods <button type="button" data-copy-value="Three Pees Foods">Copy name</button></dd></div><div><dt>Account number</dt><dd><strong>0614077088</strong><button type="button" data-copy-value="0614077088">Copy number</button></dd></div><div><dt>Transfer narration</dt><dd>${esc(order.id)}</dd></div></dl>
+    <p class="transfer-amount-label">Exact amount to transfer</p><strong class="transfer-amount">${money(order.subtotal + Number(order.delivery || 0))}</strong>
+    <dl class="transfer-account"><div><dt>Bank</dt><dd>GTBank</dd></div><div><dt>Account name</dt><dd>Three Pees Foods <button type="button" data-copy-label="Account name" data-copy-value="Three Pees Foods">Copy name</button></dd></div><div><dt>Account number</dt><dd><strong>0614077088</strong><button type="button" data-copy-label="Account number" data-copy-value="0614077088">Copy number</button></dd></div><div><dt>Exact amount</dt><dd>${money(order.subtotal + Number(order.delivery || 0))} <button type="button" data-copy-label="Exact amount" data-copy-value="${esc(money(order.subtotal + Number(order.delivery || 0)))}">Copy amount</button></dd></div><div><dt>Transfer reference</dt><dd>${esc(order.id)} <button type="button" data-copy-label="Transfer reference" data-copy-value="${esc(order.id)}">Copy reference</button></dd></div></dl>
     <p class="transfer-deadline">Send your transfer within <strong data-transfer-countdown>30:00</strong>. The reporting window closes after 30 minutes.</p>
     <p class="transfer-report-note">After transferring, tell us here. Your order will stay unpaid until the store verifies the bank credit.</p>
     <div class="transfer-dialog-actions"><button type="button" class="btn" data-report-transfer>I've sent the transfer</button><a class="btn outline" href="${esc(trackingHref)}">Track order</a></div><p class="transfer-dialog-status" role="status" aria-live="polite"></p>
@@ -1128,6 +1127,12 @@ function paymentOptions() {
     <option value="bank_transfer">Bank transfer</option>
   </select></label>`;
 }
+function checkoutAreaOptions() {
+  const areas = Array.isArray(globalThis.STORE_SETTINGS?.deliveryAreas) ? globalThis.STORE_SETTINGS.deliveryAreas : [];
+  return areas.length
+    ? `<option value="">Select a delivery area</option>${areas.map((area) => `<option value="${esc(area.name)}">${esc(area.name)} · ${money(Number(area.fee || 0) / 100)} · ${Math.ceil(Number(area.etaMinutes || 0) / 60)} hr estimate</option>`).join("")}`
+    : '<option value="">Delivery areas are being configured</option>';
+}
 function checkout() {
   const waitingForCatalogue = cartCount() && !globalThis.STORE_READY && !products.length;
   return (
@@ -1135,7 +1140,7 @@ function checkout() {
       waitingForCatalogue
         ? '<div class="empty full"><h2>Checking your basket…</h2><p>Loading live prices and stock before checkout.</p></div>'
         : cartCount()
-        ? `<div class="invoice-checkout"><form class="form-card invoice-form" id="checkout-form"><div class="invoice-kicker">Order invoice</div><h3>Your details</h3><div class="form-grid"><fieldset class="full customer-kind"><legend>Ordering as</legend><label><input type="radio" name="customer_type" value="personal" checked> Personal order</label><label><input type="radio" name="customer_type" value="business"> Business order</label></fieldset><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Phone number<input type="tel" name="phone" required pattern="[+0-9 \\(\\)\\-]{7,20}" maxlength="20" autocomplete="tel"></label><label>Delivery area<select name="area" required><option value="">Select a Lagos area</option><option>Ikeja</option><option>Lekki</option><option>Victoria Island</option><option>Yaba</option><option>Surulere</option><option>Other Lagos area</option></select></label><label class="full">Street address<input name="address" required maxlength="250" autocomplete="street-address"></label><label class="full">Order notes (optional)<textarea name="notes" maxlength="500"></textarea></label>${paymentOptions()}</div><div class="delivery-policy" data-delivery-policy role="status">Retail orders are collected or delivered by the customer. Delivery charges are arranged separately.</div><label class="order-consent"><input type="checkbox" required><span>I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label><button class="btn" type="submit" ${globalThis.STORE_USING_FALLBACK ? "disabled" : ""}>Place order</button><div id="checkout-status" role="status">${globalThis.STORE_USING_FALLBACK ? inventoryNotice() : ""}</div></form><aside class="summary-box invoice-summary"><div class="invoice-kicker">Invoice preview</div><h3>Your order</h3><div class="invoice-lines">${products
+        ? `<div class="invoice-checkout"><form class="form-card invoice-form" id="checkout-form"><div class="invoice-kicker">Order invoice</div><h3>Your details</h3><div class="form-grid"><fieldset class="full customer-kind"><legend>Ordering as</legend><label><input type="radio" name="customer_type" value="personal" checked> Personal order</label><label><input type="radio" name="customer_type" value="business"> Business order</label></fieldset><fieldset class="full fulfillment-choice"><legend>How would you like your order?</legend><label><input type="radio" name="fulfillment_mode" value="delivery" checked> Delivery</label><label><input type="radio" name="fulfillment_mode" value="pickup"> Pickup</label></fieldset><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Phone number<input type="tel" name="phone" required pattern="[+0-9 \\(\\)\\-]{7,20}" maxlength="20" autocomplete="tel" inputmode="tel" title="Use a Nigerian mobile number, for example 08012345678 or +2348012345678"></label><label data-delivery-field>Delivery area<select name="area" required>${checkoutAreaOptions()}</select></label><label class="full" data-delivery-field>Street address<input name="address" required maxlength="250" autocomplete="street-address"></label><label data-delivery-field>Nearest landmark<input name="landmark" required maxlength="160" autocomplete="address-line2"></label><label class="full">Order instructions (optional)<textarea name="notes" maxlength="500"></textarea></label>${paymentOptions()}</div><div class="delivery-policy" data-delivery-policy role="status">Delivery fees and estimated times are shown for your selected area.</div><label class="order-consent"><input type="checkbox" required><span>I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label><button class="btn" type="submit" ${globalThis.STORE_USING_FALLBACK ? "disabled" : ""}>Place order</button><div id="checkout-status" role="status">${globalThis.STORE_USING_FALLBACK ? inventoryNotice() : ""}</div></form><aside class="summary-box invoice-summary"><div class="invoice-kicker">Invoice preview</div><h3>Your order</h3><div class="invoice-lines">${products
             .filter((p) => cart[p.id])
             .map(
               (p) =>
@@ -1143,7 +1148,7 @@ function checkout() {
             )
             .join(
               "",
-            )}</div><div class="summary-row total"><span>Products subtotal</span><span>${money(subtotal())}</span></div><div class="invoice-delivery-preview" data-invoice-delivery>Delivery arranged by customer</div><div class="invoice-total"><span>Amount due</span><strong>${money(subtotal())}</strong></div><p>Business orders above ₦200,000 qualify for free delivery.</p><a href="cart.html" class="text-link">Edit basket</a></aside></div>`
+            )}</div><div class="summary-row"><span>Products subtotal</span><span>${money(subtotal())}</span></div><div class="summary-row"><span>Delivery</span><span data-invoice-delivery-fee>Choose an area</span></div><div class="invoice-delivery-preview" data-invoice-delivery>Delivery estimate appears when you select an area.</div><div class="invoice-total"><span>Total due</span><strong data-invoice-total>${money(subtotal())}</strong></div><p>Business orders above ₦200,000 receive free delivery.</p><a href="cart.html" class="text-link">Edit basket</a></aside></div>`
         : '<div class="empty full"><h2>Your basket is empty.</h2><p>Add your favourites to place an order request.</p><a class="btn" href="shop.html">Shop products</a></div>'
     }</section>`
   );
@@ -1236,7 +1241,7 @@ function renderBusinessPastries() {
 }
 
 function business() {
-  return `<section class="pastry-hero pastry-hero--wide" aria-labelledby="pastry-heading">
+  return `<section class="pastry-hero pastry-hero--wide shared-hero" aria-labelledby="pastry-heading">
     <div class="pastry-hero-copy"><div class="eyebrow">Frozen Pastry Supply</div>
       <h1 id="pastry-heading">Less prep.<br><em>More serving.</em></h1>
       <p>Frozen pies, samosas and spring rolls for bakeries, restaurants, caterers and busy kitchens.</p>
@@ -1615,12 +1620,15 @@ document.querySelectorAll("[data-stockist-carousel]").forEach((carousel) => {
 });
 document.querySelectorAll("[data-page-hero-video]").forEach((video) => {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const syncMotion = () => {
-    if (reducedMotion.matches) video.pause();
+  const syncMotion = (visible = true) => {
+    if (reducedMotion.matches || !visible || document.visibilityState === "hidden") video.pause();
     else video.play().catch(() => {});
   };
-  reducedMotion.addEventListener?.("change", syncMotion);
-  syncMotion();
+  reducedMotion.addEventListener?.("change", () => syncMotion(video.getBoundingClientRect().top < innerHeight && video.getBoundingClientRect().bottom > 0));
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => syncMotion(entry.isIntersecting), { threshold: .05 }).observe(video);
+  } else syncMotion(video.getBoundingClientRect().top < innerHeight && video.getBoundingClientRect().bottom > 0);
+  document.addEventListener("visibilitychange", () => syncMotion(video.getBoundingClientRect().top < innerHeight && video.getBoundingClientRect().bottom > 0));
 });
 setupPastryVideo();
 if (page === "contact")
@@ -1656,6 +1664,35 @@ if (page === "shop" || page === "our-products") {
 if (page === "cart") renderCart();
 if (page === "business") renderBusinessPastries();
 document.addEventListener("click", (e) => {
+  const sizeButton = e.target.closest("[data-size-id]");
+  if (sizeButton) {
+    const selected = products.find((item) => item.id === sizeButton.dataset.sizeId);
+    if (!selected) return;
+    document.querySelectorAll("[data-size-id]").forEach((option) => {
+      const active = option.dataset.sizeId === selected.id;
+      option.classList.toggle("active", active);
+      option.setAttribute("aria-pressed", String(active));
+    });
+    const addButton = $("#detail-add"), quantity = $("#detail-quantity"), purchase = $(".product-summary .purchase");
+    const available = purchasable(selected);
+    if (addButton) { addButton.dataset.id = selected.id; addButton.disabled = !available; }
+    if (quantity) {
+      quantity.dataset.max = String(Math.min(20, selected.stock));
+      quantity.textContent = String(Math.min(Number(quantity.textContent) || 1, Math.max(1, Number(quantity.dataset.max))));
+    }
+    purchase?.classList.toggle("pending-purchase", !available);
+    const message = $(".product-summary .secure-payment-note, .product-summary .pending-note");
+    if (message) {
+      message.className = available ? "secure-payment-note" : "pending-note";
+      message.textContent = available ? "Payment options are shown at checkout." : "This size is currently out of stock.";
+    }
+    const photo = $(".product-photo-stage .detail-photo"), picture = pictureFor(selected);
+    if (photo) { photo.src = imageSrc(picture); photo.alt = picture.image ? picture.name + " packaging" : selected.name; }
+    const price = $(".product-price-panel strong");
+    if (price) price.textContent = selected.price > 0 ? money(selected.price) : "Enquire for price";
+    history.replaceState(null, "", productUrl(selected));
+    return;
+  }
   const pastryStep = e.target.closest("[data-pastry-qty]");
   if (pastryStep) {
     const card = pastryStep.closest("[data-pastry-id]");
@@ -1718,19 +1755,44 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("change", (e) => {
-  if (e.target.name !== "customer_type") return;
-  const isBusiness = e.target.value === "business";
-  const delivery = $("[data-delivery-policy]"), preview = $("[data-invoice-delivery]");
-  if (!delivery || !preview) return;
-  const free = isBusiness && subtotal() > 200000;
-  const note = free
-    ? "Free delivery applies to business orders above ₦200,000."
-    : isBusiness
-      ? "Business orders above ₦200,000 receive free delivery. Below that amount, delivery is arranged with the customer."
-      : "Retail orders are collected or delivered by the customer. Delivery charges are arranged separately.";
-  delivery.textContent = note;
-  preview.textContent = free ? "Free delivery" : isBusiness ? "Business delivery arranged separately" : "Delivery arranged by customer";
+  if (e.target.matches("[data-cart-size]")) {
+    const oldId = e.target.dataset.cartSize, next = products.find((item) => item.id === e.target.value);
+    const quantity = cart[oldId] || 1;
+    if (!purchasable(next)) { e.target.value = oldId; return; }
+    delete cart[oldId];
+    cart[next.id] = Math.min(quantity, next.stock, 20);
+    saveCart();
+    renderCart();
+    return;
+  }
+  if (["customer_type", "fulfillment_mode", "area"].includes(e.target.name)) refreshCheckoutSummary();
 });
+function refreshCheckoutSummary() {
+  const form = $("#checkout-form");
+  if (!form) return;
+  const formData = new FormData(form);
+  const mode = formData.get("fulfillment_mode") || "delivery";
+  const businessOrder = formData.get("customer_type") === "business";
+  const area = (globalThis.STORE_SETTINGS?.deliveryAreas || []).find((item) => item.name === form.elements.area.value);
+  const free = mode === "pickup" || businessOrder && subtotal() > 200000;
+  const fee = mode === "delivery" && !free ? Number(area?.fee || 0) / 100 : 0;
+  const hours = Math.ceil(Number(area?.etaMinutes || 0) / 60);
+  const estimate = mode === "pickup" ? "Pickup · no delivery fee" : area ? `${area.name} · estimated ${hours} hour${hours === 1 ? "" : "s"}` : "Select an available delivery area";
+  document.querySelectorAll("[data-delivery-field]").forEach((field) => {
+    field.hidden = mode === "pickup";
+    const input = field.querySelector("input,select");
+    if (input) input.required = mode === "delivery";
+  });
+  const amount = $("[data-invoice-delivery-fee]"), summary = $("[data-invoice-delivery]"), total = $("[data-invoice-total]"), policy = $("[data-delivery-policy]");
+  if (amount) amount.textContent = free ? "Free" : area ? money(fee) : "Choose an area";
+  if (summary) summary.textContent = estimate;
+  if (total) total.textContent = money(subtotal() + fee);
+  if (policy) policy.textContent = mode === "pickup"
+    ? globalThis.STORE_SETTINGS?.pickupInstructions || "Pickup orders have no delivery fee. The store will share pickup instructions after confirmation."
+    : free ? "Free delivery applies to business orders above ₦200,000."
+      : area ? `${area.name} delivery · ${money(fee)} · estimated ${area.etaMinutes} minutes.`
+        : "Choose your delivery area to see its fee and estimated time.";
+}
 document.addEventListener("submit", async (e) => {
   const form = e.target.closest("#checkout-form");
   if (!form) return;
@@ -1740,18 +1802,25 @@ document.addEventListener("submit", async (e) => {
   button.disabled = true;
   status.textContent = "Sending your order request…";
   try {
-    let key;
+    const data = Object.fromEntries(new FormData(form));
+    data.customer_type = new FormData(form).get("customer_type") || "personal";
+    let key, trackingToken;
     try {
       key = sessionStorage.getItem("3pees-checkout-key");
-      if (!key) {
+      trackingToken = sessionStorage.getItem("3pees-tracking-token");
+      if (!key || !trackingToken) {
         key = crypto.randomUUID();
+        trackingToken = [...crypto.getRandomValues(new Uint8Array(32))]
+          .map((value) => value.toString(16).padStart(2, "0")).join("");
         sessionStorage.setItem("3pees-checkout-key", key);
+        sessionStorage.setItem("3pees-tracking-token", trackingToken);
       }
     } catch {
       key = crypto.randomUUID();
+      trackingToken = [...crypto.getRandomValues(new Uint8Array(32))]
+        .map((value) => value.toString(16).padStart(2, "0")).join("");
     }
-    const data = Object.fromEntries(new FormData(form));
-    data.customer_type = new FormData(form).get("customer_type") || "personal";
+    data.tracking_token = trackingToken;
     data.items = products
       .filter((p) => cart[p.id])
       .map((p) => ({ id: p.id, quantity: cart[p.id], price: p.price }));
@@ -1769,24 +1838,26 @@ document.addEventListener("submit", async (e) => {
       throw Error(
         result.error || "We could not submit your order. Please try again.",
       );
+    if (result.duplicate && !result.token)
+      throw Error("This order was already placed, but this browser no longer has its private tracking link. Contact the store with your order number " + result.id + ". Your basket has been kept.");
     cart = {};
     saveCart();
     const href = result.token
       ? "track.html#" +
         new URLSearchParams({ id: result.id, key: result.token }).toString()
       : "track.html?order=" + encodeURIComponent(result.id);
+    const total = result.subtotal + Number(result.delivery || 0);
     const nextStep = result.onlinePayment
-      ? `<p>Pay the product subtotal now. We’ll arrange delivery separately.</p>
-         <button class="btn green" type="button" data-pay-order="${esc(result.id)}">Pay ${money(result.subtotal)} with Paystack</button>
+      ? `<p>Complete payment for the full order total.</p>
+         <button class="btn green" type="button" data-pay-order="${esc(result.id)}">Pay ${money(total)} with Paystack</button>
          <p role="status"></p>`
-      : `<button class="btn" type="button" data-open-transfer>Pay ${money(result.subtotal)} by bank transfer</button>${bankTransferDialog(result, href)}`;
+      : `<button class="btn" type="button" data-open-transfer>Pay ${money(total)} by bank transfer</button>${bankTransferDialog(result, href)}`;
     try {
       sessionStorage.setItem("3pees-payment-report", JSON.stringify({ id: result.id, token: result.token, expires: Date.parse(result.created_at) + 30 * 60 * 1000 }));
     } catch {}
-    const total = result.subtotal + Number(result.delivery || 0);
     form.innerHTML = `<div class="order-confirmation invoice-receipt">
       <div class="invoice-kicker">Order received</div><h3>Thank you. We have your order.</h3>
-      <p>Invoice reference <b>${esc(result.id)}</b></p><div class="receipt-lines"><div><span>Products subtotal</span><b>${money(result.subtotal)}</b></div><div><span>Delivery</span><b>${result.customer_type === "business" && result.subtotal > 200000 ? "Free delivery" : "Arranged by customer"}</b></div><div class="receipt-grand-total"><span>Amount due</span><b>${money(total)}</b></div></div>${nextStep}
+      <p>Invoice reference <b>${esc(result.id)}</b></p><div class="receipt-lines"><div><span>Products subtotal</span><b>${money(result.subtotal)}</b></div><div><span>Delivery</span><b>${result.fulfillment_mode === "pickup" ? "Pickup" : result.delivery ? money(result.delivery) : "Free delivery"}</b></div><div class="receipt-grand-total"><span>Amount due</span><b>${money(total)}</b></div></div>${nextStep}
       <a class="btn outline" href="${esc(href)}">Track your order</a>
       <p class="form-note">Keep your private tracking link for payment and order updates.</p></div>`;
     $(".summary-box a[href='cart.html']")?.remove();
@@ -1947,6 +2018,7 @@ globalThis.addEventListener("store-data-ready", () => {
     renderCart();
   } else if (page === "checkout") {
     $("#main").innerHTML = checkout();
+    refreshCheckoutSummary();
     if (globalThis.STORE_LOAD_ERROR && $("#checkout-status"))
       $("#checkout-status").textContent = "Checkout is unavailable. Please refresh to try again.";
   } else if (page === "business") {
@@ -1994,7 +2066,7 @@ document.addEventListener("click", async (event) => {
   const status = button.closest(".transfer-dialog")?.querySelector(".transfer-dialog-status");
   try {
     await navigator.clipboard.writeText(button.dataset.copyValue);
-    if (status) status.textContent = button.dataset.copyValue === "0614077088" ? "Account number copied." : "Account name copied.";
+    if (status) status.textContent = `${button.dataset.copyLabel || "Value"} copied.`;
   } catch {
     if (status) status.textContent = `Copy this value: ${button.dataset.copyValue}`;
   }

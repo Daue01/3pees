@@ -47,6 +47,8 @@ CREATE TABLE orders (
   area TEXT NOT NULL,
   notes TEXT NOT NULL DEFAULT '',
   customer_type TEXT NOT NULL DEFAULT 'personal' CHECK(customer_type IN ('personal','business')),
+  fulfillment_mode TEXT NOT NULL DEFAULT 'delivery' CHECK(fulfillment_mode IN ('delivery','pickup')),
+  landmark TEXT NOT NULL DEFAULT '',
   subtotal BIGINT NOT NULL CHECK(subtotal>=0),
   delivery INTEGER NOT NULL DEFAULT 0 CHECK(delivery>=0),
   status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','confirmed','processing','dispatched','delivered','cancelled')),
@@ -598,6 +600,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS order_events_payment_reported
   ON threepees.order_events(order_id)
   WHERE status = 'payment_reported';
 
+ALTER TABLE threepees.orders
+  ADD COLUMN IF NOT EXISTS fulfillment_mode TEXT NOT NULL DEFAULT 'delivery'
+    CHECK (fulfillment_mode IN ('delivery', 'pickup')),
+  ADD COLUMN IF NOT EXISTS landmark TEXT NOT NULL DEFAULT '';
+
 CREATE TABLE IF NOT EXISTS threepees.site_settings (
   id TEXT PRIMARY KEY CHECK (id = 'main'),
   announcements_enabled BOOLEAN NOT NULL DEFAULT FALSE,
@@ -609,6 +616,11 @@ ALTER TABLE threepees.site_settings ENABLE ROW LEVEL SECURITY;
 INSERT INTO threepees.site_settings(id, announcements_enabled, updated_at)
 VALUES ('main', FALSE, to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
 ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE threepees.site_settings
+  ADD COLUMN IF NOT EXISTS delivery_areas JSONB NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS opening_hours JSONB NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS pickup_instructions TEXT NOT NULL DEFAULT '';
 COMMIT;
 
 SELECT count(*) AS products, sum(stock) AS units

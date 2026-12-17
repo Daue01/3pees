@@ -221,6 +221,23 @@ const pubOrder = (o) => ({
   delivery: o.delivery / 100,
   tracking_hash: undefined,
 });
+function settingArray(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string") {
+    try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : []; }
+    catch { return []; }
+  }
+  return [];
+}
+async function storefrontSettings(db) {
+  const row = await db.prepare("SELECT announcements_enabled,delivery_areas,opening_hours,pickup_instructions FROM threepees.site_settings WHERE id='main'").first();
+  return {
+    announcementsEnabled: row?.announcements_enabled === true,
+    deliveryAreas: settingArray(row?.delivery_areas),
+    openingHours: settingArray(row?.opening_hours),
+    pickupInstructions: row?.pickup_instructions || "",
+  };
+}
 async function audit(db, actor, action, id) {
   await db
     .prepare(
@@ -397,28 +414,53 @@ async function route(req, env, assets) {
   if (path.startsWith("/api/admin/")) {
     user(env);
     if (!admin)
-      fail(403, "This area is restricted to the store administrator.");
+      fail(403, "This page requires the store owner or an active staff account. Sign in with an authorized account.");
     if (path.startsWith("/api/admin/staff") && !env.owner)
       fail(403, "Only the store owner can manage staff accounts.");
   }
   const db = env.DB;
   if (!db) fail(503, "Store database is not connected yet.");
   if (path === "/api/storefront-settings" && method === "GET") {
-    const setting = await db.prepare("SELECT announcements_enabled FROM threepees.site_settings WHERE id='main'").first();
-    return json({ announcementsEnabled: setting?.announcements_enabled === true });
+    return json(await storefrontSettings(db));
   }
   if (path === "/api/admin/site-settings" && method === "GET") {
-    const setting = await db.prepare("SELECT announcements_enabled FROM threepees.site_settings WHERE id='main'").first();
-    return json({ announcementsEnabled: setting?.announcements_enabled === true });
+    return json(await storefrontSettings(db));
   }
   if (path === "/api/admin/site-settings" && method === "PATCH") {
     const b = await body(req);
-    if (typeof b.announcementsEnabled !== "boolean") fail(400, "Choose whether to show announcements.");
+    const current = await storefrontSettings(db);
+    const announcementsEnabled = b.announcementsEnabled === undefined ? current.announcementsEnabled : b.announcementsEnabled;
+    if (typeof announcementsEnabled !== "boolean") fail(400, "Choose whether to show announcements.");
+    let deliveryAreas = current.deliveryAreas, openingHours = current.openingHours;
+    const pickupInstructions = b.pickupInstructions === undefined ? current.pickupInstructions : str(b.pickupInstructions, 500, false);
+    if (b.deliveryAreas !== undefined) {
+      if (!Array.isArray(b.deliveryAreas) || b.deliveryAreas.length > 50) fail(400, "Add up to 50 delivery areas.");
+      const seen = new Set();
+      deliveryAreas = b.deliveryAreas.map((area) => {
+        const name = str(area?.name, 80), key = name.toLocaleLowerCase();
+        if (seen.has(key)) fail(400, "Delivery area names must be unique.");
+        seen.add(key);
+        return { name, fee: currency(area.fee), etaMinutes: integer(area.etaMinutes, 1, 10080) };
+      });
+    }
+    if (b.openingHours !== undefined) {
+      if (!Array.isArray(b.openingHours) || b.openingHours.length > 7) fail(400, "Set opening hours for up to seven days.");
+      const seen = new Set();
+      openingHours = b.openingHours.map((hours) => {
+        const day = integer(hours?.day, 0, 6), closed = hours?.closed === true;
+        if (seen.has(day)) fail(400, "Each weekday can have only one opening-hours entry.");
+        seen.add(day);
+        const open = closed ? "" : str(hours?.open, 5), close = closed ? "" : str(hours?.close, 5);
+        if (!closed && (!/^([01]\d|2[0-3]):[0-5]\d$/.test(open) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(close) || open === close))
+          fail(400, "Enter valid opening and closing times in 24-hour format.");
+        return { day, open, close, closed };
+      });
+    }
     const t = now();
-    await db.prepare("INSERT INTO threepees.site_settings(id,announcements_enabled,updated_at) VALUES('main',$1,$2) ON CONFLICT(id) DO UPDATE SET announcements_enabled=excluded.announcements_enabled,updated_at=excluded.updated_at")
-      .bind(b.announcementsEnabled, t).run();
-    await audit(db, user(env), "set_announcements", b.announcementsEnabled ? "enabled" : "disabled");
-    return json({ announcementsEnabled: b.announcementsEnabled, updated_at: t });
+    await db.prepare("INSERT INTO threepees.site_settings(id,announcements_enabled,delivery_areas,opening_hours,pickup_instructions,updated_at) VALUES('main',$1,$2::jsonb,$3::jsonb,$4,$5) ON CONFLICT(id) DO UPDATE SET announcements_enabled=excluded.announcements_enabled,delivery_areas=excluded.delivery_areas,opening_hours=excluded.opening_hours,pickup_instructions=excluded.pickup_instructions,updated_at=excluded.updated_at")
+      .bind(announcementsEnabled, JSON.stringify(deliveryAreas), JSON.stringify(openingHours), pickupInstructions, t).run();
+    await audit(db, user(env), "update_store_settings", "delivery-areas-and-hours");
+    return json({ announcementsEnabled, deliveryAreas, openingHours, pickupInstructions, updated_at: t });
   }
   if (path === "/api/recipes" && method === "GET") {
     const { results } = await db.prepare(
@@ -460,7 +502,7 @@ async function route(req, env, assets) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          amount: order.subtotal,
+          amount: order.subtotal + order.delivery,
           currency: "NGN",
           email: order.email,
           reference,
@@ -527,7 +569,7 @@ async function route(req, env, assets) {
     }
     if (
       charge.currency !== "NGN" ||
-      charge.amount !== order.subtotal ||
+      charge.amount !== order.subtotal + order.delivery ||
       String(charge.customer?.email || "").toLowerCase() !== order.email
     )
       fail(409, "The payment details do not match this order.");
@@ -576,7 +618,7 @@ async function route(req, env, assets) {
     if (
       charge.status !== "success" ||
       charge.currency !== "NGN" ||
-      charge.amount !== order.subtotal ||
+      charge.amount !== order.subtotal + order.delivery ||
       String(charge.customer?.email || "").toLowerCase() !== order.email
     )
       return json({ received: true });
@@ -891,37 +933,53 @@ async function route(req, env, assets) {
       fail(400, "Refresh checkout before trying again.");
     const requestKey = await hash(uid + ":" + key);
     const previous = await db
-      .prepare("SELECT r.order_id,o.payment_provider,o.subtotal FROM threepees.order_requests r JOIN threepees.orders o ON o.id=r.order_id WHERE r.key=$1")
+      .prepare("SELECT r.order_id,o.payment_provider,o.subtotal,o.created_at,o.tracking_hash,o.customer_type,o.delivery,o.payment_status,o.status FROM threepees.order_requests r JOIN threepees.orders o ON o.id=r.order_id WHERE r.key=$1")
       .bind(requestKey)
       .first();
-    if (previous)
+    if (previous) {
+      const retryToken = typeof b.tracking_token === "string" && /^[a-f0-9]{64}$/.test(b.tracking_token) &&
+        await hash(b.tracking_token) === previous.tracking_hash ? b.tracking_token : undefined;
       return json(
         {
           duplicate: true,
           id: previous.order_id,
+          token: retryToken,
+          created_at: previous.created_at,
+          customer_type: previous.customer_type,
+          delivery: previous.delivery / 100,
           subtotal: previous.subtotal / 100,
           onlinePayment: previous.payment_provider === "paystack",
+          status: previous.status,
+          payment_status: previous.payment_status,
           message:
-            "This order was already submitted. Please contact the store if you lost your tracking link.",
+            retryToken ? "This order was already submitted." : "This order was already submitted. Use its original private tracking link to view updates.",
         },
         200,
       );
+    }
     const provider = b.payment_provider || (paymentsEnabled(env) ? "paystack" : "bank_transfer");
     if (!["paystack", "bank_transfer"].includes(provider)) fail(400, "Choose a payment method.");
     if (provider === "paystack" && !paymentsEnabled(env)) fail(503, "Online payment is unavailable.");
     const customerType = str(b.customer_type || "personal", 20);
     if (!["personal", "business"].includes(customerType)) fail(400, "Choose personal or business ordering.");
+    const fulfillmentMode = str(b.fulfillment_mode || "delivery", 20);
+    if (!["delivery", "pickup"].includes(fulfillmentMode)) fail(400, "Choose delivery or pickup.");
     const name = str(b.name, 100),
       email = str(b.email, 254).toLowerCase(),
       phone = str(b.phone, 20),
-      address = str(b.address, 250),
-      area = str(b.area, 80),
+      address = fulfillmentMode === "pickup" ? "Store pickup" : str(b.address, 250),
+      area = fulfillmentMode === "pickup" ? "Pickup" : str(b.area, 80),
+      landmark = fulfillmentMode === "pickup" ? "" : str(b.landmark || "", 160),
       notes = str(b.notes || "", 500, false);
+    const trackingToken = typeof b.tracking_token === "string" && /^[a-f0-9]{64}$/.test(b.tracking_token)
+      ? b.tracking_token
+      : [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    const normalizedPhone = phone.replace(/\D/g, "");
     if (
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      !/^\+?[0-9 ()-]{7,20}$/.test(phone)
+      !/^(?:0\d{10}|234\d{10})$/.test(normalizedPhone)
     )
-      fail(400, "Check your email address and phone number.");
+      fail(400, "Enter a valid Nigerian mobile number, such as 08012345678 or +2348012345678.");
     if (!Array.isArray(b.items) || !b.items.length || b.items.length > 50)
       fail(400, "Add products to your basket.");
     const seen = new Set(),
@@ -949,18 +1007,31 @@ async function route(req, env, assets) {
       items.push({ ...p, quantity });
       subtotal += p.price * quantity;
     }
-    const delivery = 0;
+    const settings = await storefrontSettings(db);
+    if (settings.openingHours.length) {
+      const nowAtStore = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Lagos" }));
+      const day = nowAtStore.getDay(), minute = nowAtStore.getHours() * 60 + nowAtStore.getMinutes();
+      const today = settings.openingHours.find((entry) => Number(entry.day) === day);
+      const toMinute = (value) => /^\d{2}:\d{2}$/.test(value) ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : -1;
+      if (!today || today.closed || minute < toMinute(today.open) || minute >= toMinute(today.close))
+        fail(409, "Online ordering is closed right now. Please return during the store’s opening hours.");
+    }
+    let delivery = 0;
+    if (fulfillmentMode === "delivery") {
+      const selectedArea = settings.deliveryAreas.find((item) => item.name.toLocaleLowerCase() === area.toLocaleLowerCase());
+      if (!selectedArea) fail(400, "Choose a delivery area currently served by the store.");
+      delivery = customerType === "business" && subtotal > 20_000_000 ? 0 : integer(selectedArea.fee, 0, 100_000_000);
+      if (!Number.isInteger(delivery)) fail(400, "Delivery fees are temporarily unavailable.");
+    }
     const id =
         "3P-" +
         crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase(),
-      token = [...crypto.getRandomValues(new Uint8Array(32))]
-        .map((x) => x.toString(16).padStart(2, "0"))
-        .join(""),
+      token = trackingToken,
       t = now();
     const statements = [
       db
         .prepare(
-          "INSERT INTO threepees.orders(id,user_id,tracking_hash,customer_name,email,phone,address,area,notes,customer_type,subtotal,delivery,payment_provider,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
+          "INSERT INTO threepees.orders(id,user_id,tracking_hash,customer_name,email,phone,address,area,notes,customer_type,fulfillment_mode,landmark,subtotal,delivery,payment_provider,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)",
         )
         .bind(
           id,
@@ -973,6 +1044,8 @@ async function route(req, env, assets) {
           area,
           notes,
           customerType,
+          fulfillmentMode,
+          landmark,
           subtotal,
           delivery,
           provider,
@@ -1016,9 +1089,9 @@ async function route(req, env, assets) {
         );
       throw e;
     }
-    const total = subtotal / 100;
+    const total = (subtotal + delivery) / 100;
     const trackingUrl = new URL("/track.html#" + new URLSearchParams({ id, key: token }).toString(), env.SITE_URL || url.origin).href;
-    const orderEmail = `Order ${id}\nCustomer: ${name}\nType: ${customerType}\nEmail: ${email}\nPhone: ${phone}\nArea: ${area}\nAddress: ${address}\nProducts subtotal: ₦${total.toLocaleString("en-NG")}\nDelivery: ${customerType === "business" && subtotal > 20_000_000 ? "Free delivery" : "Arranged by customer"}`;
+    const orderEmail = `Order ${id}\nCustomer: ${name}\nType: ${customerType}\nFulfilment: ${fulfillmentMode}\nEmail: ${email}\nPhone: ${phone}\nArea: ${area}\nAddress: ${address}\nNearest landmark: ${landmark || "Not supplied"}\nProducts subtotal: ₦${(subtotal / 100).toLocaleString("en-NG")}\nDelivery fee: ${delivery ? "₦" + (delivery / 100).toLocaleString("en-NG") : fulfillmentMode === "pickup" || customerType === "business" && subtotal > 20_000_000 ? "Free" : "₦0"}`;
     const customerPaymentDetails = provider === "bank_transfer"
       ? `\n\nBank transfer\nBank: GTBank\nAccount name: Three Pees Foods\nAccount number: 0614077088\nAmount: ₦${total.toLocaleString("en-NG")}\nNarration: ${id}\nPlease send and report your transfer within 30 minutes.`
       : "";
@@ -1032,7 +1105,9 @@ async function route(req, env, assets) {
         token,
         created_at: t,
         customer_type: customerType,
-        delivery: delivery / 100,
+          delivery: delivery / 100,
+          fulfillment_mode: fulfillmentMode,
+          area,
         onlinePayment: provider === "paystack",
         subtotal: subtotal / 100,
         status: "new",
@@ -1046,7 +1121,7 @@ async function route(req, env, assets) {
       id = path.split("/").pop();
     const o = await db
       .prepare(
-        "SELECT id,status,payment_status,payment_provider,subtotal,delivery,carrier,tracking_reference,created_at,updated_at FROM threepees.orders WHERE id=$1 AND user_id=$2",
+        "SELECT id,status,payment_status,payment_provider,fulfillment_mode,area,subtotal,delivery,carrier,tracking_reference,created_at,updated_at FROM threepees.orders WHERE id=$1 AND user_id=$2",
       )
       .bind(id, uid)
       .first();
@@ -1099,6 +1174,8 @@ async function route(req, env, assets) {
         status: o.status,
         payment_status: o.payment_status,
         payment_provider: o.payment_provider,
+        fulfillment_mode: o.fulfillment_mode,
+        area: o.area,
         customer_type: o.customer_type,
         subtotal: o.subtotal / 100,
         delivery: o.delivery / 100,
@@ -1256,6 +1333,23 @@ async function route(req, env, assets) {
         fail(409, "Paystack covers products only. Arrange delivery separately.");
       if (delivery !== o.delivery && o.payment_status === "paid")
         fail(409, "A paid order’s delivery charge cannot be changed.");
+      if (status !== o.status && nextIndex > 0 && payment !== "paid")
+        fail(409, "Verify the full payment before preparing this order.");
+      if (payment === "paid" && o.payment_status !== "paid" && o.payment_provider === "bank_transfer") {
+        if (b.amount_received === undefined || b.amount_received === "")
+          fail(400, "Enter the amount you verified in the bank account before marking this order paid.");
+        const received = Math.round(num(b.amount_received, 0, 1_000_000_000) * 100), expected = o.subtotal + delivery;
+        if (received !== expected) {
+          const direction = received < expected ? "underpaid" : "overpaid";
+          const discrepancyNote = `Bank credit recorded as ₦${(received / 100).toLocaleString("en-NG")}, expected ₦${(expected / 100).toLocaleString("en-NG")}. Order remains unpaid because the transfer is ${direction}.`;
+          await db.prepare("INSERT INTO threepees.order_events(id,order_id,status,note,created_at) VALUES($1,$2,'payment_discrepancy',$3,$4)")
+            .bind(uuid(), id, discrepancyNote, now()).run();
+          await audit(db, user(env), "payment_amount_mismatch", id);
+          fail(409, direction === "underpaid"
+            ? "The bank credit is below the order total. Keep the order unpaid until the balance is received."
+            : "The bank credit is above the order total. Keep the order unpaid while you contact the customer about the excess amount.");
+        }
+      }
       const carrier = str(b.carrier || "", 100, false),
         tracking = str(b.tracking_reference || "", 150, false),
         note = str(b.note || "", 500, false);

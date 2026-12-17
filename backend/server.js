@@ -14,7 +14,32 @@ async function authRequest(env, path, options) {
     headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, ...options.headers },
     signal: AbortSignal.timeout(8000),
   });
-  return response.ok ? response.json() : null;
+  if (response.ok) return response.json();
+  if (path === "token?grant_type=password") {
+    const failure = await response.json().catch(() => ({}));
+    return { authFailure: {
+      code: failure.error_code || failure.code || failure.error,
+      status: response.status,
+    } };
+  }
+  return null;
+}
+
+function passwordFailure(failure) {
+  switch (failure?.code) {
+    case "email_not_confirmed":
+      return "Confirm the email address for this Supabase Auth account, then try again.";
+    case "user_banned":
+      return "This account is disabled. Ask the store owner to restore access.";
+    case "over_request_rate_limit":
+    case "too_many_requests":
+      return "Too many sign-in attempts. Wait a few minutes, then try again.";
+    case "invalid_credentials":
+    case "invalid_grant":
+      return "Email or password is incorrect. Check the owner account and password, then try again.";
+    default:
+      return "Supabase Auth could not sign in this account. Check that the owner account is confirmed and try again.";
+  }
 }
 
 export function createHandler(env, DB, localAdmin = false) {
@@ -26,6 +51,7 @@ export function createHandler(env, DB, localAdmin = false) {
     const prefix = secure ? "__Host-" : "";
     const attrs = "; Path=/; HttpOnly; SameSite=Lax" + (secure ? "; Secure" : "");
     const ownerCookie = prefix + "threepees-owner";
+    const refreshCookie = prefix + "threepees-refresh";
     const guestCookie = prefix + "threepees-guest";
     try {
       if (["/api/login", "/api/logout", "/api/staff-setup"].includes(path)) {
@@ -34,6 +60,7 @@ export function createHandler(env, DB, localAdmin = false) {
         const result = Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
         if (path === "/api/logout") {
           result.headers.set("Set-Cookie", ownerCookie + "=" + attrs + "; Max-Age=0");
+          result.headers.append("Set-Cookie", refreshCookie + "=" + attrs + "; Max-Age=0");
           return result;
         }
         if (!authEnabled) return json("Configure Supabase Auth for the store owner.", 503);
@@ -62,6 +89,8 @@ export function createHandler(env, DB, localAdmin = false) {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, password }),
         });
+        if (session?.authFailure)
+          return json(passwordFailure(session.authFailure), session.authFailure.status === 429 ? 429 : 401);
         const accountId = session?.user?.id;
         const isOwner = accountId === env.SUPABASE_ADMIN_USER_ID;
         const staff = !isOwner && accountId && DB
@@ -69,19 +98,32 @@ export function createHandler(env, DB, localAdmin = false) {
               .bind(accountId).first()
           : null;
         if (!session?.access_token || (!isOwner && !staff))
-          return json("Unable to sign in to the admin workspace.", 401);
-        result.headers.set("Set-Cookie", ownerCookie + "=" + session.access_token + attrs +
-          "; Max-Age=" + Math.min(session.expires_in, 3600));
+          return json("Sign-in failed. Check your email and password, then confirm that this account is the store owner or an active staff member.", 401);
+        const accessLifetime = Number.isFinite(Number(session.expires_in)) ? Math.max(60, Math.min(Number(session.expires_in), 3600)) : 3600;
+        result.headers.set("Set-Cookie", ownerCookie + "=" + session.access_token + attrs + "; Max-Age=" + accessLifetime);
+        if (session.refresh_token) result.headers.append("Set-Cookie", refreshCookie + "=" + session.refresh_token + attrs + "; Max-Age=2592000");
         return result;
       }
 
-      const accessToken = cookie(req, ownerCookie);
+      let accessToken = cookie(req, ownerCookie);
+      const refreshToken = cookie(req, refreshCookie);
+      let rotatedSession = null;
       const checkOwner = path === "/api/session" || path.startsWith("/api/admin/") || path.startsWith("/media/");
       let admin = localAdmin;
       let owner = localAdmin;
       let accountId = null;
-      if (checkOwner && authEnabled && accessToken) {
-        const account = await authRequest(env, "user", { headers: { Authorization: "Bearer " + accessToken } });
+      if (checkOwner && authEnabled && (accessToken || refreshToken)) {
+        let account = accessToken ? await authRequest(env, "user", { headers: { Authorization: "Bearer " + accessToken } }) : null;
+        if (!account && refreshToken) {
+          rotatedSession = await authRequest(env, "token?grant_type=refresh_token", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refresh_token: refreshToken }),
+          });
+          if (rotatedSession?.access_token && rotatedSession?.refresh_token) {
+            accessToken = rotatedSession.access_token;
+            account = await authRequest(env, "user", { headers: { Authorization: "Bearer " + accessToken } });
+          }
+        }
         accountId = account?.id || null;
         owner = accountId === env.SUPABASE_ADMIN_USER_ID;
         admin = owner;
@@ -110,6 +152,11 @@ export function createHandler(env, DB, localAdmin = false) {
       };
       if (path.startsWith("/media/")) return await mediaResponse(req, context, path.slice(7));
       const response = await api(req, context, assets);
+      if (rotatedSession?.access_token && rotatedSession?.refresh_token) {
+        const accessLifetime = Number.isFinite(Number(rotatedSession.expires_in)) ? Math.max(60, Math.min(Number(rotatedSession.expires_in), 3600)) : 3600;
+        response.headers.append("Set-Cookie", ownerCookie + "=" + rotatedSession.access_token + attrs + "; Max-Age=" + accessLifetime);
+        response.headers.append("Set-Cookie", refreshCookie + "=" + rotatedSession.refresh_token + attrs + "; Max-Age=2592000");
+      }
       if (create && (path === "/api/products" || path === "/api/orders"))
         response.headers.append("Set-Cookie", guestCookie + "=" + token + attrs + "; Max-Age=2592000");
       return response;

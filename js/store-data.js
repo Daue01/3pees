@@ -35,13 +35,14 @@
     else window.setTimeout(start, 1200);
   }
 
-  function publishStoreData(catalogue, media) {
+  function publishStoreData(catalogue, media, settings) {
     const liveProducts = Array.isArray(catalogue?.products) ? catalogue.products : [];
     globalThis.STORE_READY = true;
     globalThis.STORE_LOAD_ERROR = !catalogue || !Array.isArray(catalogue.products);
     globalThis.STORE_USING_FALLBACK = globalThis.STORE_LOAD_ERROR;
     globalThis.STORE_PRODUCTS = liveProducts;
     globalThis.STORE_ONLINE_PAYMENT = catalogue?.onlinePayment === true;
+    globalThis.STORE_SETTINGS = settings || { deliveryAreas: [], openingHours: [] };
     if (media) globalThis.STORE_MEDIA = media.media;
     globalThis.dispatchEvent(new CustomEvent("store-data-ready"));
   }
@@ -58,9 +59,10 @@
     "index", "shop", "our-products", "product", "learn-product",
     "cart", "checkout", "business", "gallery",
   ].includes(page);
-  const [catalogue, media] = await Promise.all([
+  const [catalogue, media, settings] = await Promise.all([
     needsCatalogue ? get("/api/products", 8000) : Promise.resolve(null),
     page === "gallery" ? get("/api/media", 4000) : Promise.resolve(null),
+    get("/api/storefront-settings", 4000),
   ]);
-  publishStoreData(catalogue, media);
+  publishStoreData(catalogue, media, settings);
 })();

@@ -49,6 +49,14 @@ assert.equal((await call("/api/storefront-settings", { auth: null })).announceme
 assert.equal((await call("/api/admin/site-settings", {
   method: "PATCH", data: { announcementsEnabled: false },
 })).announcementsEnabled, false);
+const storeConfig = await call("/api/admin/site-settings", {
+  method: "PATCH", data: {
+    deliveryAreas: [{ name: "Ikeja", fee: 0, etaMinutes: 60 }, { name: "Lekki", fee: 1250, etaMinutes: 120 }],
+    openingHours: [],
+  },
+});
+assert.equal(storeConfig.deliveryAreas[1].fee, 125000);
+assert.equal((await call("/api/storefront-settings", { auth: null })).deliveryAreas.length, 2);
 assert.equal((await DB.prepare("SELECT count(*)::int AS n FROM threepees.products").bind().first()).n, 33);
 const frozenProducts = (await call("/api/products")).products.filter((p) => p.category === 7);
 assert.equal(frozenProducts.length, 5);
@@ -117,7 +125,9 @@ const orderData = {
   phone: "08012345678",
   address: "Test address",
   area: "Ikeja",
+  landmark: "Test bus stop",
   notes: "No card details",
+  tracking_token: [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join(""),
   items: [{ id: p.id, quantity: 2, price: 3600 }],
 };
 const key = crypto.randomUUID();
@@ -141,7 +151,8 @@ const duplicate = await call("/api/orders", {
   extra: { "Idempotency-Key": key },
 });
 assert.equal(duplicate.id, order.id);
-assert(!duplicate.token);
+assert.equal(duplicate.token, orderData.tracking_token);
+assert.equal(duplicate.created_at, order.created_at);
 assert.equal((await call("/api/products")).products[0].stock, 1);
 await call(
   "/api/orders",
@@ -216,6 +227,35 @@ await call("/api/admin/orders/" + order.id, {
   },
 });
 assert.equal((await call("/api/products")).products[0].stock, 3);
+const deliveryOrder = await call("/api/orders", {
+  method: "POST", auth: "customer",
+  data: { ...orderData, area: "Lekki", items: [{ id: p.id, quantity: 1, price: p.price }] },
+  extra: { "Idempotency-Key": crypto.randomUUID() },
+}, 201);
+assert.equal(deliveryOrder.delivery, 1250);
+assert.equal(deliveryOrder.fulfillment_mode, "delivery");
+await call("/api/admin/orders/" + deliveryOrder.id, {
+  method: "PATCH", data: { ...(await call("/api/admin/orders/" + deliveryOrder.id)).order, status: "cancelled" },
+});
+const pickupOrder = await call("/api/orders", {
+  method: "POST", auth: "customer",
+  data: { ...orderData, fulfillment_mode: "pickup", items: [{ id: p.id, quantity: 1, price: p.price }] },
+  extra: { "Idempotency-Key": crypto.randomUUID() },
+}, 201);
+assert.equal(pickupOrder.delivery, 0);
+assert.equal(pickupOrder.fulfillment_mode, "pickup");
+await call("/api/admin/orders/" + pickupOrder.id, {
+  method: "PATCH", data: { ...(await call("/api/admin/orders/" + pickupOrder.id)).order, status: "cancelled" },
+});
+await call("/api/admin/site-settings", {
+  method: "PATCH", data: { openingHours: [0,1,2,3,4,5,6].map((day) => ({ day, closed: true })) },
+});
+await call("/api/orders", {
+  method: "POST", auth: "customer",
+  data: { ...orderData, items: [{ id: p.id, quantity: 1, price: p.price }] },
+  extra: { "Idempotency-Key": crypto.randomUUID() },
+}, 409);
+await call("/api/admin/site-settings", { method: "PATCH", data: { openingHours: [] } });
 detail = (await call("/api/admin/orders/" + order.id)).order;
 await call(
   "/api/admin/orders/" + order.id,
@@ -327,8 +367,21 @@ await call(
 );
 await call("/api/admin/orders/" + o2.id, {
   method: "PATCH",
+  data: { ...d, payment_status: "paid", payment_reference: "BANK-UNDER", amount_received: 3500 },
+}, 409);
+await call("/api/admin/orders/" + o2.id, {
+  method: "PATCH",
+  data: { ...d, payment_status: "paid", payment_reference: "BANK-OVER", amount_received: 3700 },
+}, 409);
+await call("/api/admin/orders/" + o2.id, {
+  method: "PATCH",
   data: { ...d, status: "confirmed" },
+}, 409);
+await call("/api/admin/orders/" + o2.id, {
+  method: "PATCH",
+  data: { ...d, status: "confirmed", payment_status: "paid", payment_reference: "BANK-EXACT", amount_received: 3600 },
 });
+d = (await call("/api/admin/orders/" + o2.id)).order;
 d = (await call("/api/admin/orders/" + o2.id)).order;
 await call("/api/admin/orders/" + o2.id, {
   method: "PATCH",
@@ -571,6 +624,8 @@ const orderMigration = fs.readFileSync("supabase/migrations/20261216220335_order
 assert(setup.includes(orderMigration), "Include the order migration changes in the fresh database setup");
 const announcementsMigration = fs.readFileSync("supabase/migrations/20261217054219_announcements_visibility_setting.sql", "utf8").replaceAll("\r\n", "\n").trim();
 assert(setup.includes(announcementsMigration), "Include announcement settings in the fresh database setup");
+assert.match(setup, /ADD COLUMN IF NOT EXISTS fulfillment_mode TEXT NOT NULL DEFAULT 'delivery'/);
+assert.match(setup, /ADD COLUMN IF NOT EXISTS delivery_areas JSONB NOT NULL DEFAULT '\[\]'::jsonb/);
 assert.match(setup, /customer_type TEXT NOT NULL DEFAULT 'personal'/);
 assert.match(setup, /order_events_payment_reported/);
 const fresh = new PGlite();
