@@ -341,6 +341,7 @@ function saveCart() {
     localStorage.setItem("3pees-cart", JSON.stringify(cart));
   } catch {}
   updateCount();
+  updateFloatingCart();
 }
 const cartCount = () => Object.values(cart).reduce((a, b) => a + b, 0);
 const subtotal = () =>
@@ -352,6 +353,15 @@ function updateCount() {
       e.textContent = cartCount();
       e.setAttribute("aria-label", `${cartCount()} items in basket`);
     });
+  updateFloatingCart();
+}
+function updateFloatingCart() {
+  const link = document.querySelector(".cart-float");
+  if (!link) return;
+  const count = cartCount();
+  link.hidden = count === 0;
+  link.setAttribute("aria-label", `Open basket with ${count} ${count === 1 ? "item" : "items"}`);
+  link.querySelector(".cart-float-count").textContent = count;
 }
 function toast(msg) {
   $(".toast")?.remove();
@@ -396,7 +406,7 @@ const businessContact = {
   location: "Canoe, Lagos, Nigeria",
   phone: "0902 979 6717",
   telephone: "+2349029796717",
-  email: "info@3peesfoods.com.ng",
+  email: "hellopees38@gmail.com",
   website: "https://3peesfoods.com.ng",
 };
 const phoneIconLink = (className = "phone-icon-link") =>
@@ -408,15 +418,15 @@ const page = (location.pathname.split("/").pop() || "index.html").replace(
 if (page === "index") document.body.classList.add("page-home");
 const navigation = [
   ["Shop Products", "#products", "products", ["shop", "product"]],
-  ["For Businesses", "business.html#quote-form", "quote-form", ["business"]],
+  ["For Businesses", "business.html#frozen-range", "frozen-range", ["business"]],
   ["Where to Buy", "#where-to-buy", "where-to-buy", ["where-to-buy"]],
   ["Recipes", "#recipes", "recipes", ["recipes", "recipe"]],
   ["About Us", "#about", "about", ["about"]],
 ];
 const nav = navigation
   .map(([label, anchor, section, pages]) => {
-    const href = section === "quote-form"
-      ? page === "business" ? "#quote-form" : "business.html#quote-form"
+    const href = section === "frozen-range"
+      ? page === "business" ? "#frozen-range" : "business.html#frozen-range"
       : page === "index" ? anchor : `index.html${anchor}`;
     return `<a href="${href}"${pages.includes(page) ? ' class="active" aria-current="page"' : ""}>${label}</a>`;
   })
@@ -425,13 +435,13 @@ const glovoUrl = "https://glovoapp.com/ng/en/lagos/";
 const announcements = [
   ["Glovo", "Your pantry favourites, without the grocery run.", "Shop on Glovo", glovoUrl],
   ["Mall Availability", "On your next grocery run, look out for 3Pees.", "Find a Store", page === "index" ? "#find-in-stores" : "index.html#find-in-stores"],
-  ["B2B Orders", "You run the kitchen. We’ll handle the pastries.", "Request a Quote", page === "business" ? "#quote-form" : "business.html#quote-form"],
+  ["B2B Orders", "You run the kitchen. We’ll handle the pastries.", "WhatsApp us", buildWhatsAppLink("Hello 3Pees, I’d like to discuss frozen pastry supply for my business.")],
 ];
 $("header").innerHTML = `
-  <div class="announcement-bar" role="region" aria-label="Store announcements">
+  <div class="announcement-bar" role="region" aria-label="Store announcements" hidden>
     <div class="announcement-track" id="announcement-slides">
       ${announcements.map(([label, copy, action, href]) => `
-        <a class="announcement-slide" href="${href}">
+        <a class="announcement-slide" href="${href}"${href.startsWith("https://wa.me/") ? ' target="_blank" rel="noopener"' : ""}>
           <span class="announcement-topic">${label}</span>
           <span class="announcement-copy">${copy}</span>
           <span class="announcement-link">${action}</span>
@@ -451,6 +461,12 @@ $("header").innerHTML = `
   <nav class="mobile-nav" aria-label="Mobile navigation">${nav}</nav>`;
 const announcementBar = $(".announcement-bar");
 const announcementTrack = $("#announcement-slides");
+fetch("/api/storefront-settings", { credentials: "same-origin" })
+  .then((response) => response.ok ? response.json() : null)
+  .then((settings) => {
+    if (settings) announcementBar.hidden = !settings.announcementsEnabled;
+  })
+  .catch(() => {});
 const reducedAnnouncementMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const announcementInterval = 6000;
 let announcementsPaused = reducedAnnouncementMotion.matches;
@@ -486,6 +502,7 @@ $("footer").innerHTML = `<div class="footer"><div class="wrap">
       <p class="footer-contact-row">${icon.pin}<span>${businessContact.location}</span></p>
       <a class="footer-contact-row" href="tel:${businessContact.telephone}" aria-label="Call 3Pees Foods: ${businessContact.phone}">${icon.phone}<span>${businessContact.phone}</span></a>
       <a class="footer-contact-row" href="mailto:${businessContact.email}">${icon.mail}<span>${businessContact.email}</span></a>
+      <a class="footer-contact-row footer-instagram" href="https://instagram.com/3peesfoods" target="_blank" rel="noopener" aria-label="Visit 3Pees Foods on Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8" fill="currentColor" stroke="none"/></svg><span>@3peesfoods</span></a>
     </div></div>
     <div><h4>Shop the range</h4><div class="footer-links"><a href="shop.html">All products</a><a href="shop.html?category=0">Rice & staples</a><a href="shop.html?category=4">Chips & snacks</a><a href="business.html">Business supply</a></div></div>
     <div><h4>3Pees</h4><div class="footer-links"><a href="about.html">Our story</a><a href="our-products.html">Explore our products</a><a href="where-to-buy.html">Where to buy</a><a href="recipes.html">Recipes & inspiration</a><a href="gallery.html">Our gallery</a><a href="contact.html">Get in touch</a></div></div>
@@ -603,45 +620,8 @@ const stockistCarousel = () => `<section class="stockist-carousel" id="find-in-s
 const buyingOptions = () => `<div class="buying-options" aria-label="Ways to buy 3Pees">
   <article class="buying-option"><span class="buying-option-number">01</span><div class="eyebrow">Shop online</div><h3>Get it on Glovo.</h3><p>Your pantry favourites, delivered to your door.</p><a class="text-link" href="${glovoUrl}" target="_blank" rel="noopener">Shop on Glovo <span aria-hidden="true">↗</span></a></article>
   <article class="buying-option"><span class="buying-option-number">02</span><div class="eyebrow">Find a retailer</div><h3>Shop in store.</h3><p>Find 3Pees at supermarkets and local retailers near you.</p><a class="text-link" href="#find-in-stores">Find a Store <span aria-hidden="true">↓</span></a></article>
-  <article class="buying-option"><span class="buying-option-number">03</span><div class="eyebrow">For your kitchen</div><h3>Order for business.</h3><p>Frozen pies, samosas and spring rolls for busy kitchens.</p><a class="text-link" href="business.html#quote-form">Request a Quote <span aria-hidden="true">↓</span></a></article>
+  <article class="buying-option"><span class="buying-option-number">03</span><div class="eyebrow">For your kitchen</div><h3>Order for business.</h3><p>Frozen pies, samosas and spring rolls for busy kitchens.</p><a class="text-link" href="${buildWhatsAppLink("Hello 3Pees, I’d like to discuss frozen pastry supply for my business.")}" target="_blank" rel="noopener">WhatsApp for business supply <span aria-hidden="true">↗</span></a></article>
 </div>`;
-const pastryQuoteForm = () => {
-  const options = frozenPastryProducts()
-    .map((product) => `<option value="${esc(product.name)}">${esc(product.name)}</option>`)
-    .join("");
-  return `<section class="wrap section pastry-quote-section" id="quote-form" aria-labelledby="quote-heading">
-    <div class="pastry-quote-grid">
-      <div class="pastry-quote-copy"><div class="eyebrow">Business orders</div><h2 id="quote-heading">Let’s plan your pastry supply.</h2>
-        <p>Tell us what your kitchen needs. Our team will follow up with availability, pack sizes and a tailored quote.</p>
-        <div class="pastry-quote-points"><span>Made for bakeries, restaurants and caterers</span><span>Choose the products and volumes that suit your kitchen</span><span>Our team will confirm delivery and pricing</span></div>
-      </div>
-      <form class="inline-quote" id="pastry-quote-form">
-        <div class="eyebrow">Request a quote</div><h3>Tell us about your kitchen.</h3>
-        <div class="form-grid">
-          <label>Your name<input name="name" required maxlength="100" autocomplete="name"></label>
-          <label>Business name<input name="business" required maxlength="120" autocomplete="organization"></label>
-          <label>Phone number<input name="phone" type="tel" required maxlength="30" autocomplete="tel"></label>
-          <label>Email address<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
-          <label>Pastry of interest<select name="pastry"><option value="Any pastry">Any pastry</option>${options}</select></label>
-          <label>Estimated packs per order<input name="volume" maxlength="80" placeholder="For example, 20 packs"></label>
-          <label class="full">What would you like us to know?<textarea name="message" rows="3" maxlength="1000" placeholder="Tell us about your order or delivery needs"></textarea></label>
-        </div>
-        <p class="form-note" id="quote-status" aria-live="polite">Your details will open as a prepared WhatsApp message for our team.</p>
-        <button class="btn" type="submit">Request a Quote</button>
-      </form>
-    </div>
-  </section>`;
-};
-const refreshPastryQuoteOptions = () => {
-  const select = $('#pastry-quote-form select[name="pastry"]');
-  if (!select) return;
-  const selected = select.value;
-  select.innerHTML = `<option value="Any pastry">Any pastry</option>${frozenPastryProducts()
-    .map((product) => `<option value="${esc(product.name)}">${esc(product.name)}</option>`)
-    .join("")}`;
-  if ([...select.options].some((option) => option.value === selected))
-    select.value = selected;
-};
 const recipeCard = (recipe) => {
   const href = `recipe.html?id=${encodeURIComponent(recipe.id)}`;
   return `<article class="card retail-card recipe-card">
@@ -749,7 +729,7 @@ function home() {
         <div class="eyebrow">FROZEN PASTRY SUPPLY</div>
         <h2 id="business-heading">Less prep. More serving.</h2>
         <p>Frozen pies, samosas and spring rolls for bakeries, restaurants and more.</p>
-        <a href="business.html#quote-form" class="btn">Request a Quote</a>
+        <a href="${buildWhatsAppLink("Hello 3Pees, I’d like to discuss frozen pastry supply for my business.")}" class="btn" target="_blank" rel="noopener">WhatsApp business supply</a>
       </div>
     </div>
   </div></section>
@@ -1108,33 +1088,54 @@ function renderCart() {
       "",
     )}<div style="margin-top:25px"><a href="shop.html" class="text-link">Keep exploring</a></div></div><aside class="summary-box"><h3>Your order subtotal</h3><div class="summary-row"><span>Subtotal (${cartCount()} items)</span><span>${money(subtotal())}</span></div><div class="summary-row"><span>Delivery</span><span>To be confirmed</span></div><div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><a class="btn" href="checkout.html">Review checkout</a><p style="font-size:.875rem;margin-top:20px">An order request reserves available stock. Delivery charges are confirmed by the store. Choose your payment method at checkout.</p></aside>`;
 }
-function bankTransferDetails(orderId = "", amount) {
-  return `<section class="bank-transfer-details" aria-label="Bank transfer details"><h3>Pay by bank transfer</h3><dl><div><dt>Bank</dt><dd>GTBank</dd></div><div><dt>Account name</dt><dd>Three Pees Foods</dd></div><div><dt>Account number</dt><dd><strong>0614077088</strong></dd></div>${Number.isFinite(amount) ? `<div><dt>Product subtotal</dt><dd>${money(amount)}</dd></div>` : ""}</dl><button class="btn outline" type="button" data-copy-bank>Copy account number</button><span class="bank-copy-status" role="status"></span><p>${orderId ? `Use <strong>${esc(orderId)}</strong> as your transfer narration. Keep your bank transfer reference for verification.` : "Submit your order first to receive a reference for your transfer."}</p><p class="form-note">Transfers are confirmed manually. Submitting an order does not confirm payment.</p></section>`;
+function bankTransferDialog(order, trackingHref) {
+  const expires = Date.parse(order.created_at) + 30 * 60 * 1000;
+  return `<dialog class="transfer-dialog" id="transfer-dialog" aria-labelledby="transfer-heading" data-expires="${expires}" data-order="${esc(order.id)}" data-token="${esc(order.token)}">
+    <div class="transfer-dialog-head"><div><div class="invoice-kicker">Order ${esc(order.id)}</div><h2 id="transfer-heading">Pay by bank transfer</h2></div><button type="button" class="transfer-close" data-close-transfer aria-label="Close transfer details">×</button></div>
+    <p class="transfer-amount-label">Amount to transfer</p><strong class="transfer-amount">${money(order.subtotal)}</strong>
+    <dl class="transfer-account"><div><dt>Bank</dt><dd>GTBank</dd></div><div><dt>Account name</dt><dd>Three Pees Foods <button type="button" data-copy-value="Three Pees Foods">Copy name</button></dd></div><div><dt>Account number</dt><dd><strong>0614077088</strong><button type="button" data-copy-value="0614077088">Copy number</button></dd></div><div><dt>Transfer narration</dt><dd>${esc(order.id)}</dd></div></dl>
+    <p class="transfer-deadline">Send your transfer within <strong data-transfer-countdown>30:00</strong>. The reporting window closes after 30 minutes.</p>
+    <p class="transfer-report-note">After transferring, tell us here. Your order will stay unpaid until the store verifies the bank credit.</p>
+    <div class="transfer-dialog-actions"><button type="button" class="btn" data-report-transfer>I've sent the transfer</button><a class="btn outline" href="${esc(trackingHref)}">Track order</a></div><p class="transfer-dialog-status" role="status" aria-live="polite"></p>
+  </dialog>`;
 }
-function checkoutIntro() {
-  return globalThis.STORE_ONLINE_PAYMENT
-    ? "Pay online with Paystack or choose bank transfer. We’ll confirm delivery charges separately."
-    : "Place your order to get bank transfer instructions. We’ll confirm payment and delivery with you.";
+let transferClock;
+function updateTransferClock() {
+  const dialog = $("#transfer-dialog");
+  if (!dialog) return;
+  const left = Math.max(0, Number(dialog.dataset.expires) - Date.now());
+  const seconds = Math.ceil(left / 1000);
+  const label = dialog.querySelector("[data-transfer-countdown]");
+  if (label) label.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  if (!left) {
+    const button = dialog.querySelector("[data-report-transfer]");
+    if (button) button.disabled = true;
+    if (label) label.textContent = "Window closed";
+  }
+}
+function openTransferDialog() {
+  const dialog = $("#transfer-dialog");
+  if (!dialog) return;
+  dialog.addEventListener("close", () => clearInterval(transferClock), { once: true });
+  dialog.showModal();
+  updateTransferClock();
+  clearInterval(transferClock);
+  transferClock = setInterval(updateTransferClock, 1000);
 }
 function paymentOptions() {
   return `<label class="full">Payment method<select name="payment_provider" required>
     ${globalThis.STORE_ONLINE_PAYMENT ? '<option value="paystack">Pay online with Paystack</option>' : ""}
-    <option value="bank_transfer">Bank transfer · manual confirmation</option>
+    <option value="bank_transfer">Bank transfer</option>
   </select></label>`;
 }
 function checkout() {
   const waitingForCatalogue = cartCount() && !globalThis.STORE_READY && !products.length;
   return (
-    intro(
-      "Secure checkout",
-      "Nearly at your table.",
-      checkoutIntro(),
-    ) +
-    `<section class="wrap cart-layout">${
+    `<section class="wrap cart-layout checkout-layout">${
       waitingForCatalogue
         ? '<div class="empty full"><h2>Checking your basket…</h2><p>Loading live prices and stock before checkout.</p></div>'
         : cartCount()
-        ? `<form class="form-card" id="checkout-form"><h3>Delivery details</h3><div class="form-grid"><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Phone number<input type="tel" name="phone" required pattern="[+0-9 \\(\\)\\-]{7,20}" maxlength="20" autocomplete="tel"></label><label>Delivery area<select name="area" required><option value="">Select a Lagos area</option><option>Ikeja</option><option>Lekki</option><option>Victoria Island</option><option>Yaba</option><option>Surulere</option><option>Other Lagos area</option></select></label><label class="full">Street address<input name="address" required maxlength="250" autocomplete="street-address"></label><label class="full">Delivery notes (optional)<textarea name="notes" maxlength="500"></textarea></label>${paymentOptions()}</div><label class="order-consent"><input type="checkbox" required><span>I understand that delivery charges are confirmed separately. I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label><p class="form-note">Your details are sent securely to the store to manage this order. Do not enter card details.</p><button class="btn" type="submit" ${globalThis.STORE_USING_FALLBACK ? "disabled" : ""}>Place order</button><div id="checkout-status" role="status">${globalThis.STORE_USING_FALLBACK ? inventoryNotice() : ""}</div></form><aside class="summary-box"><h3>Your basket</h3>${products
+        ? `<div class="invoice-checkout"><form class="form-card invoice-form" id="checkout-form"><div class="invoice-kicker">Order invoice</div><h3>Your details</h3><div class="form-grid"><fieldset class="full customer-kind"><legend>Ordering as</legend><label><input type="radio" name="customer_type" value="personal" checked> Personal order</label><label><input type="radio" name="customer_type" value="business"> Business order</label></fieldset><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Phone number<input type="tel" name="phone" required pattern="[+0-9 \\(\\)\\-]{7,20}" maxlength="20" autocomplete="tel"></label><label>Delivery area<select name="area" required><option value="">Select a Lagos area</option><option>Ikeja</option><option>Lekki</option><option>Victoria Island</option><option>Yaba</option><option>Surulere</option><option>Other Lagos area</option></select></label><label class="full">Street address<input name="address" required maxlength="250" autocomplete="street-address"></label><label class="full">Order notes (optional)<textarea name="notes" maxlength="500"></textarea></label>${paymentOptions()}</div><div class="delivery-policy" data-delivery-policy role="status">Retail orders are collected or delivered by the customer. Delivery charges are arranged separately.</div><label class="order-consent"><input type="checkbox" required><span>I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label><button class="btn" type="submit" ${globalThis.STORE_USING_FALLBACK ? "disabled" : ""}>Place order</button><div id="checkout-status" role="status">${globalThis.STORE_USING_FALLBACK ? inventoryNotice() : ""}</div></form><aside class="summary-box invoice-summary"><div class="invoice-kicker">Invoice preview</div><h3>Your order</h3><div class="invoice-lines">${products
             .filter((p) => cart[p.id])
             .map(
               (p) =>
@@ -1142,7 +1143,7 @@ function checkout() {
             )
             .join(
               "",
-            )}<div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><p style="font-size:.875rem">Delivery is arranged separately. Place your order to see payment instructions.</p><a href="cart.html" class="text-link" style="display:inline-block;margin-top:25px">Edit basket</a></aside>`
+            )}</div><div class="summary-row total"><span>Products subtotal</span><span>${money(subtotal())}</span></div><div class="invoice-delivery-preview" data-invoice-delivery>Delivery arranged by customer</div><div class="invoice-total"><span>Amount due</span><strong>${money(subtotal())}</strong></div><p>Business orders above ₦200,000 qualify for free delivery.</p><a href="cart.html" class="text-link">Edit basket</a></aside></div>`
         : '<div class="empty full"><h2>Your basket is empty.</h2><p>Add your favourites to place an order request.</p><a class="btn" href="shop.html">Shop products</a></div>'
     }</section>`
   );
@@ -1239,7 +1240,7 @@ function business() {
     <div class="pastry-hero-copy"><div class="eyebrow">Frozen Pastry Supply</div>
       <h1 id="pastry-heading">Less prep.<br><em>More serving.</em></h1>
       <p>Frozen pies, samosas and spring rolls for bakeries, restaurants, caterers and busy kitchens.</p>
-      <div class="hero-buttons"><a class="btn" href="#quote-form">Request a Quote</a><a class="btn outline" href="#frozen-range">Explore the range</a></div>
+      <div class="hero-buttons"><a class="btn" href="${buildWhatsAppLink("Hello 3Pees, I’d like to discuss frozen pastry supply for my business.")}" target="_blank" rel="noopener">Discuss supply on WhatsApp</a><a class="btn outline" href="#frozen-range">Explore the range</a></div>
       <p class="pastry-hero-note">Prepared and stocked frozen. Order by the full pack.</p>
     </div>
     <div class="pastry-hero-visual">
@@ -1248,7 +1249,6 @@ function business() {
       <span class="pastry-video-caption">Meat pies · samosas · spring rolls</span>
     </div>
   </section>
-  ${pastryQuoteForm()}
   <section class="wrap section pastry-range-section" id="frozen-range" aria-labelledby="frozen-range-heading">
     <div class="section-head"><div><div class="eyebrow">A little less prep</div><h2 id="frozen-range-heading">Your pastry line-up.</h2><p>Choose full packs for your bakery, restaurant, catering team or event kitchen.</p></div><a class="text-link" href="contact.html?topic=business">Contact us</a></div>
     <div id="business-pastry-list"><div class="empty"><h3>Loading frozen pastries…</h3><p>Fetching the latest wholesale packs.</p></div></div>
@@ -1299,7 +1299,7 @@ function about() {
       "For the meals you make. For the customers you serve.",
     ) +
     `<section class="wrap section no-margin" aria-labelledby="our-story"><div class="story-strip">
-      <img src="images/about-asun-rice.png" alt="Asun rice served with 3Pees rice, crushed tomatoes and groundnut oil">
+      <video class="story-product-video" data-page-hero-video autoplay muted loop playsinline preload="metadata" poster="images/about-asun-rice.png" aria-label="Fresh tomatoes and ingredients used in 3Pees cooking"><source src="images/about-hero.mp4" type="video/mp4"></video>
       <div>
         <h2 id="our-story">Our Story</h2>
         <p>Every kitchen has its own demands. At home, there’s the question of what to cook, what ingredients to buy and how to get a good meal on the table. For a bakery or restaurant, there’s another challenge: keeping up with orders while making sure customers get the quality they expect. Either way, the food you buy should make things easier, not harder. That’s where 3Pees comes in.</p>
@@ -1565,6 +1565,13 @@ waFloat.rel = "noopener";
 waFloat.setAttribute("aria-label", "Chat with 3 Pees Foods on WhatsApp");
 waFloat.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16.03 3A12.96 12.96 0 0 0 5.1 22.65L3 29l6.52-1.97A13 13 0 1 0 16.03 3Zm0 23.7a10.7 10.7 0 0 1-5.45-1.49l-.39-.23-3.87 1.17 1.26-3.77-.25-.39A10.7 10.7 0 1 1 16.03 26.7Zm5.88-8.03c-.32-.16-1.9-.94-2.19-1.05-.29-.1-.51-.16-.72.16-.22.32-.83 1.05-1.02 1.27-.18.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.77-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.55.16-.18.21-.32.32-.53.11-.21.05-.4-.03-.55-.08-.16-.72-1.74-.99-2.38-.26-.63-.53-.54-.72-.55h-.62c-.21 0-.55.08-.84.4-.29.32-1.1 1.07-1.1 2.61s1.12 3.03 1.28 3.24c.16.21 2.21 3.38 5.36 4.74.75.32 1.34.51 1.79.66.75.24 1.44.21 1.98.13.61-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37Z"/></svg>';
 document.body.append(waFloat);
+const cartFloat = document.createElement("a");
+cartFloat.className = "cart-float";
+cartFloat.href = "cart.html";
+cartFloat.setAttribute("aria-label", "Open basket");
+cartFloat.innerHTML = `${icon.bag}<span class="cart-float-count" aria-hidden="true">0</span>`;
+document.body.append(cartFloat);
+updateFloatingCart();
 document.querySelectorAll("[data-stockist-carousel]").forEach((carousel) => {
   const track = carousel.querySelector("[data-stockist-track]");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -1627,7 +1634,7 @@ if (page === "contact")
       `Message: ${fields.get("message")}`,
     ].join("\n");
   });
-if (["#products", "#featured-products", "#where-to-buy", "#find-in-stores", "#business", "#quote-form", "#frozen-range", "#recipes", "#about"].includes(location.hash)) {
+if (["#products", "#featured-products", "#where-to-buy", "#find-in-stores", "#business", "#frozen-range", "#recipes", "#about"].includes(location.hash)) {
   document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
 }
 if (page === "shop" || page === "our-products") {
@@ -1648,20 +1655,6 @@ if (page === "shop" || page === "our-products") {
 }
 if (page === "cart") renderCart();
 if (page === "business") renderBusinessPastries();
-if (page === "business" || page === "index")
-  bindWhatsAppForm("#pastry-quote-form", "#quote-status", (form) => {
-    const fields = new FormData(form);
-    return [
-      "Hello 3Pees, I’d like a frozen pastry supply quote.",
-      `Name: ${fields.get("name")}`,
-      `Business: ${fields.get("business")}`,
-      `Phone: ${fields.get("phone")}`,
-      `Email: ${fields.get("email")}`,
-      `Pastry: ${fields.get("pastry")}`,
-      `Estimated packs per order: ${fields.get("volume") || "Not specified"}`,
-      `Notes: ${fields.get("message") || "None"}`,
-    ].join("\n");
-  }, "Request a Quote");
 document.addEventListener("click", (e) => {
   const pastryStep = e.target.closest("[data-pastry-qty]");
   if (pastryStep) {
@@ -1718,6 +1711,25 @@ document.addEventListener("click", (e) => {
   const detailAdd = e.target.closest("#detail-add");
   if (detailAdd && !detailAdd.disabled)
     add(detailAdd.dataset.id, Number($("#detail-quantity").textContent));
+  if (e.target.closest("[data-open-transfer]")) openTransferDialog();
+  if (e.target.closest("[data-close-transfer]")) {
+    $("#transfer-dialog")?.close();
+    clearInterval(transferClock);
+  }
+});
+document.addEventListener("change", (e) => {
+  if (e.target.name !== "customer_type") return;
+  const isBusiness = e.target.value === "business";
+  const delivery = $("[data-delivery-policy]"), preview = $("[data-invoice-delivery]");
+  if (!delivery || !preview) return;
+  const free = isBusiness && subtotal() > 200000;
+  const note = free
+    ? "Free delivery applies to business orders above ₦200,000."
+    : isBusiness
+      ? "Business orders above ₦200,000 receive free delivery. Below that amount, delivery is arranged with the customer."
+      : "Retail orders are collected or delivered by the customer. Delivery charges are arranged separately.";
+  delivery.textContent = note;
+  preview.textContent = free ? "Free delivery" : isBusiness ? "Business delivery arranged separately" : "Delivery arranged by customer";
 });
 document.addEventListener("submit", async (e) => {
   const form = e.target.closest("#checkout-form");
@@ -1739,6 +1751,7 @@ document.addEventListener("submit", async (e) => {
       key = crypto.randomUUID();
     }
     const data = Object.fromEntries(new FormData(form));
+    data.customer_type = new FormData(form).get("customer_type") || "personal";
     data.items = products
       .filter((p) => cart[p.id])
       .map((p) => ({ id: p.id, quantity: cart[p.id], price: p.price }));
@@ -1766,12 +1779,16 @@ document.addEventListener("submit", async (e) => {
       ? `<p>Pay the product subtotal now. We’ll arrange delivery separately.</p>
          <button class="btn green" type="button" data-pay-order="${esc(result.id)}">Pay ${money(result.subtotal)} with Paystack</button>
          <p role="status"></p>`
-      : bankTransferDetails(result.id, result.subtotal);
-    form.innerHTML = `<div class="order-confirmation">
-      <div class="eyebrow">Order received</div><h3>Thank you. We have your order.</h3>
-      <p>Reference <b>${esc(result.id)}</b></p>${nextStep}
+      : `<button class="btn" type="button" data-open-transfer>Pay ${money(result.subtotal)} by bank transfer</button>${bankTransferDialog(result, href)}`;
+    try {
+      sessionStorage.setItem("3pees-payment-report", JSON.stringify({ id: result.id, token: result.token, expires: Date.parse(result.created_at) + 30 * 60 * 1000 }));
+    } catch {}
+    const total = result.subtotal + Number(result.delivery || 0);
+    form.innerHTML = `<div class="order-confirmation invoice-receipt">
+      <div class="invoice-kicker">Order received</div><h3>Thank you. We have your order.</h3>
+      <p>Invoice reference <b>${esc(result.id)}</b></p><div class="receipt-lines"><div><span>Products subtotal</span><b>${money(result.subtotal)}</b></div><div><span>Delivery</span><b>${result.customer_type === "business" && result.subtotal > 200000 ? "Free delivery" : "Arranged by customer"}</b></div><div class="receipt-grand-total"><span>Amount due</span><b>${money(total)}</b></div></div>${nextStep}
       <a class="btn outline" href="${esc(href)}">Track your order</a>
-      <p class="form-note">Save your private tracking link to check payment and delivery.</p></div>`;
+      <p class="form-note">Keep your private tracking link for payment and order updates.</p></div>`;
     $(".summary-box a[href='cart.html']")?.remove();
     form.scrollIntoView({ block: "start" });
   } catch (error) {
@@ -1904,7 +1921,6 @@ document.addEventListener("click", (e) => {
 globalThis.addEventListener("store-data-ready", () => {
   const liveProducts = globalThis.STORE_PRODUCTS;
   products = Array.isArray(liveProducts) ? liveProducts : [];
-  refreshPastryQuoteOptions();
   reconcileCart();
   indexProductFamilies();
   updateCount();
@@ -1973,13 +1989,34 @@ globalThis.addEventListener("store-data-ready", () => {
 
 
 document.addEventListener("click", async (event) => {
-  const button = event.target.closest("[data-copy-bank]");
+  const button = event.target.closest("[data-copy-value]");
   if (!button) return;
-  const status = button.parentElement.querySelector(".bank-copy-status");
+  const status = button.closest(".transfer-dialog")?.querySelector(".transfer-dialog-status");
   try {
-    await navigator.clipboard.writeText("0614077088");
-    status.textContent = "Account number copied.";
+    await navigator.clipboard.writeText(button.dataset.copyValue);
+    if (status) status.textContent = button.dataset.copyValue === "0614077088" ? "Account number copied." : "Account name copied.";
   } catch {
-    status.textContent = "Select and copy 0614077088.";
+    if (status) status.textContent = `Copy this value: ${button.dataset.copyValue}`;
+  }
+});
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-report-transfer]");
+  if (!button) return;
+  const dialog = button.closest("dialog"), status = dialog.querySelector(".transfer-dialog-status");
+  button.disabled = true;
+  status.textContent = "Sending your transfer report…";
+  try {
+    const response = await fetch("/api/payment-reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-3pees-Request": "1" },
+      body: JSON.stringify({ id: dialog.dataset.order, token: dialog.dataset.token }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || "We could not send the report.");
+    status.textContent = "Transfer report sent. Your order remains unpaid while the store verifies the bank credit.";
+    button.textContent = "Transfer reported";
+  } catch (error) {
+    status.textContent = error.message;
+    button.disabled = false;
   }
 });

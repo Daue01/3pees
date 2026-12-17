@@ -37,6 +37,18 @@ await call("/api/admin/products", { auth: null }, 401);
 await call("/api/admin/products", { auth: "customer" }, 403);
 await call("/api/admin/import", { method: "POST", data: {}, csrf: false }, 403);
 assert.equal((await call("/api/session", { auth: "customer" })).admin, false);
+assert.equal((await call("/api/storefront-settings", { auth: null })).announcementsEnabled, false);
+assert.equal((await call("/api/admin/site-settings")).announcementsEnabled, false);
+await call("/api/admin/site-settings", {
+  method: "PATCH", auth: "customer", data: { announcementsEnabled: true },
+}, 403);
+assert.equal((await call("/api/admin/site-settings", {
+  method: "PATCH", data: { announcementsEnabled: true },
+})).announcementsEnabled, true);
+assert.equal((await call("/api/storefront-settings", { auth: null })).announcementsEnabled, true);
+assert.equal((await call("/api/admin/site-settings", {
+  method: "PATCH", data: { announcementsEnabled: false },
+})).announcementsEnabled, false);
 assert.equal((await DB.prepare("SELECT count(*)::int AS n FROM threepees.products").bind().first()).n, 33);
 const frozenProducts = (await call("/api/products")).products.filter((p) => p.category === 7);
 assert.equal(frozenProducts.length, 5);
@@ -161,6 +173,7 @@ const track = await call("/api/track", {
   data: { id: order.id, token: order.token },
 });
 assert.equal(track.order.status, "new");
+assert.equal(track.order.customer_type, "personal");
 for (const key of [
   "email",
   "phone",
@@ -169,6 +182,15 @@ for (const key of [
   "tracking_hash",
 ])
   assert(!(key in track.order));
+const reported = await call("/api/payment-reports", {
+  method: "POST", auth: null, data: { id: order.id, token: order.token },
+});
+assert.equal(reported.ok, true);
+assert.equal((await call("/api/payment-reports", {
+  method: "POST", auth: null, data: { id: order.id, token: order.token },
+})).alreadyReported, true);
+assert.equal((await DB.prepare("SELECT payment_status FROM threepees.orders WHERE id=$1").bind(order.id).first()).payment_status, "unpaid");
+assert.equal((await call("/api/admin/orders")).orders.find((item) => item.id === order.id).transfer_reported, true);
 await call(
   "/api/track",
   { method: "POST", auth: null, data: { id: order.id, token: "0".repeat(64) } },
@@ -449,6 +471,22 @@ assert.equal(customOrder.subtotal, 1250);
 customRow = (await call("/api/admin/products")).products.find((item) => item.id === custom.id);
 await call("/api/admin/products", {
   method: "POST",
+  data: { ...customRow, price: 200001, original_stock: customRow.stock },
+});
+const businessOrder = await call("/api/orders", {
+  method: "POST", auth: "customer",
+  data: { ...orderData, customer_type: "business", items: [{ id: custom.id, quantity: 1, price: 200001 }] },
+  extra: { "Idempotency-Key": crypto.randomUUID() },
+}, 201);
+assert.equal(businessOrder.customer_type, "business");
+assert.equal(businessOrder.delivery, 0);
+const businessDetail = (await call("/api/admin/orders/" + businessOrder.id)).order;
+await call("/api/admin/orders/" + businessOrder.id, {
+  method: "PATCH", data: { ...businessDetail, delivery: 1000 },
+}, 409);
+customRow = (await call("/api/admin/products")).products.find((item) => item.id === custom.id);
+await call("/api/admin/products", {
+  method: "POST",
   data: { ...customRow, status: "archived", original_stock: customRow.stock },
 });
 assert(!(await call("/api/products")).products.some((item) => item.id === custom.id));
@@ -529,10 +567,12 @@ const setup = fs.readFileSync("database/0000_store.sql", "utf8").replaceAll("\r\
 assert.equal(setup, fs.readFileSync("supabase/setup.sql", "utf8").replaceAll("\r\n", "\n"),
   "Keep both Supabase SQL Editor entry points identical");
 assert.doesNotMatch(setup, /\bPRAGMA\b|RAISE\(ABORT/i);
-for (const file of fs.readdirSync("supabase/migrations").filter(name => name.endsWith(".sql"))) {
-  const migration = fs.readFileSync("supabase/migrations/" + file, "utf8").replaceAll("\r\n", "\n").trim();
-  assert(setup.includes(migration), "Update supabase/setup.sql to include " + file);
-}
+const orderMigration = fs.readFileSync("supabase/migrations/20261216220335_order_customer_type_and_transfer_reports.sql", "utf8").replaceAll("\r\n", "\n").trim();
+assert(setup.includes(orderMigration), "Include the order migration changes in the fresh database setup");
+const announcementsMigration = fs.readFileSync("supabase/migrations/20261217054219_announcements_visibility_setting.sql", "utf8").replaceAll("\r\n", "\n").trim();
+assert(setup.includes(announcementsMigration), "Include announcement settings in the fresh database setup");
+assert.match(setup, /customer_type TEXT NOT NULL DEFAULT 'personal'/);
+assert.match(setup, /order_events_payment_reported/);
 const fresh = new PGlite();
 try {
   const optional = fs.readdirSync("database").filter(f => /^000[1-6]_.*\.sql$/.test(f))

@@ -190,6 +190,31 @@ function bundledProductImage(image, assets) {
 function paymentsEnabled(env) {
   return /^sk_(test|live)_[a-zA-Z0-9_]+$/.test(env.PAYSTACK_SECRET_KEY || "");
 }
+function htmlText(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+async function sendStoreEmail(env, { to, subject, text }) {
+  if (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL || !to) return false;
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: env.RESEND_FROM_EMAIL,
+        to: [to],
+        subject,
+        text,
+        html: `<div style="font-family:Arial,sans-serif;line-height:1.7;white-space:pre-wrap">${htmlText(text)}</div>`,
+      }),
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!response.ok) console.warn("Resend email delivery failed", response.status);
+    return response.ok;
+  } catch (error) {
+    console.warn("Resend email delivery failed", error?.name || "network error");
+    return false;
+  }
+}
 const pubOrder = (o) => ({
   ...o,
   subtotal: o.subtotal / 100,
@@ -378,6 +403,23 @@ async function route(req, env, assets) {
   }
   const db = env.DB;
   if (!db) fail(503, "Store database is not connected yet.");
+  if (path === "/api/storefront-settings" && method === "GET") {
+    const setting = await db.prepare("SELECT announcements_enabled FROM threepees.site_settings WHERE id='main'").first();
+    return json({ announcementsEnabled: setting?.announcements_enabled === true });
+  }
+  if (path === "/api/admin/site-settings" && method === "GET") {
+    const setting = await db.prepare("SELECT announcements_enabled FROM threepees.site_settings WHERE id='main'").first();
+    return json({ announcementsEnabled: setting?.announcements_enabled === true });
+  }
+  if (path === "/api/admin/site-settings" && method === "PATCH") {
+    const b = await body(req);
+    if (typeof b.announcementsEnabled !== "boolean") fail(400, "Choose whether to show announcements.");
+    const t = now();
+    await db.prepare("INSERT INTO threepees.site_settings(id,announcements_enabled,updated_at) VALUES('main',$1,$2) ON CONFLICT(id) DO UPDATE SET announcements_enabled=excluded.announcements_enabled,updated_at=excluded.updated_at")
+      .bind(b.announcementsEnabled, t).run();
+    await audit(db, user(env), "set_announcements", b.announcementsEnabled ? "enabled" : "disabled");
+    return json({ announcementsEnabled: b.announcementsEnabled, updated_at: t });
+  }
   if (path === "/api/recipes" && method === "GET") {
     const { results } = await db.prepare(
       "SELECT * FROM threepees.recipes WHERE status='published' ORDER BY created_at DESC,id LIMIT 200",
@@ -867,6 +909,8 @@ async function route(req, env, assets) {
     const provider = b.payment_provider || (paymentsEnabled(env) ? "paystack" : "bank_transfer");
     if (!["paystack", "bank_transfer"].includes(provider)) fail(400, "Choose a payment method.");
     if (provider === "paystack" && !paymentsEnabled(env)) fail(503, "Online payment is unavailable.");
+    const customerType = str(b.customer_type || "personal", 20);
+    if (!["personal", "business"].includes(customerType)) fail(400, "Choose personal or business ordering.");
     const name = str(b.name, 100),
       email = str(b.email, 254).toLowerCase(),
       phone = str(b.phone, 20),
@@ -905,6 +949,7 @@ async function route(req, env, assets) {
       items.push({ ...p, quantity });
       subtotal += p.price * quantity;
     }
+    const delivery = 0;
     const id =
         "3P-" +
         crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase(),
@@ -915,7 +960,7 @@ async function route(req, env, assets) {
     const statements = [
       db
         .prepare(
-          "INSERT INTO threepees.orders(id,user_id,tracking_hash,customer_name,email,phone,address,area,notes,subtotal,payment_provider,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+          "INSERT INTO threepees.orders(id,user_id,tracking_hash,customer_name,email,phone,address,area,notes,customer_type,subtotal,delivery,payment_provider,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
         )
         .bind(
           id,
@@ -927,7 +972,9 @@ async function route(req, env, assets) {
           address,
           area,
           notes,
+          customerType,
           subtotal,
+          delivery,
           provider,
           t,
           t,
@@ -947,7 +994,7 @@ async function route(req, env, assets) {
           uuid(),
           id,
           "new",
-          provider === "paystack" ? "Order received. Awaiting Paystack payment." : "Order received. Awaiting bank transfer confirmation.",
+          provider === "paystack" ? "Order received. Awaiting Paystack payment." : "Order received. Awaiting bank transfer.",
           t,
         ),
       db
@@ -969,10 +1016,23 @@ async function route(req, env, assets) {
         );
       throw e;
     }
+    const total = subtotal / 100;
+    const trackingUrl = new URL("/track.html#" + new URLSearchParams({ id, key: token }).toString(), env.SITE_URL || url.origin).href;
+    const orderEmail = `Order ${id}\nCustomer: ${name}\nType: ${customerType}\nEmail: ${email}\nPhone: ${phone}\nArea: ${area}\nAddress: ${address}\nProducts subtotal: ₦${total.toLocaleString("en-NG")}\nDelivery: ${customerType === "business" && subtotal > 20_000_000 ? "Free delivery" : "Arranged by customer"}`;
+    const customerPaymentDetails = provider === "bank_transfer"
+      ? `\n\nBank transfer\nBank: GTBank\nAccount name: Three Pees Foods\nAccount number: 0614077088\nAmount: ₦${total.toLocaleString("en-NG")}\nNarration: ${id}\nPlease send and report your transfer within 30 minutes.`
+      : "";
+    await Promise.all([
+      sendStoreEmail(env, { to: email, subject: `We received order ${id}`, text: `Hello ${name},\n\nWe received your order.\n${orderEmail}${customerPaymentDetails}\n\nTrack your order using this private link:\n${trackingUrl}\n\nKeep this link private.` }),
+      sendStoreEmail(env, { to: env.ORDER_NOTIFICATION_EMAIL || "hellopees38@gmail.com", subject: `New store order ${id}`, text: orderEmail }),
+    ]);
     return json(
       {
         id,
         token,
+        created_at: t,
+        customer_type: customerType,
+        delivery: delivery / 100,
         onlinePayment: provider === "paystack",
         subtotal: subtotal / 100,
         status: "new",
@@ -1039,6 +1099,7 @@ async function route(req, env, assets) {
         status: o.status,
         payment_status: o.payment_status,
         payment_provider: o.payment_provider,
+        customer_type: o.customer_type,
         subtotal: o.subtotal / 100,
         delivery: o.delivery / 100,
         carrier: o.carrier,
@@ -1049,15 +1110,43 @@ async function route(req, env, assets) {
       events: events.results,
     });
   }
+  if (path === "/api/payment-reports" && method === "POST") {
+    const b = await body(req), id = str(b.id, 50).toUpperCase(), token = str(b.token, 100);
+    await rate(db, "payment-report:" + id, 3, 1800);
+    if (!/^[a-f0-9]{64}$/.test(token)) fail(404, "We could not find this order.");
+    const order = await db.prepare("SELECT id,email,customer_name,payment_provider,payment_status,status,created_at,tracking_hash FROM threepees.orders WHERE id=$1 AND tracking_hash=$2")
+      .bind(id, await hash(token)).first();
+    if (!order) fail(404, "We could not find this order.");
+    if (order.payment_provider !== "bank_transfer" || order.payment_status === "paid" || order.status === "cancelled")
+      fail(409, "This order cannot accept a transfer report.");
+    if (Date.now() - Date.parse(order.created_at) > 30 * 60 * 1000)
+      fail(410, "The 30-minute transfer reporting window has ended. Please contact the store on WhatsApp.");
+    const prior = await db.prepare("SELECT id FROM threepees.order_events WHERE order_id=$1 AND status='payment_reported' LIMIT 1").bind(id).first();
+    if (prior) return json({ ok: true, alreadyReported: true });
+    const t = now();
+    try {
+      await db.prepare("INSERT INTO threepees.order_events(id,order_id,status,note,created_at) VALUES($1,$2,'payment_reported',$3,$4)")
+        .bind(uuid(), id, "Customer reports bank transfer sent. Verify against the bank statement before marking the order paid.", t).run();
+    } catch (error) {
+      if (error?.code === "23505") return json({ ok: true, alreadyReported: true });
+      throw error;
+    }
+    await sendStoreEmail(env, {
+      to: env.ORDER_NOTIFICATION_EMAIL || "hellopees38@gmail.com",
+      subject: `Transfer reported for ${id}`,
+      text: `The customer says they sent the transfer for order ${id}.\nCustomer: ${order.customer_name}\nEmail: ${order.email}\nReported at: ${t}\n\nCheck the bank statement in your admin dashboard before confirming payment. The order remains unpaid until an admin verifies it.`,
+    });
+    return json({ ok: true, reportedAt: t });
+  }
   if (path === "/api/admin/orders" && method === "GET") {
     const status = url.searchParams.get("status") || "";
     if (status && !stages.concat("cancelled").includes(status))
       fail(400, "Invalid order filter.");
     const r = await db
       .prepare(
-        "SELECT * FROM threepees.orders " +
-          (status ? "WHERE status=$1 " : "") +
-          "ORDER BY created_at DESC LIMIT 200",
+        "SELECT o.*, EXISTS(SELECT 1 FROM threepees.order_events e WHERE e.order_id=o.id AND e.status='payment_reported') AS transfer_reported FROM threepees.orders o " +
+          (status ? "WHERE o.status=$1 " : "") +
+          "ORDER BY o.created_at DESC LIMIT 200",
       )
       .bind(...(status ? [status] : []))
       .all();
@@ -1161,6 +1250,8 @@ async function route(req, env, assets) {
           "This order is marked paid. Arrange and record a refund outside this system before cancellation.",
         );
       const delivery = currency(b.delivery ?? o.delivery / 100);
+      if (o.customer_type === "business" && o.subtotal > 20_000_000 && delivery !== 0)
+        fail(409, "Business orders above ₦200,000 include free delivery.");
       if (o.payment_provider === "paystack" && delivery !== 0)
         fail(409, "Paystack covers products only. Arrange delivery separately.");
       if (delivery !== o.delivery && o.payment_status === "paid")

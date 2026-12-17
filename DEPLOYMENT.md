@@ -19,12 +19,15 @@ Edge Function secrets in the project's dashboard.
 
 | Secret | Value |
 | --- | --- |
-| SITE_URL | https://3pees.netlify.app |
-| STORE_ADMIN_USER_ID | Confirmed owner's Auth user UUID |
+| SITE_URL | https://3pees.vercel.app (or the exact production domain shown in Vercel) |
+| STORE_ADMIN_USER_ID | `f36405d3-b3a4-465a-8cf0-34a4dc6379a3` |
 | STORE_SERVICE_ROLE_KEY | Supabase secret key used only to send staff invitations. Keep it private. |
 | STORE_DATABASE_URL | Optional transaction pooler URL, including a URL-encoded password. Defaults to Supabase's built-in SUPABASE_DB_URL. |
 | STORE_PUBLISHABLE_KEY | Optional key override. Defaults to Supabase's built-in project keys. |
 | PAYSTACK_SECRET_KEY | Optional. Leave empty for bank transfers only. |
+| RESEND_API_KEY | Optional until Resend is configured. Keep this server-side. |
+| RESEND_FROM_EMAIL | A sender address on a domain verified in Resend. |
+| ORDER_NOTIFICATION_EMAIL | Store order and transfer notifications. Set to hellopees38@gmail.com. |
 
 Supabase supplies SUPABASE_URL and database credentials inside hosted Edge
 Functions. Do not upload the root .env as function secrets. Custom settings use
@@ -36,6 +39,27 @@ Apply `supabase/migrations/20261216010000_recipes_and_staff.sql` to the store
 database before deploying the recipe and staff dashboard changes. Set
 `STORE_SERVICE_ROLE_KEY` in the Supabase Edge Function secrets to enable staff
 invitations. This key stays server-side.
+
+Apply `supabase/migrations/20261216220335_order_customer_type_and_transfer_reports.sql`
+in the intended project's Supabase SQL Editor before deploying the invoice
+checkout update. This adds personal/business order type and the one-report-per-
+order index. Use Git Bash from the repository root to deploy the Edge Function.
+
+Apply `supabase/migrations/20261217054219_announcements_visibility_setting.sql`
+as well so the Admin announcement toggle can persist across visitors.
+
+    npx supabase functions deploy store --project-ref mtqvfdoamddzptvljvwe
+
+## Transactional email with Resend
+
+The code sends customer order receipts and store notifications for new orders
+and reported bank transfers. Emails are best-effort and do not block checkout.
+Create a Resend account, verify a domain you control, and generate an API key.
+Set `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (for example,
+`3Pees Orders <orders@your-verified-domain>`), and
+`ORDER_NOTIFICATION_EMAIL=hellopees38@gmail.com` in the Supabase Edge Function
+secrets. Email delivery remains disabled until a verified sender and API key are
+configured. See the [Resend send-email API example](https://resend.com/aws-lambda).
 
     supabase functions deploy store --project-ref mtqvfdoamddzptvljvwe
 

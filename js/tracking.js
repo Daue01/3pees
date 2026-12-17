@@ -38,6 +38,23 @@ function display({ order: o, events }, owned = false) {
     index = stages.indexOf(o.status);
   $("#tracking-result").innerHTML =
     `<article class="tracking-result"><div class="eyebrow">${esc(o.id)}</div><h2>${o.status === "cancelled" ? "This order was cancelled." : o.status === "delivered" ? "Delivered. A little goodness has arrived." : "A little closer to your table."}</h2><span class="status-pill ${esc(o.status)}">${esc(o.status)}</span><div class="tracking-steps">${stages.map((s, i) => `<div class="tracking-step ${i < index ? "done" : i === index ? "current" : ""}">${i + 1}. ${s === "new" ? "Received" : s}</div>`).join("")}</div><div class="track-summary"><span>Products <b>${money(o.subtotal)}</b></span><span>Delivery <b>${money(o.delivery)}</b></span><span>Payment <b>${esc(o.payment_status)}</b></span></div>${o.carrier ? `<div class="detail-box"><h3>Delivery details</h3><p>Carrier: ${esc(o.carrier)}</p><p>Tracking reference: ${esc(o.tracking_reference)}</p></div>` : ""}<p class="track-note">Delivery charges and fulfilment arrangements are confirmed by the store. </p>${owned && o.payment_provider === "paystack" && o.payment_status === "unpaid" && o.status !== "cancelled" ? `<button class="btn green" type="button" data-pay-order="${esc(o.id)}">Continue to Paystack</button><p role="status"></p>` : ""}<h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:23px;margin-top:25px">Your order updates</h3><div class="order-timeline">${events.map((e) => `<div class="order-event"><b>${esc(e.status)}</b><p>${esc(e.note)}</p><small>${esc(date(e.created_at))}</small></div>`).join("")}</div><p class="track-note">Last updated ${esc(date(o.updated_at))} · Refresh this page or submit your tracking details again for the latest status.</p></article>`;
+  let reportCredential;
+  try { reportCredential = JSON.parse(sessionStorage.getItem("3pees-payment-report") || "null"); } catch {}
+  if (o.payment_provider === "bank_transfer" && o.payment_status === "unpaid" && o.status !== "cancelled" && reportCredential?.id === o.id && reportCredential?.token && Date.now() < reportCredential.expires && !events.some((event) => event.status === "payment_reported")) {
+    const report = document.createElement("section");
+    report.className = "tracking-transfer-report";
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "btn";
+    action.dataset.paymentReport = "";
+    action.textContent = "I've sent the transfer";
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.textContent = "Your order stays unpaid until the bank credit is verified.";
+    report.append(action, status);
+    $("#tracking-result article").append(report);
+  }
   $("#tracking-result").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 $("#track-form").addEventListener("submit", async (e) => {
@@ -46,16 +63,37 @@ $("#track-form").addEventListener("submit", async (e) => {
   button.disabled = true;
   $("#track-error").textContent = "";
   try {
-    display(
-      await api("/api/track", {
-        id: $("#track-id").value.trim(),
-        token: $("#track-key").value.trim(),
-      }),
-    );
+    const credential = { id: $("#track-id").value.trim(), token: $("#track-key").value.trim() };
+    const result = await api("/api/track", credential);
+    try { sessionStorage.setItem("3pees-payment-report", JSON.stringify({ ...credential, expires: Date.parse(result.order.created_at) + 30 * 60 * 1000 })); } catch {}
+    display(result);
   } catch (e) {
     $("#tracking-result").replaceChildren();
     $("#track-error").textContent = e.message;
   } finally {
+    button.disabled = false;
+  }
+});
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-payment-report]");
+  if (!button) return;
+  let credential;
+  try { credential = JSON.parse(sessionStorage.getItem("3pees-payment-report") || "null"); } catch {}
+  const status = button.parentElement.querySelector("[role=status]");
+  button.disabled = true;
+  status.textContent = "Sending your report…";
+  try {
+    const response = await fetch("/api/payment-reports", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-3pees-Request": "1" },
+      body: JSON.stringify(credential),
+    });
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || "Please try again.");
+    const refreshed = await api("/api/track", credential);
+    display(refreshed);
+  } catch (error) {
+    status.textContent = error.message;
     button.disabled = false;
   }
 });
@@ -101,6 +139,7 @@ async function showOrder() {
   } else if (fragment.get("id") && fragment.get("key")) {
     $("#track-id").value = fragment.get("id");
     $("#track-key").value = fragment.get("key");
+    try { sessionStorage.setItem("3pees-payment-report", JSON.stringify({ id: fragment.get("id"), token: fragment.get("key"), expires: Date.now() + 30 * 60 * 1000 })); } catch {}
     $("#track-form").requestSubmit();
     history.replaceState(null, "", location.pathname);
   } else if (query.get("order")) {

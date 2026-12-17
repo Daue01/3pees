@@ -37,7 +37,7 @@ where status = 'published';
 | `SUPABASE_DB_URL` | PostgreSQL connection URI from Connect → Transaction pooler, port 6543. Replace the password placeholder with the URL-encoded database password. Use the database owner that ran the migration. |
 | `SUPABASE_URL` | Project URL from the project settings, without a trailing slash |
 | `SUPABASE_PUBLISHABLE_KEY` | Publishable key from API Keys |
-| `SUPABASE_ADMIN_USER_ID` | Confirmed owner's Supabase Auth user UUID |
+| `SUPABASE_ADMIN_USER_ID` | Owner's Supabase Auth user UUID, currently `f36405d3-b3a4-465a-8cf0-34a4dc6379a3` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only Supabase secret key used to invite and disable staff accounts |
 | `SITE_URL` | Exact public HTTPS origin for the store. Local default is `http://localhost:3000`. |
 | `PAYSTACK_SECRET_KEY` | Paystack test secret for testing. Leave blank for bank transfers only. |

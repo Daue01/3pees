@@ -46,6 +46,7 @@ CREATE TABLE orders (
   address TEXT NOT NULL,
   area TEXT NOT NULL,
   notes TEXT NOT NULL DEFAULT '',
+  customer_type TEXT NOT NULL DEFAULT 'personal' CHECK(customer_type IN ('personal','business')),
   subtotal BIGINT NOT NULL CHECK(subtotal>=0),
   delivery INTEGER NOT NULL DEFAULT 0 CHECK(delivery>=0),
   status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','confirmed','processing','dispatched','delivered','cancelled')),
@@ -588,6 +589,26 @@ Each pack contains 100 frozen vegetable spring rolls, weighing 50g each, prepare
 
 Whether you’re running a restaurant, catering for events or serving customers at a fast-food outlet, you can spend less time rolling and wrapping, and more time serving.' ELSE description END WHERE id = 'frozen-vegetable-spring-roll-50g' AND family = '' AND lead = '' AND details = '{}'::jsonb;
 
+
+ALTER TABLE threepees.orders
+  ADD COLUMN IF NOT EXISTS customer_type TEXT NOT NULL DEFAULT 'personal'
+  CHECK (customer_type IN ('personal', 'business'));
+
+CREATE UNIQUE INDEX IF NOT EXISTS order_events_payment_reported
+  ON threepees.order_events(order_id)
+  WHERE status = 'payment_reported';
+
+CREATE TABLE IF NOT EXISTS threepees.site_settings (
+  id TEXT PRIMARY KEY CHECK (id = 'main'),
+  announcements_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TEXT NOT NULL
+);
+
+ALTER TABLE threepees.site_settings ENABLE ROW LEVEL SECURITY;
+
+INSERT INTO threepees.site_settings(id, announcements_enabled, updated_at)
+VALUES ('main', FALSE, to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+ON CONFLICT (id) DO NOTHING;
 COMMIT;
 
 SELECT count(*) AS products, sum(stock) AS units

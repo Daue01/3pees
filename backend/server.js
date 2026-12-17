@@ -104,6 +104,9 @@ export function createHandler(env, DB, localAdmin = false) {
         PAYSTACK_SECRET_KEY: env.PAYSTACK_SECRET_KEY,
         PAYSTACK_WEBHOOK_SECRET: env.PAYSTACK_WEBHOOK_SECRET,
         SITE_URL: env.SITE_URL,
+        RESEND_API_KEY: env.RESEND_API_KEY,
+        RESEND_FROM_EMAIL: env.RESEND_FROM_EMAIL,
+        ORDER_NOTIFICATION_EMAIL: env.ORDER_NOTIFICATION_EMAIL,
       };
       if (path.startsWith("/media/")) return await mediaResponse(req, context, path.slice(7));
       const response = await api(req, context, assets);

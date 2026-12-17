@@ -124,7 +124,9 @@ let state = {
     orders: [],
     recipes: [],
     staff: [],
+    announcementsEnabled: false,
     owner: false,
+    authenticated: false,
     search: "",
     filter: "all",
   },
@@ -159,7 +161,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => (e.hidden = true), 4500);
 }
 function errorHTML(e) {
-  return `<div class="admin-error" role="alert">${esc(e.message)}</div>`;
+  return `<div class="admin-error" role="alert">${esc(e.message)}<a class="admin-login-return" href="/">Back to the 3Pees website</a></div>`;
 }
 function dialog(html) {
   document.body.classList.remove("receipt-open");
@@ -179,7 +181,7 @@ async function load() {
     document.body.classList.remove("admin-loading");
     document.body.classList.add("admin-login-mode");
     $(".admin-nav").hidden = true;
-    $("#admin-content").innerHTML = `<form id="staff-password-form" class="form-card"><h2>Finish setting up your staff account</h2><p>Choose a password to access the 3Pees store dashboard.</p><div class="form-grid"><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label><label>Confirm password<input name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label></div><button class="btn green" type="submit">Set password</button><p role="alert"></p></form>`;
+    $("#admin-content").innerHTML = `<section class="admin-login-card"><a href="/" class="admin-login-brand" aria-label="Back to 3Pees website"><span class="brand-symbol" aria-hidden="true"></span><span>3Pees<small>STORE ACCESS</small></span></a><div class="eyebrow">Complete your invitation</div><h1>Set your password.</h1><p class="admin-login-copy">Create a secure password for your 3Pees staff account.</p><form id="staff-password-form" class="admin-login-form"><div class="form-grid"><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label><label>Confirm password<input name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label></div><button class="btn green" type="submit">Set password</button><p role="alert"></p></form><a class="admin-login-return" href="/">← Back to the 3Pees website</a></section>`;
     $("#staff-password-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -206,12 +208,16 @@ async function load() {
     document.body.classList.remove("admin-loading");
     document.body.classList.add("admin-login-mode");
     $(".admin-nav").hidden = true;
-    $("#admin-content").innerHTML = `<form id="owner-login" class="form-card">
-      <h2>Sign in to manage your store</h2>
-      <div class="form-grid"><label>Email<input name="email" type="email" autocomplete="username" required></label>
-      <label>Password<input name="password" type="password" autocomplete="current-password" required></label></div>
-      <button class="btn green" type="submit">Sign in</button>
-      <p role="alert"></p></form>`;
+    $("#admin-content").innerHTML = `<section class="admin-login-card" aria-labelledby="admin-signin-heading">
+      <a href="/" class="admin-login-brand" aria-label="Back to 3Pees website"><span class="brand-symbol" aria-hidden="true"></span><span>3Pees<small>STORE ACCESS</small></span></a>
+      <div class="eyebrow">Private administration</div><h1 id="admin-signin-heading">Welcome back.</h1>
+      <p class="admin-login-copy">Sign in with your authorized store account to manage 3Pees.</p>
+      <form id="owner-login" class="admin-login-form" aria-label="Store administrator sign in">
+        <div class="form-grid"><label>Email address<input name="email" type="email" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label></div>
+        <button class="btn green" type="submit">Sign in securely</button>
+        <p role="alert" aria-live="polite"></p>
+      </form><a class="admin-login-return" href="/">← Back to the 3Pees website</a></section>`;
     $("#owner-login").addEventListener("submit", async event => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -227,21 +233,24 @@ async function load() {
     });
     return;
   }
+  state.authenticated = true;
   document.body.classList.remove("admin-loading", "admin-login-mode");
   $(".admin-nav").hidden = false;
   state.owner = !!b.owner;
-  const [p, m, o, r, s] = await Promise.all([
+  const [p, m, o, r, s, announcements] = await Promise.all([
     api("/api/admin/products"),
     api("/api/admin/media"),
     api("/api/admin/orders"),
     api("/api/admin/recipes"),
     state.owner ? api("/api/admin/staff") : Promise.resolve({ staff: [] }),
+    api("/api/admin/site-settings").catch(() => ({ announcementsEnabled: false })),
   ]);
   state.products = p.products;
   state.media = m.media;
   state.orders = o.orders;
   state.recipes = r.recipes;
   state.staff = s.staff;
+  state.announcementsEnabled = announcements.announcementsEnabled === true;
   render();
 }
 function title(title, desc) {
@@ -257,7 +266,7 @@ function orderRows(orders) {
   return orders
     .map(
       (o) =>
-        `<tr><td><b>${esc(o.id)}</b><br><small>${esc(date(o.created_at))}</small></td><td>${esc(o.customer_name)}<br><small>${esc(o.area)}</small></td><td>${money(o.subtotal + o.delivery)}</td><td>${pill(o.payment_status)}</td><td>${pill(o.status)}</td><td><button class="table-action" data-order="${esc(o.id)}">View order</button></td></tr>`,
+        `<tr><td><b>${esc(o.id)}</b><br><small>${esc(date(o.created_at))}</small></td><td>${esc(o.customer_name)}<br><small>${esc(o.area)}</small></td><td>${money(o.subtotal + o.delivery)}</td><td>${pill(o.payment_status)}${o.transfer_reported && o.payment_status !== "paid" ? '<br><span class="transfer-reported-badge">Transfer reported</span>' : ""}</td><td>${pill(o.status)}</td><td><button class="table-action" data-order="${esc(o.id)}">View order</button></td></tr>`,
     )
     .join("");
 }
@@ -282,7 +291,7 @@ function overview() {
       .reduce((a, o) => a + o.subtotal + o.delivery, 0);
   return (
     setup() +
-    `<div class="stats-grid"><div class="stat-card"><span>Published products</span><b>${published}</b><small>${state.products.filter((p) => p.status === "draft").length} products in draft</small></div><div class="stat-card"><span>Active orders</span><b>${active}</b><small>${state.orders.filter((o) => o.status === "new").length} awaiting review</small></div><div class="stat-card"><span>Images in your library</span><b>${state.media.length}</b><small>${state.media.filter((m) => m.status === "draft").length} unpublished</small></div><div class="stat-card"><span>Recorded paid value</span><b style="font-size:29px">${money(paid)}</b><small>Latest ${state.orders.length} orders · manually recorded</small></div></div><section class="admin-panel"><div class="admin-panel-head"><div><h2>Your latest orders</h2><p>Keep every customer’s order moving.</p></div><button class="btn outline" data-view="orders">All orders</button></div>${ordersTable(state.orders.slice(0, 7))}</section><div class="admin-panel"><h2>A simple publishing workflow.</h2><p>Upload an image → publish the image → create or edit a product → check details and stock → publish the product.</p><p>Orders reserve stock when submitted. Cancelling an unpaid order before dispatch restores its reserved stock. Tracking updates are visible to anyone holding the private tracking link.</p></div>`
+    `<section class="admin-panel announcement-settings"><div><div class="eyebrow">Storefront visibility</div><h2>Announcement bar</h2><p>The three announcement slides are currently <b>${state.announcementsEnabled ? "visible" : "hidden"}</b> on the storefront.</p></div><button type="button" class="btn ${state.announcementsEnabled ? "outline" : "green"}" data-action="toggle-announcements" aria-pressed="${state.announcementsEnabled}">${state.announcementsEnabled ? "Turn announcements off" : "Turn announcements on"}</button></section><div class="stats-grid"><div class="stat-card"><span>Published products</span><b>${published}</b><small>${state.products.filter((p) => p.status === "draft").length} products in draft</small></div><div class="stat-card"><span>Active orders</span><b>${active}</b><small>${state.orders.filter((o) => o.status === "new").length} awaiting review</small></div><div class="stat-card"><span>Images in your library</span><b>${state.media.length}</b><small>${state.media.filter((m) => m.status === "draft").length} unpublished</small></div><div class="stat-card"><span>Recorded paid value</span><b style="font-size:29px">${money(paid)}</b><small>Latest ${state.orders.length} orders · manually recorded</small></div></div><section class="admin-panel"><div class="admin-panel-head"><div><h2>Your latest orders</h2><p>Keep every customer’s order moving.</p></div><button class="btn outline" data-view="orders">All orders</button></div>${ordersTable(state.orders.slice(0, 7))}</section><div class="admin-panel"><h2>A simple publishing workflow.</h2><p>Upload an image → publish the image → create or edit a product → check details and stock → publish the product.</p><p>Orders reserve stock when submitted. Cancelling an unpaid order before dispatch restores its reserved stock. Tracking updates are visible to anyone holding the private tracking link.</p></div>`
   );
 }
 function productView() {
@@ -711,7 +720,7 @@ async function editOrder(id) {
           : []),
       ];
     dialog(
-      `<div class="eyebrow">Order details</div><h2>${esc(o.id)}</h2><p class="dialog-intro">Received ${esc(date(o.created_at))} · ${pill(o.status)} ${pill(o.payment_status)}</p><div class="order-detail-grid"><div class="detail-box"><h3>Customer</h3><p>${esc(o.customer_name)}</p><p class="contact-value">${esc(o.email)}</p><p>${esc(o.phone)}</p></div><div class="detail-box"><h3>Delivery</h3><p>${esc(o.address)}</p><p>${esc(o.area)}</p>${o.notes ? `<p>${esc(o.notes)}</p>` : ""}</div></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>Quantity</th><th>Line total</th></tr></thead><tbody>${items.map((i) => `<tr><td>${esc(i.name)}<br><small>${esc(i.size)}</small></td><td>${i.quantity}</td><td>${money(i.price * i.quantity)}</td></tr>`).join("")}</tbody></table></div><div class="order-totals"><span>Products: <b>${money(o.subtotal)}</b></span><span>Delivery: <b>${money(o.delivery)}</b></span><span>Total: <b>${money(o.subtotal + o.delivery)}</b></span></div><form id="order-form"><h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:25px;margin-bottom:20px">Keep your customer in the loop.</h3><div class="form-grid"><label>Fulfilment status<select name="status">${[...new Set(allowed)].map((x) => `<option ${o.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><label>Payment record<select name="payment_status"><option value="unpaid" ${o.payment_status === "unpaid" ? "selected" : ""}>Unpaid</option><option value="paid" ${o.payment_status === "paid" ? "selected" : ""}>Paid — manually confirmed</option></select></label><label class="full">Payment reference (required when paid)<input name="payment_reference" maxlength="150" value="${esc(o.payment_reference)}" placeholder="Bank transfer or other verified reference"></label><label>Delivery charge (₦)<input name="delivery" type="number" min="0" max="1000000" step="0.01" value="${o.delivery}"></label><label>Courier / carrier<input name="carrier" maxlength="100" value="${esc(o.carrier)}"></label><label class="full">Courier tracking reference<input name="tracking_reference" maxlength="150" value="${esc(o.tracking_reference)}" placeholder="Required with the carrier before dispatch"></label><label class="full">Customer-visible update<textarea name="note" maxlength="500" placeholder="e.g. Your order has been packed and is ready for dispatch."></textarea></label></div><p class="form-note">Payment is recorded manually; this does not charge a card. Tracking follows these updates and is not live GPS. Paid orders cannot be cancelled here; refunds require a separate process.</p><div class="dialog-actions"><span class="form-note">Move through fulfilment one step at a time.</span><button class="btn green" type="submit">Save order update</button></div></form><h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:24px;margin-top:30px">Order history</h3><div class="order-timeline">${events.map((e) => `<div class="order-event"><b>${esc(e.status)}</b><p>${esc(e.note)}</p><small>${esc(date(e.created_at))}</small></div>`).join("")}</div>`,
+      `<div class="eyebrow">Order details</div><h2>${esc(o.id)}</h2><p class="dialog-intro">Received ${esc(date(o.created_at))} · ${pill(o.status)} ${pill(o.payment_status)} · ${esc(o.customer_type || "personal")}</p>${o.customer_type === "business" && o.subtotal > 200000 ? '<div class="delivery-policy">Free delivery is included for this business order above ₦200,000.</div>' : ""}${o.transfer_reported && o.payment_status !== "paid" ? '<div class="transfer-report-alert" role="status"><b>Customer reports that the transfer was sent.</b><p>Verify the credit in the bank account before recording this order as paid.</p></div>' : ""}<div class="order-detail-grid"><div class="detail-box"><h3>Customer</h3><p>${esc(o.customer_name)}</p><p class="contact-value">${esc(o.email)}</p><p>${esc(o.phone)}</p></div><div class="detail-box"><h3>Delivery</h3><p>${esc(o.address)}</p><p>${esc(o.area)}</p>${o.notes ? `<p>${esc(o.notes)}</p>` : ""}</div></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>Quantity</th><th>Line total</th></tr></thead><tbody>${items.map((i) => `<tr><td>${esc(i.name)}<br><small>${esc(i.size)}</small></td><td>${i.quantity}</td><td>${money(i.price * i.quantity)}</td></tr>`).join("")}</tbody></table></div><div class="order-totals"><span>Products: <b>${money(o.subtotal)}</b></span><span>Delivery: <b>${money(o.delivery)}</b></span><span>Total: <b>${money(o.subtotal + o.delivery)}</b></span></div><form id="order-form"><h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:25px;margin-bottom:20px">Keep your customer in the loop.</h3><div class="form-grid"><label>Fulfilment status<select name="status">${[...new Set(allowed)].map((x) => `<option ${o.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><label>Payment record<select name="payment_status"><option value="unpaid" ${o.payment_status === "unpaid" ? "selected" : ""}>Unpaid</option><option value="paid" ${o.payment_status === "paid" ? "selected" : ""}>Paid — manually confirmed</option></select></label><label class="full">Payment reference (required when paid)<input name="payment_reference" maxlength="150" value="${esc(o.payment_reference)}" placeholder="Bank transfer or other verified reference"></label><label>Delivery charge (₦)<input name="delivery" type="number" min="0" max="1000000" step="0.01" value="${o.delivery}"></label><label>Courier / carrier<input name="carrier" maxlength="100" value="${esc(o.carrier)}"></label><label class="full">Courier tracking reference<input name="tracking_reference" maxlength="150" value="${esc(o.tracking_reference)}" placeholder="Required with the carrier before dispatch"></label><label class="full">Customer-visible update<textarea name="note" maxlength="500" placeholder="e.g. Your order has been packed and is ready for dispatch."></textarea></label></div><p class="form-note">Payment is recorded manually; this does not charge a card. Tracking follows these updates and is not live GPS. Paid orders cannot be cancelled here; refunds require a separate process.</p><div class="dialog-actions"><span class="form-note">Move through fulfilment one step at a time.</span><button class="btn green" type="submit">Save order update</button></div></form><h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:24px;margin-top:30px">Order history</h3><div class="order-timeline">${events.map((e) => `<div class="order-event"><b>${esc(e.status)}</b><p>${esc(e.note)}</p><small>${esc(date(e.created_at))}</small></div>`).join("")}</div>`,
     );
     if (o.payment_provider === "paystack") {
       const form = $("#order-form");
@@ -786,6 +795,22 @@ document.addEventListener("click", async (e) => {
     return;
   }
   const action = e.target.closest("[data-action]");
+  if (action?.dataset.action === "toggle-announcements") {
+    action.disabled = true;
+    try {
+      const result = await api("/api/admin/site-settings", {
+        method: "PATCH",
+        data: { announcementsEnabled: !state.announcementsEnabled },
+      });
+      state.announcementsEnabled = result.announcementsEnabled;
+      render();
+      toast(state.announcementsEnabled ? "Announcement bar is on." : "Announcement bar is off.");
+    } catch (error) {
+      toast(error.message);
+      action.disabled = false;
+    }
+    return;
+  }
   if (action?.dataset.action === "new-product") editProduct();
   if (action?.dataset.action === "new-recipe") editRecipe();
   if (action?.dataset.action === "invite-staff") inviteStaff();
@@ -844,6 +869,19 @@ load().catch((e) => {
   $(".admin-nav").hidden = true;
   $("#admin-content").innerHTML = errorHTML(e);
 });
+let orderRefreshRunning = false;
+setInterval(async () => {
+  if (!state.authenticated || document.hidden || orderRefreshRunning || $("#admin-dialog[open]") || document.activeElement?.matches("input,textarea,select")) return;
+  orderRefreshRunning = true;
+  try {
+    const { orders } = await api("/api/admin/orders");
+    state.orders = orders;
+    if (state.view === "orders") refreshList();
+    else if (state.view === "overview") render();
+  } catch {} finally {
+    orderRefreshRunning = false;
+  }
+}, 30000);
 
 $("#owner-logout").addEventListener("click", async event => {
   event.preventDefault();
