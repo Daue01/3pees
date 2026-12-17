@@ -200,6 +200,7 @@ assert.equal(reported.ok, true);
 assert.equal((await call("/api/payment-reports", {
   method: "POST", auth: null, data: { id: order.id, token: order.token },
 })).alreadyReported, true);
+assert.match((await DB.prepare("SELECT note FROM threepees.order_events WHERE order_id=$1 AND status='payment_reported'").bind(order.id).first()).note, /store is checking the bank statement/i);
 assert.equal((await DB.prepare("SELECT payment_status FROM threepees.orders WHERE id=$1").bind(order.id).first()).payment_status, "unpaid");
 assert.equal((await call("/api/admin/orders")).orders.find((item) => item.id === order.id).transfer_reported, true);
 await call(
@@ -377,16 +378,36 @@ await call("/api/admin/orders/" + o2.id, {
   method: "PATCH",
   data: { ...d, status: "confirmed" },
 }, 409);
-await call("/api/admin/orders/" + o2.id, {
-  method: "PATCH",
-  data: { ...d, status: "confirmed", payment_status: "paid", payment_reference: "BANK-EXACT", amount_received: 3600 },
-});
+const emailFetch = globalThis.fetch;
+env.RESEND_API_KEY = "resend-fixture";
+env.RESEND_FROM_EMAIL = "3Pees Orders <orders@example.test>";
+try {
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, "https://api.resend.com/emails");
+    assert.match(options.headers.Authorization, /^Bearer resend-fixture$/);
+    const mail = JSON.parse(options.body);
+    assert.deepEqual(mail.to, [orderData.email]);
+    assert.match(mail.subject, /Payment confirmed/);
+    assert.match(mail.text, /₦3,600/);
+    return Response.json({ id: "email-fixture" });
+  };
+  const confirmed = await call("/api/admin/orders/" + o2.id, {
+    method: "PATCH",
+    data: { ...d, status: "confirmed", payment_status: "paid", payment_reference: "BANK-EXACT", amount_received: 3600 },
+  });
+  assert.equal(confirmed.paymentJustConfirmed, true);
+  assert.equal(confirmed.customerEmailSent, true);
+} finally {
+  globalThis.fetch = emailFetch;
+  delete env.RESEND_API_KEY;
+  delete env.RESEND_FROM_EMAIL;
+}
 d = (await call("/api/admin/orders/" + o2.id)).order;
-d = (await call("/api/admin/orders/" + o2.id)).order;
-await call("/api/admin/orders/" + o2.id, {
+const preparing = await call("/api/admin/orders/" + o2.id, {
   method: "PATCH",
   data: { ...d, status: "processing" },
 });
+assert.equal(preparing.paymentJustConfirmed, false);
 d = (await call("/api/admin/orders/" + o2.id)).order;
 await call(
   "/api/admin/orders/" + o2.id,

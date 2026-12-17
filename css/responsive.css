@@ -5824,19 +5824,47 @@ section[id], form[id] { scroll-margin-top: 6rem; }
 .invoice-form { padding: clamp(22px, 4vw, 42px); }
 .invoice-kicker { color: var(--brand-red, #c92b1d); font-size: .76rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 .invoice-form h3, .invoice-summary h3 { margin: 8px 0 24px; font-size: clamp(1.6rem, 3vw, 2rem); }
+.invoice-form h1 { max-width: 680px; margin: 8px 0 8px; font-size: clamp(2rem, 3.5vw, 2.8rem); line-height: 1.06; letter-spacing: -.035em; }
+.invoice-intro { margin: 0 0 24px; color: #4d4845; line-height: 1.55; }
+.invoice-form .form-grid { gap: 20px 18px; }
+.invoice-form .form-grid > label { align-self: start; gap: 8px; font-weight: 700; }
+.invoice-form .form-grid > label input,
+.invoice-form .form-grid > label select,
+.invoice-form .form-grid > label textarea { min-height: 54px; padding: 13px 16px; border: 1px solid #ded3ce; border-radius: 14px; background: #fff; color: #211d1b; font-size: 1rem; }
+.invoice-form .form-grid > label textarea { min-height: 102px; }
+.invoice-form .form-grid > label input::placeholder { color: #777; opacity: 1; }
+.invoice-form :is(input, select, textarea, button, a):focus-visible,
+.invoice-summary :is(button, a):focus-visible { outline: 3px solid rgba(201, 43, 29, .35); outline-offset: 3px; }
+.invoice-form [data-business-field][hidden] { display: none; }
 .customer-kind { display: flex; flex-wrap: wrap; gap: 10px 24px; padding: 14px 16px; border: 1px solid #dedbd7; border-radius: 10px; }
 .customer-kind legend { padding: 0 5px; font-weight: 700; }
 .customer-kind label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
 .customer-kind input { width: 18px; min-height: 18px; accent-color: var(--brand-red, #c92b1d); }
+.fulfillment-choice { display: flex; flex-wrap: wrap; gap: 10px 20px; padding: 14px 16px; border: 1px solid #dedbd7; border-radius: 10px; }
+.fulfillment-choice legend { padding: 0 5px; font-weight: 700; }
+.fulfillment-choice label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.fulfillment-choice input { width: 18px; min-height: 18px; accent-color: var(--brand-red, #c92b1d); }
 .delivery-policy { margin: 20px 0; padding: 15px 17px; border-left: 4px solid var(--brand-red, #c92b1d); border-radius: 6px; background: #fff5f2; line-height: 1.55; }
-.invoice-summary { position: sticky; top: 24px; padding: clamp(20px, 3vw, 30px); }
+.invoice-summary { position: sticky; top: 24px; padding: clamp(24px, 3vw, 38px); }
+.invoice-summary h2 { margin: 8px 0 22px; font-size: clamp(1.7rem, 2.5vw, 2.2rem); }
 .invoice-lines { display: grid; gap: 6px; }
 .invoice-lines .summary-row { align-items: start; gap: 16px; padding-block: 12px; border-bottom: 1px solid #ece9e6; }
-.invoice-lines .summary-row span:first-child { overflow-wrap: anywhere; }
+.invoice-lines .summary-row span:first-child { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.invoice-lines .summary-row small { color: #655f5a; }
+.invoice-lines .summary-row strong { white-space: nowrap; }
+.invoice-subtotal { margin-top: 16px; padding-top: 12px; }
+.invoice-summary-delivery { padding-block: 8px; }
 .invoice-delivery-preview { display: flex; justify-content: space-between; margin-top: 14px; padding: 12px 0; font-size: .9rem; }
 .invoice-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 18px; border-top: 2px solid #222; }
 .invoice-total strong { font-size: clamp(1.35rem, 3vw, 1.8rem); }
-.invoice-summary > p { margin: 18px 0; color: #555; font-size: .875rem; line-height: 1.6; }
+.invoice-business-note { margin: 14px 0 18px; color: #555; font-size: .875rem; line-height: 1.6; }
+.invoice-summary .invoice-pay-button,
+.invoice-summary .invoice-whatsapp-button { display: flex; width: 100%; min-height: 54px; align-items: center; justify-content: center; margin-top: 10px; border-radius: 13px; font-weight: 800; }
+.invoice-summary .invoice-pay-button { background: var(--brand-red, #c91e1e); }
+.invoice-summary .invoice-whatsapp-button { gap: 9px; background: #174d35; color: #fff; }
+.invoice-whatsapp-button svg { width: 21px; height: 21px; flex: 0 0 21px; }
+.invoice-whatsapp-note { min-height: 2.8em; margin: 10px 0 6px; color: #625d59; font-size: .82rem; line-height: 1.45; }
+.invoice-edit-basket { display: inline-flex; min-height: 44px; align-items: center; margin-top: 8px; }
 .invoice-receipt { max-width: 780px; margin-inline: auto; padding: clamp(22px, 4vw, 44px); border: 1px solid #dedbd7; border-radius: 16px; background: #fff; box-shadow: 0 16px 50px rgba(28, 21, 17, .07); }
 .invoice-receipt h3 { margin: 10px 0; font-size: clamp(1.8rem, 5vw, 2.5rem); }
 .receipt-lines { margin: 24px 0; padding: 18px 0; border-block: 1px solid #dedbd7; }
@@ -5870,8 +5898,8 @@ section[id], form[id] { scroll-margin-top: 6rem; }
 .transfer-reported-badge { display: inline-block; margin-top: 5px; padding: 3px 7px; border-radius: 999px; background: #fff1cd; color: #684600; font-size: .72rem; font-weight: 800; }
 @media (max-width: 760px) {
   .invoice-checkout { grid-template-columns: minmax(0, 1fr); gap: 18px; margin-bottom: 52px; }
-  .invoice-summary { position: static; grid-row: 1; }
-  .invoice-form { grid-row: 2; }
+  .invoice-summary { position: static; grid-row: 2; }
+  .invoice-form { grid-row: 1; }
   .invoice-summary, .invoice-form { border-radius: 12px; }
   .transfer-account > div { grid-template-columns: 1fr; gap: 6px; }
   .transfer-dialog-actions { grid-template-columns: 1fr; }

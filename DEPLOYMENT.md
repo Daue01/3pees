@@ -65,7 +65,9 @@ online ordering is accepted at all times.
 ## Transactional email with Resend
 
 The code sends customer order receipts and store notifications for new orders
-and reported bank transfers. Emails are best-effort and do not block checkout.
+and reported bank transfers. When an admin verifies a bank transfer, the code
+also emails the customer a payment confirmation. Emails are best-effort and do
+not block checkout.
 Create a Resend account, verify a domain you control, and generate an API key.
 Set `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (for example,
 `3Pees Orders <orders@your-verified-domain>`), and

@@ -1203,7 +1203,7 @@ async function route(req, env, assets) {
     const t = now();
     try {
       await db.prepare("INSERT INTO threepees.order_events(id,order_id,status,note,created_at) VALUES($1,$2,'payment_reported',$3,$4)")
-        .bind(uuid(), id, "Customer reports bank transfer sent. Verify against the bank statement before marking the order paid.", t).run();
+        .bind(uuid(), id, "Customer says they have paid. The store is checking the bank statement before confirming the transfer.", t).run();
     } catch (error) {
       if (error?.code === "23505") return json({ ok: true, alreadyReported: true });
       throw error;
@@ -1393,7 +1393,15 @@ async function route(req, env, assets) {
       if (result[0].meta.changes !== 1)
         fail(409, "This order was updated elsewhere. Reload it.");
       await audit(db, user(env), "update_order_" + status, id);
-      return json({ ok: true });
+      const paymentJustConfirmed = payment === "paid" && o.payment_status !== "paid";
+      const customerEmailSent = paymentJustConfirmed
+        ? await sendStoreEmail(env, {
+            to: o.email,
+            subject: `Payment confirmed for order ${id}`,
+            text: `Hello ${o.customer_name},\n\nWe have confirmed your payment for order ${id}.\n\nAmount received: ₦${((o.subtotal + delivery) / 100).toLocaleString("en-NG")}\nPayment reference: ${reference}\n\nThe store will continue with your ${o.fulfillment_mode === "pickup" ? "pickup" : "delivery"} order and share any further updates through your order tracking page.\n\nThank you for choosing 3Pees Foods.`,
+          })
+        : null;
+      return json({ ok: true, paymentJustConfirmed, customerEmailSent });
     }
   }
   fail(404, "This endpoint does not exist.");

@@ -398,6 +398,7 @@ const icon = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>',
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
   phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.11L8.08 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.9.34 1.84.58 2.8.7A2 2 0 0 1 22 16.92Z"/></svg>',
+  whatsapp: '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16.03 3A12.96 12.96 0 0 0 5.1 22.65L3 29l6.52-1.97A13 13 0 1 0 16.03 3Zm0 23.7a10.7 10.7 0 0 1-5.45-1.49l-.39-.23-3.87 1.17 1.26-3.77-.25-.39A10.7 10.7 0 1 1 16.03 26.7Zm5.88-8.03c-.32-.16-1.9-.94-2.19-1.05-.29-.1-.51-.16-.72.16-.22.32-.83 1.05-1.02 1.27-.18.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.77-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.55.16-.18.21-.32.32-.53.11-.21.05-.4-.03-.55-.08-.16-.72-1.74-.99-2.38-.26-.63-.53-.54-.72-.55h-.62c-.21 0-.55.08-.84.4-.29.32-1.1 1.07-1.1 2.61s1.12 3.03 1.28 3.24c.16.21 2.21 3.38 5.36 4.74.75.32 1.34.51 1.79.66.75.24 1.44.21 1.98.13.61-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37Z"/></svg>',
   pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
   mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
 };
@@ -1094,8 +1095,8 @@ function bankTransferDialog(order, trackingHref) {
     <p class="transfer-amount-label">Exact amount to transfer</p><strong class="transfer-amount">${money(order.subtotal + Number(order.delivery || 0))}</strong>
     <dl class="transfer-account"><div><dt>Bank</dt><dd>GTBank</dd></div><div><dt>Account name</dt><dd>Three Pees Foods <button type="button" data-copy-label="Account name" data-copy-value="Three Pees Foods">Copy name</button></dd></div><div><dt>Account number</dt><dd><strong>0614077088</strong><button type="button" data-copy-label="Account number" data-copy-value="0614077088">Copy number</button></dd></div><div><dt>Exact amount</dt><dd>${money(order.subtotal + Number(order.delivery || 0))} <button type="button" data-copy-label="Exact amount" data-copy-value="${esc(money(order.subtotal + Number(order.delivery || 0)))}">Copy amount</button></dd></div><div><dt>Transfer reference</dt><dd>${esc(order.id)} <button type="button" data-copy-label="Transfer reference" data-copy-value="${esc(order.id)}">Copy reference</button></dd></div></dl>
     <p class="transfer-deadline">Send your transfer within <strong data-transfer-countdown>30:00</strong>. The reporting window closes after 30 minutes.</p>
-    <p class="transfer-report-note">After transferring, tell us here. Your order will stay unpaid until the store verifies the bank credit.</p>
-    <div class="transfer-dialog-actions"><button type="button" class="btn" data-report-transfer>I've sent the transfer</button><a class="btn outline" href="${esc(trackingHref)}">Track order</a></div><p class="transfer-dialog-status" role="status" aria-live="polite"></p>
+    <p class="transfer-report-note">After transferring, tap “I’ve paid”. We’ll check the bank credit and email you when payment is confirmed.</p>
+    <div class="transfer-dialog-actions"><button type="button" class="btn" data-report-transfer>I've paid</button><a class="btn outline" href="${esc(trackingHref)}">Track order</a></div><p class="transfer-dialog-status" role="status" aria-live="polite"></p>
   </dialog>`;
 }
 let transferClock;
@@ -1135,20 +1136,50 @@ function checkoutAreaOptions() {
 }
 function checkout() {
   const waitingForCatalogue = cartCount() && !globalThis.STORE_READY && !products.length;
+  const items = products.filter((product) => cart[product.id]);
+  const lines = items.map((product) =>
+    `<div class="summary-row"><span><b>${esc(product.name)} · ${esc(product.size)}</b><small>${cart[product.id]} ${cart[product.id] === 1 ? "item" : "items"}</small></span><strong>${money(product.price * cart[product.id])}</strong></div>`,
+  ).join("");
+  const disabled = globalThis.STORE_USING_FALLBACK ? "disabled" : "";
   return (
     `<section class="wrap cart-layout checkout-layout">${
       waitingForCatalogue
         ? '<div class="empty full"><h2>Checking your basket…</h2><p>Loading live prices and stock before checkout.</p></div>'
         : cartCount()
-        ? `<div class="invoice-checkout"><form class="form-card invoice-form" id="checkout-form"><div class="invoice-kicker">Order invoice</div><h3>Your details</h3><div class="form-grid"><fieldset class="full customer-kind"><legend>Ordering as</legend><label><input type="radio" name="customer_type" value="personal" checked> Personal order</label><label><input type="radio" name="customer_type" value="business"> Business order</label></fieldset><fieldset class="full fulfillment-choice"><legend>How would you like your order?</legend><label><input type="radio" name="fulfillment_mode" value="delivery" checked> Delivery</label><label><input type="radio" name="fulfillment_mode" value="pickup"> Pickup</label></fieldset><label>Full name<input name="name" required maxlength="100" autocomplete="name"></label><label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label><label>Phone number<input type="tel" name="phone" required pattern="[+0-9 \\(\\)\\-]{7,20}" maxlength="20" autocomplete="tel" inputmode="tel" title="Use a Nigerian mobile number, for example 08012345678 or +2348012345678"></label><label data-delivery-field>Delivery area<select name="area" required>${checkoutAreaOptions()}</select></label><label class="full" data-delivery-field>Street address<input name="address" required maxlength="250" autocomplete="street-address"></label><label data-delivery-field>Nearest landmark<input name="landmark" required maxlength="160" autocomplete="address-line2"></label><label class="full">Order instructions (optional)<textarea name="notes" maxlength="500"></textarea></label>${paymentOptions()}</div><div class="delivery-policy" data-delivery-policy role="status">Delivery fees and estimated times are shown for your selected area.</div><label class="order-consent"><input type="checkbox" required><span>I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label><button class="btn" type="submit" ${globalThis.STORE_USING_FALLBACK ? "disabled" : ""}>Place order</button><div id="checkout-status" role="status">${globalThis.STORE_USING_FALLBACK ? inventoryNotice() : ""}</div></form><aside class="summary-box invoice-summary"><div class="invoice-kicker">Invoice preview</div><h3>Your order</h3><div class="invoice-lines">${products
-            .filter((p) => cart[p.id])
-            .map(
-              (p) =>
-                `<div class="summary-row"><span>${esc(p.name)} × ${cart[p.id]}</span><span>${money(p.price * cart[p.id])}</span></div>`,
-            )
-            .join(
-              "",
-            )}</div><div class="summary-row"><span>Products subtotal</span><span>${money(subtotal())}</span></div><div class="summary-row"><span>Delivery</span><span data-invoice-delivery-fee>Choose an area</span></div><div class="invoice-delivery-preview" data-invoice-delivery>Delivery estimate appears when you select an area.</div><div class="invoice-total"><span>Total due</span><strong data-invoice-total>${money(subtotal())}</strong></div><p>Business orders above ₦200,000 receive free delivery.</p><a href="cart.html" class="text-link">Edit basket</a></aside></div>`
+        ? `<div class="invoice-checkout"><form class="form-card invoice-form" id="checkout-form">
+            <div class="invoice-kicker">Delivery &amp; business details</div>
+            <h1>Your order details.</h1>
+            <p class="invoice-intro">Review your packs and provide your contact and delivery details.</p>
+            <div class="form-grid">
+              <fieldset class="full customer-kind"><legend>Ordering as</legend><label><input type="radio" name="customer_type" value="personal" checked> Personal order</label><label><input type="radio" name="customer_type" value="business"> Business order</label></fieldset>
+              <fieldset class="full fulfillment-choice"><legend>Order fulfilment</legend><label><input type="radio" name="fulfillment_mode" value="delivery" checked> Delivery</label><label><input type="radio" name="fulfillment_mode" value="pickup"> Store pickup</label></fieldset>
+              <label>Full name or business name<input name="name" required maxlength="100" autocomplete="name" placeholder="Your name, bakery, or restaurant"></label>
+              <label>Phone number (WhatsApp)<input name="phone" type="tel" required pattern="[+0-9 \\(\\)\\-]{7,20}" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="0902 979 6717" title="Use a Nigerian mobile number, for example 08012345678 or +2348012345678"></label>
+              <label class="full">Email address<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
+              <label data-delivery-field>Delivery city / area<select name="area" required>${checkoutAreaOptions()}</select></label>
+              <label class="full" data-delivery-field>Delivery address<input name="address" required maxlength="250" autocomplete="street-address" placeholder="Street, area, and landmark"></label>
+              <label data-delivery-field>Nearest landmark<input name="landmark" required maxlength="160" autocomplete="address-line2" placeholder="A nearby landmark"></label>
+              <label data-business-field hidden>Supply frequency<select name="supply_frequency"><option>One-time order</option><option>Weekly</option><option>Twice a week</option><option>Monthly</option><option>Ongoing supply</option></select></label>
+              <label class="full">Order instructions (optional)<textarea name="notes" maxlength="500" placeholder="Anything the store should know"></textarea></label>
+              ${paymentOptions()}
+            </div>
+            <div class="delivery-policy" data-delivery-policy role="status">Delivery fees and estimated times appear when you select an area.</div>
+            <label class="order-consent"><input type="checkbox" name="privacy_consent" required><span>I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label>
+            <div id="checkout-status" role="status">${globalThis.STORE_USING_FALLBACK ? inventoryNotice() : ""}</div>
+          </form>
+          <aside class="summary-box invoice-summary" aria-labelledby="checkout-summary-heading">
+            <div class="invoice-kicker">Order summary</div><h2 id="checkout-summary-heading">Your basket</h2>
+            <div class="invoice-lines">${lines}</div>
+            <div class="summary-row invoice-subtotal"><span>Products total</span><strong>${money(subtotal())}</strong></div>
+            <div class="summary-row invoice-summary-delivery"><span>Delivery</span><strong data-invoice-delivery-fee>Choose an area</strong></div>
+            <p class="invoice-delivery-preview" data-invoice-delivery>Delivery estimate appears when you select an area.</p>
+            <div class="invoice-total"><span>Total due</span><strong data-invoice-total>${money(subtotal())}</strong></div>
+            <p class="invoice-business-note">Business orders above ₦200,000 receive free delivery.</p>
+            <button class="btn invoice-pay-button" id="confirm-pay-button" type="submit" form="checkout-form" ${disabled}>Confirm &amp; Pay</button>
+            <button class="btn invoice-whatsapp-button" type="button" data-whatsapp-checkout ${disabled}>${icon.whatsapp} Complete order on WhatsApp</button>
+            <p class="invoice-whatsapp-note" id="checkout-whatsapp-status" role="status" aria-live="polite">Your order details open in WhatsApp for you to review and send.</p>
+            <a href="cart.html" class="text-link invoice-edit-basket">Edit basket</a>
+          </aside></div>`
         : '<div class="empty full"><h2>Your basket is empty.</h2><p>Add your favourites to place an order request.</p><a class="btn" href="shop.html">Shop products</a></div>'
     }</section>`
   );
@@ -1568,7 +1599,7 @@ waFloat.href = buildWhatsAppLink("Hello 3 Pees Foods! I have a question about yo
 waFloat.target = "_blank";
 waFloat.rel = "noopener";
 waFloat.setAttribute("aria-label", "Chat with 3 Pees Foods on WhatsApp");
-waFloat.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16.03 3A12.96 12.96 0 0 0 5.1 22.65L3 29l6.52-1.97A13 13 0 1 0 16.03 3Zm0 23.7a10.7 10.7 0 0 1-5.45-1.49l-.39-.23-3.87 1.17 1.26-3.77-.25-.39A10.7 10.7 0 1 1 16.03 26.7Zm5.88-8.03c-.32-.16-1.9-.94-2.19-1.05-.29-.1-.51-.16-.72.16-.22.32-.83 1.05-1.02 1.27-.18.21-.37.24-.69.08-.32-.16-1.35-.5-2.57-1.59-.95-.85-1.59-1.9-1.77-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.37.48-.55.16-.18.21-.32.32-.53.11-.21.05-.4-.03-.55-.08-.16-.72-1.74-.99-2.38-.26-.63-.53-.54-.72-.55h-.62c-.21 0-.55.08-.84.4-.29.32-1.1 1.07-1.1 2.61s1.12 3.03 1.28 3.24c.16.21 2.21 3.38 5.36 4.74.75.32 1.34.51 1.79.66.75.24 1.44.21 1.98.13.61-.09 1.9-.78 2.17-1.53.27-.75.27-1.39.19-1.53-.08-.13-.29-.21-.61-.37Z"/></svg>';
+waFloat.innerHTML = icon.whatsapp;
 document.body.append(waFloat);
 const cartFloat = document.createElement("a");
 cartFloat.className = "cart-float";
@@ -1773,6 +1804,7 @@ function refreshCheckoutSummary() {
   const formData = new FormData(form);
   const mode = formData.get("fulfillment_mode") || "delivery";
   const businessOrder = formData.get("customer_type") === "business";
+  document.querySelectorAll("[data-business-field]").forEach((field) => { field.hidden = !businessOrder; });
   const area = (globalThis.STORE_SETTINGS?.deliveryAreas || []).find((item) => item.name === form.elements.area.value);
   const free = mode === "pickup" || businessOrder && subtotal() > 200000;
   const fee = mode === "delivery" && !free ? Number(area?.fee || 0) / 100 : 0;
@@ -1793,17 +1825,88 @@ function refreshCheckoutSummary() {
       : area ? `${area.name} delivery · ${money(fee)} · estimated ${area.etaMinutes} minutes.`
         : "Choose your delivery area to see its fee and estimated time.";
 }
+function checkoutWhatsAppMessage(form) {
+  const fields = new FormData(form);
+  const mode = fields.get("fulfillment_mode") || "delivery";
+  const business = fields.get("customer_type") === "business";
+  const area = fields.get("area") || "Please confirm delivery area";
+  const items = products.filter((product) => cart[product.id]);
+  const lines = items.map((product) =>
+    `• ${product.name} · ${product.size} × ${cart[product.id]} = ${money(product.price * cart[product.id])}`,
+  );
+  const configuredArea = (globalThis.STORE_SETTINGS?.deliveryAreas || []).find((entry) => entry.name === fields.get("area"));
+  const freeDelivery = mode === "pickup" || business && subtotal() > 200000;
+  const delivery = mode === "pickup" || freeDelivery ? 0 : Number(configuredArea?.fee || 0) / 100;
+  const total = subtotal() + delivery;
+  return [
+    "Hello 3Pees Foods, I would like to continue this order.",
+    `Name: ${fields.get("name") || ""}`,
+    `Phone / WhatsApp: ${fields.get("phone") || ""}`,
+    `Email: ${fields.get("email") || "Not provided"}`,
+    `Order type: ${business ? "Business" : "Personal"}`,
+    `Fulfilment: ${mode === "pickup" ? "Store pickup" : "Delivery"}`,
+    ...(mode === "delivery" ? [`Area: ${area}`, `Address: ${fields.get("address") || ""}`, `Nearest landmark: ${fields.get("landmark") || ""}`] : []),
+    ...(business ? [`Supply frequency: ${fields.get("supply_frequency") || "One-time order"}`] : []),
+    ...(fields.get("notes") ? [`Instructions: ${fields.get("notes")}`] : []),
+    "",
+    "Items",
+    ...lines,
+    `Products total: ${money(subtotal())}`,
+    `Delivery: ${mode === "pickup" ? "Pickup" : freeDelivery ? "Free" : configuredArea ? money(delivery) : "Please confirm with the store"}`,
+    `Estimated total: ${configuredArea || mode === "pickup" || freeDelivery ? money(total) : "To be confirmed"}`,
+  ].join("\n");
+}
+function isNigerianPhone(value) {
+  return /^(?:0\d{10}|234\d{10})$/.test(String(value || "").replace(/\D/g, ""));
+}
+document.addEventListener("input", (event) => {
+  if (event.target.matches('#checkout-form [name="phone"]'))
+    event.target.setCustomValidity(!event.target.value || isNigerianPhone(event.target.value)
+      ? ""
+      : "Use a Nigerian mobile number, such as 0902 979 6717 or +234 902 979 6717.");
+});
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-whatsapp-checkout]");
+  if (!button) return;
+  const form = $("#checkout-form"), status = $("#checkout-whatsapp-status");
+  if (!form || !cartCount()) return;
+  const optional = [form.elements.email, form.elements.area];
+  const requiredStates = optional.map((field) => field.required);
+  optional.forEach((field) => { field.required = false; });
+  form.elements.phone.setCustomValidity(isNigerianPhone(form.elements.phone.value)
+    ? ""
+    : "Use a Nigerian mobile number, such as 0902 979 6717 or +234 902 979 6717.");
+  const valid = form.reportValidity();
+  form.elements.phone.setCustomValidity("");
+  optional.forEach((field, index) => { field.required = requiredStates[index]; });
+  if (!valid) return;
+  if (!whatsappTarget) {
+    status.textContent = "WhatsApp ordering is unavailable. Please contact the store directly.";
+    return;
+  }
+  const message = checkoutWhatsAppMessage(form);
+  window.open(`https://wa.me/${whatsappTarget}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+  try {
+    await navigator.clipboard.writeText(message);
+    status.textContent = "Order details copied and added to WhatsApp. Review the message and tap Send.";
+  } catch {
+    status.textContent = "Your order details are ready in WhatsApp. Review the message and tap Send.";
+  }
+});
 document.addEventListener("submit", async (e) => {
   const form = e.target.closest("#checkout-form");
   if (!form) return;
   e.preventDefault();
-  const button = form.querySelector('[type="submit"]'),
+  const button = document.querySelector("#confirm-pay-button") || form.querySelector('[type="submit"]'),
     status = $("#checkout-status");
+  if (!button || !status) return;
   button.disabled = true;
   status.textContent = "Sending your order request…";
   try {
     const data = Object.fromEntries(new FormData(form));
     data.customer_type = new FormData(form).get("customer_type") || "personal";
+    if (data.customer_type === "business" && data.supply_frequency)
+      data.notes = [data.notes, "Supply frequency: " + data.supply_frequency].filter(Boolean).join("\n").slice(0, 500);
     let key, trackingToken;
     try {
       key = sessionStorage.getItem("3pees-checkout-key");
@@ -1860,8 +1963,10 @@ document.addEventListener("submit", async (e) => {
       <p>Invoice reference <b>${esc(result.id)}</b></p><div class="receipt-lines"><div><span>Products subtotal</span><b>${money(result.subtotal)}</b></div><div><span>Delivery</span><b>${result.fulfillment_mode === "pickup" ? "Pickup" : result.delivery ? money(result.delivery) : "Free delivery"}</b></div><div class="receipt-grand-total"><span>Amount due</span><b>${money(total)}</b></div></div>${nextStep}
       <a class="btn outline" href="${esc(href)}">Track your order</a>
       <p class="form-note">Keep your private tracking link for payment and order updates.</p></div>`;
-    $(".summary-box a[href='cart.html']")?.remove();
+    document.querySelectorAll("#confirm-pay-button, [data-whatsapp-checkout], #checkout-whatsapp-status, .invoice-edit-basket")
+      .forEach((element) => { element.hidden = true; });
     form.scrollIntoView({ block: "start" });
+    if (!result.onlinePayment) openTransferDialog();
   } catch (error) {
     status.className = "form-error";
     status.textContent = error.message;
@@ -2085,8 +2190,8 @@ document.addEventListener("click", async (event) => {
     });
     const result = await response.json();
     if (!response.ok) throw Error(result.error || "We could not send the report.");
-    status.textContent = "Transfer report sent. Your order remains unpaid while the store verifies the bank credit.";
-    button.textContent = "Transfer reported";
+    status.textContent = "Thanks. We’re checking your payment now. We’ll email you at the address provided after the store confirms the bank credit.";
+    button.textContent = "Payment reported";
   } catch (error) {
     status.textContent = error.message;
     button.disabled = false;

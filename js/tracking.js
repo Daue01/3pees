@@ -54,11 +54,11 @@ function display({ order: o, events }, owned = false) {
     action.type = "button";
     action.className = "btn";
     action.dataset.paymentReport = "";
-    action.textContent = "I've sent the transfer";
+    action.textContent = "I've paid";
     const status = document.createElement("p");
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
-    status.textContent = "Your order stays unpaid until the bank credit is verified.";
+    status.textContent = "After you report payment, we’ll check the bank credit and email you when it’s confirmed.";
     report.append(action, status);
     $("#tracking-result article").append(report);
   }

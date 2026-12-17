@@ -764,7 +764,7 @@ async function editOrder(id) {
       e.preventDefault();
       saveForm(e.currentTarget, async () => {
         const fd = Object.fromEntries(new FormData(e.currentTarget));
-        await api("/api/admin/orders/" + encodeURIComponent(id), {
+        const result = await api("/api/admin/orders/" + encodeURIComponent(id), {
           method: "PATCH",
           data: {
             ...fd,
@@ -773,7 +773,11 @@ async function editOrder(id) {
             updated_at: o.updated_at,
           },
         });
-        toast("Order updated. Tracking now shows the latest status.");
+        toast(result.paymentJustConfirmed
+          ? result.customerEmailSent
+            ? "Payment confirmed. The customer confirmation email was sent."
+            : "Payment confirmed. The customer email was not sent. Configure Resend to enable payment emails."
+          : "Order updated. Tracking now shows the latest status.");
       });
     });
   } catch (e) {
