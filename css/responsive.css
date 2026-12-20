@@ -6784,3 +6784,137 @@ section[id], form[id] { scroll-margin-top: 6rem; }
 
 .admin-skeleton { display: none; }
 .admin-loading .admin-skeleton { display: grid; gap: 16px; max-width: 900px; padding: 24px; margin: 24px auto; }
+
+/* Edge-to-edge recipe photography */
+#main .recipe-card {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+#main .recipe-card > .product-image {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: auto;
+  flex: 0 0 auto;
+  aspect-ratio: 1.5;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  overflow: hidden;
+}
+#main .recipe-card > .product-image img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+}
+#main .recipe-card > .card-body { display: flex; flex-direction: column; gap: 6px; }
+#main .recipe-card .recipe-meta { display: block; min-height: 0; }
+#main .recipe-card .card-description { display: block; }
+@media (max-width: 640px) {
+  #main .recipe-card > .product-image { aspect-ratio: 1.35; }
+}
+
+#main .stockist-carousel-controls .stockist-pause { width: 44px; min-width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+#main .stockist-carousel-controls .stockist-pause svg { width: 22px; height: 22px; }
+
+/* Fill recipe photo frames at every card width. */
+#main .recipes .recipe-card > .product-image {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  aspect-ratio: 1.5;
+}
+#main .recipes .recipe-card > .product-image > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  aspect-ratio: auto;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* Compact cards in the recipe catalogue. */
+#main .recipes:not(.home-recipe-grid) .recipe-card {
+  height: auto;
+  align-self: start;
+}
+#main .recipes:not(.home-recipe-grid) .recipe-card > .card-body {
+  flex: 0 0 auto;
+  padding: 10px 12px 12px;
+  gap: 4px;
+}
+#main .recipes:not(.home-recipe-grid) .recipe-card h3 {
+  margin: 0;
+  min-height: 0;
+  font-size: 1rem;
+}
+#main .recipes:not(.home-recipe-grid) .recipe-card .card-description {
+  margin: 0;
+  font-size: .82rem;
+  line-height: 1.35;
+}
+
+#main :is(.brief-card, .recipe-product-card, .pastry-range-card) { cursor: pointer; }
+#main :is(.brief-card, .recipe-product-card, .pastry-range-card) :is(button, input, select, a) { cursor: pointer; }
+#main :is(.brief-card, .recipe-product-card, .pastry-range-card) :disabled { cursor: not-allowed; }
+
+/* Shop hero actions */
+#main .shop-catalogue .page-hero .hero-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+#main .shop-catalogue .page-hero .hero-buttons .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 1px solid #d52518;
+  border-radius: 9px;
+  background: #d52518;
+  color: #fff;
+  font-size: .95rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+#main .shop-catalogue .page-hero .hero-buttons .btn svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+#main .shop-catalogue .page-hero .hero-buttons .btn.outline {
+  border-color: #fff;
+  background: #fff;
+  color: #171717;
+}
+#main .shop-catalogue .page-hero .hero-buttons .btn:hover { filter: brightness(.92); }
+#main .shop-catalogue .page-hero .hero-buttons .btn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+@media (max-width: 420px) {
+  #main .shop-catalogue .page-hero .hero-buttons { gap: 8px; }
+  #main .shop-catalogue .page-hero .hero-buttons .btn { padding: 10px 12px; font-size: .875rem; }
+}

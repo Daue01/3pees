@@ -1214,3 +1214,12 @@
 .announcement-fields { border: 1px solid #ddd; border-radius: 10px; padding: 14px; margin: 12px 0; gap: 10px; }
 .announcement-fields > button { justify-self: start; }
 .receipt-order-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.variant-editor { border: 1px solid #dedede; border-radius: 10px; padding: 12px; }
+.variant-editor h3 { margin: 0 0 4px; font-size: 1rem; }
+.variant-editor .form-note { margin: 0 0 8px; }
+.variant-editor-row { display: grid; grid-template-columns: 1.2fr 1fr .8fr 1fr auto; gap: 8px; align-items: end; padding: 10px 0; border-top: 1px solid #e5e5e5; }
+.variant-editor-row label { min-width: 0; gap: 4px; font-size: .88rem; }
+.variant-editor-row :is(input, select) { width: 100%; min-height: 40px; padding: 8px; }
+.variant-editor > button { margin-top: 8px; }
+@media (max-width: 650px) { .variant-editor-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

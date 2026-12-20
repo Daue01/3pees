@@ -622,9 +622,12 @@ const stockistLogos = [
   ["Pick n Pay", "stockist-pick-n-pay-transparent.png"],
   ["Shoprite", "stockist-shoprite-transparent.png"],
 ];
+const stockistPlaybackIcon = (paused) => paused
+  ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 10 6-10 6z"/></svg>'
+  : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>';
 const stockistCarousel = () => `<section class="stockist-carousel" id="find-in-stores" data-stockist-carousel aria-label="Places to buy 3Pees">
   <div class="stockist-carousel-head"><div><span class="eyebrow">Where to buy</span><h2>Find 3Pees near you.</h2></div>
-    <div class="stockist-carousel-controls"><button type="button" class="stockist-pause" data-stockist-pause aria-pressed="false">Pause</button><button type="button" data-stockist-prev aria-label="Show previous retailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" data-stockist-next aria-label="Show next retailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+    <div class="stockist-carousel-controls"><button type="button" data-stockist-prev aria-label="Show previous retailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" class="stockist-pause" data-stockist-pause aria-label="Pause retailer carousel" title="Pause carousel">${stockistPlaybackIcon(false)}</button><button type="button" data-stockist-next aria-label="Show next retailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
   </div>
   <div class="stockist-track" data-stockist-track role="group" aria-label="Retailer logos">
     ${stockistLogos.map(([name, file]) => `<figure class="stockist-slide" data-retailer="${esc(name)}"><img src="images/${file}" alt="${esc(name)}" loading="lazy" decoding="async"></figure>`).join("")}
@@ -645,6 +648,7 @@ const recipeCard = (recipe) => {
       <span class="recipe-meta">${esc(recipe.meta)}</span>
       <h3><a href="${href}">${esc(recipe.title)}</a></h3>
       <p class="card-description">${recipe.productIds.map(id => products.find(p => p.id === id)).filter(Boolean).map(p => `<a href="${productUrl(p)}">${esc(p.name)}</a>`).join(", ")}</p>
+
       <div class="card-purchase-row recipe-card-purchase">
         <a href="${href}" class="btn small card-cta" aria-label="View recipe for ${esc(recipe.title)}"><span class="card-cta-full">View recipe</span><span class="card-cta-short" aria-hidden="true">View</span></a>
       </div>
@@ -846,7 +850,7 @@ function home() {
         <p>Frozen meat pies, chicken pies, fish pies, beef samosas and vegetable spring rolls, prepared and stocked in commercial packs.</p>
         <div class="home-b2b-packs" id="home-b2b-packs" aria-label="Featured frozen pastry packs">${homePastryHighlights()}</div>
         <div class="home-b2b-image">
-          <img src="images/frozen-pastry-hero.webp" alt="Frozen pies, samosas and spring rolls for a busy kitchen" width="1280" height="720" loading="lazy" decoding="async">
+          <img src="images/home-frozen-foods.jpeg" alt="Frozen pies, samosas and spring rolls on a wooden tray" loading="lazy" decoding="async">
         </div>
       </div>
       <aside class="home-b2b-contact" aria-label="Business enquiries">
@@ -873,7 +877,7 @@ function home() {
     ${buyingOptions()}
     ${stockistCarousel()}
   </div></section>
-  <section class="wrap section" id="about"><div class="story-strip"><img src="images/chef.jpg" alt="Preparing everyday ingredients in the kitchen" loading="lazy"><div><h2>Our Story</h2><p>We’re a Nigerian food-processing company bringing everyday pantry essentials, cooking ingredients, snacks and drinks to households, while supplying frozen pastries to businesses that need to keep their kitchens moving.</p><a href="about.html" class="btn">Meet 3Pees</a></div></div></section>`;
+  <section class="wrap section" id="about"><div class="story-strip"><img src="images/home-about.jpeg" alt="A chef with 3Pees foods and freshly prepared dishes" loading="lazy" decoding="async"><div><h2>Our Story</h2><p>We’re a Nigerian food-processing company bringing everyday pantry essentials, cooking ingredients, snacks and drinks to households, while supplying frozen pastries to businesses that need to keep their kitchens moving.</p><a href="about.html" class="btn">Meet 3Pees</a></div></div></section>`;
 }
 
 function gallery() {
@@ -910,15 +914,15 @@ function pageHeroArt() {
 }
 const pageHeroVideos = {
   shop: "shop-five-products-hero.mp4",
-  recipes: "recipes-hero.mp4?v=2",
+  recipes: "recipe-page-custom.mp4",
   "where-to-buy": "where-to-buy-hero.mp4",
   about: "about-hero.mp4",
 };
 function pageHeroFilm(video) {
   return `<video class="page-hero-video" data-page-hero-video autoplay muted loop playsinline preload="metadata" aria-hidden="true"><source src="images/${video}" type="video/mp4"></video>`;
 }
-function intro(kicker, title, desc = "") {
-  const copy = `<div class="page-intro"><div class="breadcrumbs"><a href="index.html">Home</a><span aria-hidden="true">/</span>${esc(title)}</div><div class="eyebrow">${esc(kicker)}</div><h1 id="page-heading">${esc(title)}</h1>${desc ? `<p>${esc(desc)}</p>` : ""}</div>`;
+function intro(kicker, title, desc = "", actions = "") {
+  const copy = `<div class="page-intro"><div class="breadcrumbs"><a href="index.html">Home</a><span aria-hidden="true">/</span>${esc(title)}</div><div class="eyebrow">${esc(kicker)}</div><h1 id="page-heading">${esc(title)}</h1>${desc ? `<p>${esc(desc)}</p>` : ""}${actions}</div>`;
   const film = pageHeroVideos[page];
   if (film) return `<section class="page-hero shared-hero page-hero--video" aria-labelledby="page-heading">
     ${pageHeroFilm(film)}
@@ -935,9 +939,10 @@ function shop() {
   const categoryIndex = categories.findIndex((_, i) => String(i) === initialCategory);
   return `<div class="shop-catalogue">
     ${intro(
-      "For home and business",
-      "Pantry favourites. Frozen pastries.",
-      "Shop trusted cooking essentials, snacks and drinks for home, plus ready-to-cook pies, samosas and spring rolls for busy kitchens. Quality products that save prep time and make good food easier.",
+      "For bakeries, restaurants & caterers",
+      "Less prep. More serving.",
+      "Frozen meat pies, chicken pies, fish pies, beef samosas and vegetable spring rolls, prepared and stocked in commercial packs.",
+      `<div class="hero-buttons"><a class="btn" href="https://wa.me/2349029796717?text=Hello%203Pees%2C%20I%E2%80%99d%20like%20to%20discuss%20frozen%20pastry%20supply%20for%20my%20business." target="_blank" rel="noopener">${icon.whatsapp} Order on WhatsApp</a><a class="btn outline" href="business.html#frozen-range">Browse packs</a></div>`,
     )}
     <section class="wrap section no-margin" aria-labelledby="catalogue-heading">
       <div class="shop-catalogue-heading">
@@ -1371,10 +1376,11 @@ function business() {
   return `<section class="page-hero shared-hero page-hero--video business-video-hero" aria-labelledby="pastry-heading">
     <video class="page-hero-video" data-page-hero-video autoplay muted loop playsinline preload="metadata" poster="images/frozen-pastry-hero.webp" aria-hidden="true"><source src="images/frozen-pastry-hero.mp4" type="video/mp4"></video>
     <div class="page-hero-shade" aria-hidden="true"></div>
-    <div class="wrap page-hero-inner"><div class="page-intro"><div class="eyebrow">For bakeries, restaurants &amp; caterers</div>
-      <h1 id="pastry-heading">Less prep. More serving.</h1>
-      <p>Frozen meat pies, chicken pies, fish pies, beef samosas and vegetable spring rolls, prepared and stocked in commercial packs.</p>
-      <div class="hero-buttons"><a class="btn" href="${buildWhatsAppLink("Hello 3Pees, I’d like to discuss frozen pastry supply for my business.")}" target="_blank" rel="noopener">${icon.whatsapp} Order on WhatsApp</a><a class="btn outline" href="#frozen-range">Browse packs</a></div>
+    <div class="wrap page-hero-inner"><div class="page-intro">
+      <div class="breadcrumbs"><a href="index.html">Home</a><span aria-hidden="true">/</span>Pantry favourites. Frozen pastries.</div>
+      <div class="eyebrow">For home and business</div>
+      <h1 id="pastry-heading">Pantry favourites. Frozen pastries.</h1>
+      <p>Shop trusted cooking essentials, snacks and drinks for home, plus ready-to-cook pies, samosas and spring rolls for busy kitchens. Quality products that save prep time and make good food easier.</p>
     </div></div>
   </section>
   <section class="wrap section pastry-range-section" id="frozen-range" aria-labelledby="frozen-range-heading">
@@ -1431,7 +1437,7 @@ function about() {
       "For the meals you make. For the customers you serve.",
     ) +
     `<section class="wrap section no-margin" aria-labelledby="our-story"><div class="story-strip">
-      <img class="story-product-image" src="images/about-asun-rice.png" alt="Asun rice and ingredients used in 3Pees cooking" loading="lazy" decoding="async">
+      <img class="story-product-image" src="images/brand-story.webp" alt="3Pees pantry ingredients and pastries in a kitchen" loading="lazy" decoding="async">
       <div>
         <h2 id="our-story">Our Story</h2>
         <p>Every kitchen has its own demands. At home, there’s the question of what to cook, what ingredients to buy and how to get a good meal on the table. For a bakery or restaurant, there’s another challenge: keeping up with orders while making sure customers get the quality they expect. Either way, the food you buy should make things easier, not harder. That’s where 3Pees comes in.</p>
@@ -1708,7 +1714,7 @@ document.querySelectorAll("[data-stockist-carousel]").forEach((carousel) => {
   const track = carousel.querySelector("[data-stockist-track]");
   const slides = [...track.querySelectorAll(".stockist-slide")];
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  let index = 0, timer, visible = false, paused = false, busy = false;
+  let index = 0, timer, visible = false, paused = reducedMotion.matches, busy = false;
   const count = () => innerWidth <= 700 ? 2 : 4;
   const render = () => {
     slides.forEach((slide, i) => {
@@ -1746,23 +1752,33 @@ document.querySelectorAll("[data-stockist-carousel]").forEach((carousel) => {
   const stop = () => { clearInterval(timer); timer = undefined; };
   const start = () => {
     stop();
-    if (visible && !paused && !document.hidden && !reducedMotion.matches && !carousel.matches(":hover") && !carousel.contains(document.activeElement))
+    if (visible && !paused && !document.hidden && !carousel.matches(":hover") && !carousel.contains(document.activeElement))
       timer = setInterval(() => move(1), 5000);
   };
   carousel.querySelector("[data-stockist-prev]").addEventListener("click", () => move(-1));
   carousel.querySelector("[data-stockist-next]").addEventListener("click", () => move(1));
   const pauseButton = carousel.querySelector("[data-stockist-pause]");
+  const updatePlaybackButton = () => {
+    const label = paused ? "Play retailer carousel" : "Pause retailer carousel";
+    pauseButton.innerHTML = stockistPlaybackIcon(paused);
+    pauseButton.setAttribute("aria-label", label);
+    pauseButton.title = label;
+  };
+  updatePlaybackButton();
   pauseButton.addEventListener("click", () => {
     paused = !paused;
-    pauseButton.textContent = paused ? "Play" : "Pause";
-    pauseButton.setAttribute("aria-pressed", String(paused));
+    updatePlaybackButton();
     start();
   });
   carousel.addEventListener("pointerenter", stop);
   carousel.addEventListener("pointerleave", start);
   carousel.addEventListener("focusin", stop);
   carousel.addEventListener("focusout", () => setTimeout(start, 0));
-  reducedMotion.addEventListener?.("change", start);
+  reducedMotion.addEventListener?.("change", () => {
+    if (reducedMotion.matches) paused = true;
+    updatePlaybackButton();
+    start();
+  });
   document.addEventListener("visibilitychange", start);
   window.addEventListener("resize", render);
   render();
@@ -2331,4 +2347,13 @@ document.addEventListener("click", async (event) => {
     status.textContent = error.message;
     button.disabled = false;
   }
+});
+
+// Open product details when the card background is selected. Controls retain their own actions.
+document.addEventListener("click", (event) => {
+  const card = event.target.closest(".brief-card, .recipe-product-card, .pastry-range-card");
+  if (!card || event.target.closest("a, button, input, select, textarea, label, [role=group]")) return;
+  if (window.getSelection()?.toString()) return;
+  const link = card.querySelector("h3 a[href]");
+  if (link) link.click();
 });

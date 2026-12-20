@@ -556,8 +556,17 @@ async function saveForm(form, task) {
     button.disabled = false;
   }
 }
+function variantEditorRow(variant = {}) {
+  return `<div class="variant-editor-row" data-variant-row>
+    <label>Size<input data-variant-size required maxlength="80" placeholder="e.g. 500 g" value="${esc(variant.size || "")}"></label>
+    <label>Price (₦)<input data-variant-price required type="number" min="0" max="1000000" step="0.01" value="${variant.price ?? ""}"></label>
+    <label>Stock<input data-variant-stock required type="number" min="0" max="1000000" step="1" value="${variant.stock ?? 0}"></label>
+    <label>State<select data-variant-status>${["draft", "published", "archived"].map(status => `<option value="${status}" ${(variant.status || "draft") === status ? "selected" : ""}>${status}</option>`).join("")}</select></label>
+    ${variant.id ? "" : '<button type="button" class="btn outline" data-remove-variant>Remove</button>'}
+  </div>`;
+}
 function editProduct(id) {
-  const p = state.products.find((x) => x.id === id) || {
+  let p = state.products.find((x) => x.id === id) || {
     name: "",
     category: 0,
     size: "",
@@ -572,15 +581,14 @@ function editProduct(id) {
     family: "",
     casePack: "",
   };
-  const familyOptions = [...new Map(
-    state.products.map((item) => [item.family || item.id, `${item.name} (${item.family || item.id})`])
-  ).entries()];
+  const family = p.family || p.id || crypto.randomUUID();
+  const otherVariants = p.id ? state.products.filter(item => item.id !== p.id && (item.family || item.id) === family) : [];
   const hasCurrentPhoto = builtinImages.some(({ value }) => value === p.image);
   const photoOptions = !hasCurrentPhoto && /^(images|assets)\//.test(p.image)
     ? [{ label: "Current product photo", value: p.image }, ...builtinImages]
     : builtinImages;
   dialog(
-    `<div class="eyebrow">Product editor</div><h2>${p.id ? "A little polish." : "Add something good."}</h2><p class="dialog-intro">Confirm product details and allergens before publishing. Prices are in Nigerian naira.</p><form id="product-form"><div class="editor-image"><img id="product-image-preview" src="${esc(p.image || "images/white-flour.png")}" alt="Product image preview"><label>Product photograph<select name="image" id="product-image-select"><option value="">No image selected</option><optgroup label="3Pees Packaging & Products">${photoOptions.map((b) => `<option value="${esc(b.value)}" ${p.image === b.value ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</optgroup><optgroup label="Your uploaded images">${state.media.map((m) => `<option value="${m.url}" ${p.image === m.url ? "selected" : ""}>${esc(m.filename)} · ${m.status}</option>`).join("")}</optgroup></select></label><div style="margin-top:8px;display:flex;align-items:center;gap:10px;"><label class="btn outline" style="padding:6px 14px;font-size:0.875rem;cursor:pointer;"><span>📷 Upload photo from device</span><input type="file" id="product-file-upload" accept="image/jpeg,image/png,image/webp" style="display:none"></label><span id="product-file-upload-status" style="font-size:0.85rem;color:var(--muted)"></span></div></div><div class="form-grid"><label class="full">Product name<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>Category<select name="category">${cats.map((c, i) => `<option value="${i}" ${p.category === i ? "selected" : ""}>${c}</option>`).join("")}</select></label><label>Pack size<input name="size" value="${esc(p.size)}" required maxlength="80" placeholder="e.g. 500 g"></label><label>Price (₦)<input name="price" type="number" value="${p.price}" step="0.01" min="0" max="1000000" required></label><label>Available stock<input name="stock" type="number" value="${p.stock}" step="1" min="0" max="1000000" required></label><label>Product group ID (optional)<input name="family" list="product-family-options" value="${esc(p.family && p.family !== p.id ? p.family : "")}" maxlength="80" placeholder="Link size variants together"></label><label>Units per full pack (optional)<input name="case_pack" type="number" value="${p.casePack || ""}" step="1" min="1" max="10000" placeholder="e.g. 40 for wholesale packs"></label><label class="full">Short card summary<input name="lead" value="${esc(p.lead || "")}" maxlength="300" placeholder="One-line summary shown on shop cards"></label><label class="full">Description<textarea name="description" maxlength="3000">${esc(p.description)}</textarea></label><label class="full">Ingredients & allergens<textarea name="ingredients" maxlength="2000">${esc(p.ingredients)}</textarea></label><label class="full">Storage instructions<textarea name="storage" maxlength="1000">${esc(p.storage)}</textarea></label><label class="full">Publishing state<select name="status">${["draft", "published", "archived"].map((x) => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div><datalist id="product-family-options">${familyOptions.map(([fid, label]) => `<option value="${esc(fid)}">${esc(label)}</option>`).join("")}</datalist><div class="dialog-actions">${p.id ? `<button type="button" class="danger-button" id="delete-product">Delete product</button>` : '<span class="form-note">Draft products cannot be purchased.</span>'}<button class="btn green" type="submit">Save product</button></div></form>`,
+    `<div class="eyebrow">Product editor</div><h2>${p.id ? "A little polish." : "Add something good."}</h2><p class="dialog-intro">Confirm product details and allergens before publishing. Prices are in Nigerian naira.</p><form id="product-form"><div class="editor-image"><img id="product-image-preview" src="${esc(p.image || "images/white-flour.png")}" alt="Product image preview"><label>Product photograph<select name="image" id="product-image-select"><option value="">No image selected</option><optgroup label="3Pees Packaging & Products">${photoOptions.map((b) => `<option value="${esc(b.value)}" ${p.image === b.value ? "selected" : ""}>${esc(b.label)}</option>`).join("")}</optgroup><optgroup label="Your uploaded images">${state.media.map((m) => `<option value="${m.url}" ${p.image === m.url ? "selected" : ""}>${esc(m.filename)} · ${m.status}</option>`).join("")}</optgroup></select></label><div style="margin-top:8px;display:flex;align-items:center;gap:10px;"><label class="btn outline" style="padding:6px 14px;font-size:0.875rem;cursor:pointer;"><span>📷 Upload photo from device</span><input type="file" id="product-file-upload" accept="image/jpeg,image/png,image/webp" style="display:none"></label><span id="product-file-upload-status" style="font-size:0.85rem;color:var(--muted)"></span></div></div><div class="form-grid"><label class="full">Product name<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>Category<select name="category">${cats.map((c, i) => `<option value="${i}" ${p.category === i ? "selected" : ""}>${c}</option>`).join("")}</select></label><label>Pack size<input name="size" value="${esc(p.size)}" required maxlength="80" placeholder="e.g. 500 g"></label><label>Price (₦)<input name="price" type="number" value="${p.price}" step="0.01" min="0" max="1000000" required></label><label>Available stock<input name="stock" type="number" value="${p.stock}" step="1" min="0" max="1000000" required></label><label>Units per full pack (optional)<input name="case_pack" type="number" value="${p.casePack || ""}" step="1" min="1" max="10000" placeholder="e.g. 40 for wholesale packs"></label><div class="full variant-editor"><h3>Additional sizes</h3><p class="form-note">The size above is the first option. Add more sizes with their own price and stock.</p><div data-variant-list>${otherVariants.map(variantEditorRow).join("")}</div><button type="button" class="btn outline" data-add-variant>Add size</button></div><label class="full">Short card summary<input name="lead" value="${esc(p.lead || "")}" maxlength="300" placeholder="One-line summary shown on shop cards"></label><label class="full">Description<textarea name="description" maxlength="3000">${esc(p.description)}</textarea></label><label class="full">Ingredients & allergens<textarea name="ingredients" maxlength="2000">${esc(p.ingredients)}</textarea></label><label class="full">Storage instructions<textarea name="storage" maxlength="1000">${esc(p.storage)}</textarea></label><label class="full">Publishing state<select name="status">${["draft", "published", "archived"].map((x) => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div><div class="dialog-actions">${p.id ? `<button type="button" class="danger-button" id="delete-product">Delete product</button>` : '<span class="form-note">Draft products cannot be purchased.</span>'}<button class="btn green" type="submit">Save product</button></div></form>`,
   );
   $("#product-image-select").addEventListener(
     "change",
@@ -620,24 +628,49 @@ function editProduct(id) {
       status.textContent = "Upload failed: " + err.message;
     }
   });
-  $("#product-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    saveForm(e.currentTarget, async () => {
-      const fd = Object.fromEntries(new FormData(e.currentTarget));
-      await api("/api/admin/products", {
-        method: "POST",
-        data: {
-          ...fd,
-          category: Number(fd.category),
-          price: Number(fd.price),
-          stock: Number(fd.stock),
-          case_pack: fd.case_pack ? Number(fd.case_pack) : null,
-          ...(p.id
-            ? { id: p.id, updated_at: p.updated_at, original_stock: p.stock }
-            : {}),
-        },
-      });
-      toast("Product saved. Storefront updates on refresh.");
+  const form = $("#product-form");
+  const variantRecords = [...otherVariants];
+  form.querySelector("[data-add-variant]").addEventListener("click", () => {
+    form.querySelector("[data-variant-list]").insertAdjacentHTML("beforeend", variantEditorRow({ status: form.elements.status.value }));
+    variantRecords.push(null);
+  });
+  form.addEventListener("click", event => {
+    const remove = event.target.closest("[data-remove-variant]");
+    if (!remove) return;
+    const row = remove.closest("[data-variant-row]");
+    const index = [...form.querySelectorAll("[data-variant-row]")].indexOf(row);
+    variantRecords.splice(index, 1);
+    row.remove();
+  });
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    saveForm(form, async () => {
+      const fd = Object.fromEntries(new FormData(form));
+      const rows = [...form.querySelectorAll("[data-variant-row]")];
+      const sizes = [fd.size, ...rows.map(row => row.querySelector("[data-variant-size]").value)];
+      if (new Set(sizes.map(size => size.trim().toLowerCase())).size !== sizes.length)
+        throw Error("Each size must be unique.");
+      const shared = { ...fd, family, category: Number(fd.category), case_pack: fd.case_pack ? Number(fd.case_pack) : null };
+      const saveVariant = async (record, fields) => {
+        const result = await api("/api/admin/products", {
+          method: "POST",
+          data: { ...shared, ...fields, ...(record?.id ? { id: record.id, updated_at: record.updated_at, original_stock: record.stock } : {}) },
+        });
+        return { ...record, ...fields, id: result.id, updated_at: result.updated_at };
+      };
+      p = await saveVariant(p, { size: fd.size, price: Number(fd.price), stock: Number(fd.stock), status: fd.status });
+      for (let index = 0; index < rows.length; index++) {
+        const row = rows[index], record = variantRecords[index];
+        variantRecords[index] = await saveVariant(record, {
+          size: row.querySelector("[data-variant-size]").value.trim(),
+          price: Number(row.querySelector("[data-variant-price]").value),
+          stock: Number(row.querySelector("[data-variant-stock]").value),
+          status: row.querySelector("[data-variant-status]").value,
+          ...(record?.image ? { image: record.image } : {}),
+        });
+        row.querySelector("[data-remove-variant]")?.remove();
+      }
+      toast("Product and sizes saved.");
     });
   });
   $("#delete-product")?.addEventListener("click", async () => {

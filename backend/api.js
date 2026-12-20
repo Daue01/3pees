@@ -853,7 +853,7 @@ async function route(req, env, assets) {
         .run();
     }
     await audit(db, user(env), "save_product_" + status, id);
-    return json({ ok: true, id });
+    return json({ ok: true, id, updated_at: values[13] });
   }
   if (/^\/api\/admin\/products\/[^/]+$/.test(path) && method === "DELETE") {
     const id = path.split("/").pop();
