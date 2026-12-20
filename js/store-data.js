@@ -62,7 +62,7 @@
   const [catalogue, media, settings] = await Promise.all([
     needsCatalogue ? get("/api/products", 8000) : Promise.resolve(null),
     page === "gallery" ? get("/api/media", 4000) : Promise.resolve(null),
-    get("/api/storefront-settings", 4000),
+    globalThis.STORE_SETTINGS_PROMISE || get("/api/storefront-settings", 4000),
   ]);
   publishStoreData(catalogue, media, settings);
 })();

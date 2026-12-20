@@ -8,7 +8,6 @@
   const tiltSurfaces = [
     ".category-grid--packshots > a",
     ".card .product-image",
-    ".product-photo-stage",
     ".store-hero-art",
     ".learn-product-photo",
   ].join(", ");
@@ -33,6 +32,29 @@
   gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", () => {
     const listeners = new AbortController();
     const { signal } = listeners;
+    document.querySelectorAll("[data-stockist-carousel]").forEach((carousel) => {
+      const logos = [...carousel.querySelectorAll(".stockist-slide img")];
+      logos.forEach((logo) => {
+        const card = logo.closest(".stockist-slide");
+        const lift = () => gsap.to(logo, { y: -5, scale: 1.06, rotation: -2, duration: .3, ease: "back.out(2)", overwrite: true });
+        const settle = () => gsap.to(logo, { y: 0, scale: 1, rotation: 0, duration: .25, ease: "power2.out", overwrite: true });
+        card.addEventListener("pointerenter", lift, { signal });
+        card.addEventListener("pointerleave", settle, { signal });
+      });
+      const entrance = new IntersectionObserver(([entry], observer) => {
+        if (!entry.isIntersecting) return;
+        gsap.fromTo(logos.filter((logo) => !logo.closest("[hidden]")), { y: 14, opacity: 0 }, {
+          y: 0, opacity: 1, duration: .45, stagger: .06, ease: "back.out(1.5)", clearProps: "transform,opacity"
+        });
+        observer.disconnect();
+      }, { threshold: .2 });
+      entrance.observe(carousel);
+      signal.addEventListener("abort", () => {
+        entrance.disconnect();
+        gsap.killTweensOf(logos);
+        gsap.set(logos, { clearProps: "transform,opacity" });
+      }, { once: true });
+    });
     const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
     const entering = new Map();
     const tiltedImages = new Set();

@@ -1,3 +1,18 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("https://fonts.gstatic.com/s/bricolagegrotesque/v10/3y9K6as8bTXq_nANBjzKo3IeZx8z6up5BeSl9D4dj_x9PpZBMlGIInE.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600 800;
+  font-display: block;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("https://fonts.gstatic.com/s/dmsans/v17/rP2Hp2ywxg089UriCZOIHQ.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: block;
+}
+
 :root {
   --site-font: "DM Sans", sans-serif;
   --heading-font: "Bricolage Grotesque", "DM Sans", sans-serif;
@@ -593,7 +608,7 @@ summary:after {
   color: var(--red);
 }
 details[open] summary:after {
-  content: "−";
+  content: "âˆ’";
 }
 details p {
   padding: 14px 22px 0 0;
@@ -2765,3 +2780,24 @@ details {
     background: var(--cool-grey, #F3F5F6);
   }
 }
+
+/* Approved logo */
+.header > .brand > .brand-logo,
+.footer .brand > .brand-logo,
+.brand > .brand-logo,
+.admin-login-brand > .brand-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 132px;
+  max-height: 60px;
+  object-fit: contain;
+}
+.header > .brand:has(.brand-logo),
+.footer .brand:has(.brand-logo),
+.admin-login-brand:has(.brand-logo) {
+  background: #fff;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+.admin-login-brand > .brand-logo { width: 110px; }

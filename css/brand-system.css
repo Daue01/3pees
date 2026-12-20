@@ -1,0 +1,26 @@
+/* Supplied 3 Pees logo */
+.brand .brand-logo, .admin-login-brand .brand-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 132px;
+  max-height: 60px;
+  object-fit: contain;
+}
+.header > .brand, .footer .brand, .brand:has(.brand-logo) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+  background: #fff;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.footer .brand .brand-logo { width: 130px; }
+.admin-login-brand {
+  align-items: center;
+  background: #fff;
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+.admin-login-brand .brand-logo { width: 110px; }

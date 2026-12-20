@@ -186,7 +186,7 @@ async function load() {
     document.body.classList.remove("admin-loading");
     document.body.classList.add("admin-login-mode");
     $(".admin-nav").hidden = true;
-    $("#admin-content").innerHTML = `<section class="admin-login-card"><a href="/" class="admin-login-brand" aria-label="Back to 3Pees website"><span class="brand-symbol" aria-hidden="true"></span><span>3Pees<small>STORE ACCESS</small></span></a><div class="eyebrow">Complete your invitation</div><h1>Set your password.</h1><p class="admin-login-copy">Create a secure password for your 3Pees staff account.</p><form id="staff-password-form" class="admin-login-form"><div class="form-grid"><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label><label>Confirm password<input name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label></div><button class="btn green" type="submit">Set password</button><p role="alert"></p></form><a class="admin-login-return" href="/">← Back to the 3Pees website</a></section>`;
+    $("#admin-content").innerHTML = `<section class="admin-login-card"><a href="/" class="admin-login-brand" aria-label="Back to 3Pees website"><img class="brand-logo" src="images/threepees-logo.png?v=approved-2" alt="" width="216" height="98"><small>STORE ACCESS</small></a><div class="eyebrow">Complete your invitation</div><h1>Set your password.</h1><p class="admin-login-copy">Create a secure password for your 3Pees staff account.</p><form id="staff-password-form" class="admin-login-form"><div class="form-grid"><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label><label>Confirm password<input name="confirm_password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required></label></div><button class="btn green" type="submit">Set password</button><p role="alert"></p></form><a class="admin-login-return" href="/">← Back to the 3Pees website</a></section>`;
     $("#staff-password-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -214,7 +214,7 @@ async function load() {
     document.body.classList.add("admin-login-mode");
     $(".admin-nav").hidden = true;
     $("#admin-content").innerHTML = `<section class="admin-login-card" aria-labelledby="admin-signin-heading">
-      <a href="/" class="admin-login-brand" aria-label="Back to 3Pees website"><span class="brand-symbol" aria-hidden="true"></span><span>3Pees<small>STORE ACCESS</small></span></a>
+      <a href="/" class="admin-login-brand" aria-label="Back to 3Pees website"><img class="brand-logo" src="images/threepees-logo.png?v=approved-2" alt="" width="216" height="98"><small>STORE ACCESS</small></a>
       <div class="eyebrow">Private administration</div><h1 id="admin-signin-heading">Welcome back.</h1>
       <p class="admin-login-copy">Sign in with your authorized store account to manage 3Pees.</p>
       <form id="owner-login" class="admin-login-form" aria-label="Store administrator sign in">

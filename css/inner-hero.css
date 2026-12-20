@@ -214,3 +214,71 @@
   #main > .shared-hero .page-hero-inner { min-height: clamp(34rem, 80svh, 44rem); }
   #main > .shared-hero .page-hero-inner { padding-block: 2.25rem; }
 }
+
+/* Shared hero height */
+#main .shared-hero,
+#main .shared-hero .page-hero-inner,
+#main .recipe-hero,
+#main .recipe-hero-grid {
+  min-height: 75vh;
+  min-height: 75svh;
+}
+#main .shared-hero .page-hero-inner {
+  padding-block: clamp(1.5rem, 4svh, 3.5rem);
+}
+#main > .video-hero .video-hero-copy {
+  padding-block: clamp(1.5rem, 4svh, 3.5rem);
+}
+#main .recipe-hero { padding-block: 0; }
+#main .recipe-hero-grid { padding-block: clamp(1.5rem, 4svh, 3.5rem); }
+@media (max-width: 700px) {
+  #main .shared-hero .page-hero-inner { padding-block: 1.5rem; }
+  #main .page-hero--video .page-hero-shade {
+    background: linear-gradient(90deg, rgba(5, 9, 11, .8), rgba(5, 9, 11, .42));
+  }
+  #main .recipe-hero-grid { gap: 1.25rem; }
+  #main .recipe-hero-image { max-height: 25svh; }
+}
+
+/* Keep the shop hero on the shared height, independent of video dimensions. */
+#main .shop-catalogue .page-hero--video {
+  aspect-ratio: auto;
+  height: auto;
+  min-height: 75vh;
+  min-height: 75svh;
+}
+#main .shop-catalogue .page-hero--video .page-hero-inner {
+  min-height: 75vh;
+  min-height: 75svh;
+}
+
+/* Reserve the product image area before the image or catalogue arrives. */
+#main .product-page {
+  align-items: start;
+}
+#main .product-page .product-photo-stage {
+  position: relative;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1.15;
+  overflow: hidden;
+}
+#main .product-page .detail-photo {
+  position: absolute;
+  inset: 11% 12%;
+  display: block;
+  width: 76%;
+  height: 78%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  transform: none;
+  scale: none;
+  rotate: none;
+  translate: none;
+  transition: none;
+}
+@media (max-width: 760px) {
+  #main .product-page .product-photo-stage { aspect-ratio: 1.2; }
+}
