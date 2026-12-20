@@ -788,6 +788,17 @@ const featuredProducts = () => {
     ? matching.slice(0, 8)
     : matching.filter((product) => product.category === Number(homeCategory));
 };
+function skeletonLines() {
+  return `<div class="skeleton-lines" aria-hidden="true"><span class="skeleton skeleton-line short"></span><span class="skeleton skeleton-line"></span><span class="skeleton skeleton-line medium"></span></div>`;
+}
+function productSkeletons(count = 4) {
+  return `<div class="skeleton-grid" aria-busy="true" aria-label="Loading products">${Array.from({ length: count }, () =>
+    `<div class="skeleton-card" aria-hidden="true"><div class="skeleton skeleton-photo"></div>${skeletonLines()}<span class="skeleton skeleton-button"></span></div>`
+  ).join("")}</div>`;
+}
+function checkoutSkeleton() {
+  return `<div class="skeleton-checkout full" aria-busy="true" aria-label="Loading order details"><div class="skeleton-card">${skeletonLines()}<span class="skeleton skeleton-field"></span><span class="skeleton skeleton-field"></span></div><div class="skeleton-card">${skeletonLines()}</div></div>`;
+}
 function renderHomeProducts() {
   const grid = $("#home-product-list");
   if (!grid) return;
@@ -795,7 +806,7 @@ function renderHomeProducts() {
   grid.innerHTML = matching.length
     ? productShelf(matching, "Featured Products")
     : !globalThis.STORE_READY
-      ? '<p class="empty">Loading products…</p>'
+      ? productSkeletons()
       : globalThis.STORE_LOAD_ERROR
         ? '<p class="empty">We could not load the catalogue right now. Please refresh in a moment.</p>'
         : '<p class="empty">No products in this category yet.</p>';
@@ -823,7 +834,7 @@ function home() {
     <div class="home-featured" id="featured-products" aria-labelledby="featured-heading">
       <div class="section-head"><h3 id="featured-heading">Featured Products</h3><a class="text-link" id="home-view-all" href="shop.html">View All Products</a></div>
       ${catalogueStatusNote()}
-      <div id="home-product-list">${featured.length ? productShelf(featured, "Featured Products") : !globalThis.STORE_READY ? '<p class="empty">Loading products…</p>' : '<p class="empty">No products in this category yet.</p>'}</div>
+      <div id="home-product-list">${featured.length ? productShelf(featured, "Featured Products") : !globalThis.STORE_READY ? productSkeletons() : '<p class="empty">No products in this category yet.</p>'}</div>
     </div>
   </section>
 
@@ -996,19 +1007,8 @@ function renderProducts() {
     });
   }
   $("#catalogue").innerHTML = !products.length
-    ? '<div class="empty"><h3>' +
-      (!globalThis.STORE_READY
-        ? "Loading products…"
-        : globalThis.STORE_LOAD_ERROR
-          ? "Our shop is taking a moment."
-          : "Something good is on its way.") +
-      "</h3><p>" +
-      (!globalThis.STORE_READY
-        ? "Fetching the latest store catalogue."
-        : globalThis.STORE_LOAD_ERROR
-          ? "We could not load the catalogue. Please refresh in a moment."
-          : "The store is preparing its products. Please check back soon.") +
-      "</p></div>"
+    ? !globalThis.STORE_READY ? productSkeletons(8)
+      : `<div class="empty"><h3>${globalThis.STORE_LOAD_ERROR ? "Our shop is taking a moment." : "Something good is on its way."}</h3><p>${globalThis.STORE_LOAD_ERROR ? "We could not load the catalogue. Please refresh in a moment." : "The store is preparing its products. Please check back soon."}</p></div>`
     : list.length
       ? sort === "featured" || selectedCategory !== "all"
         ? categories.map((name, category) => {
@@ -1046,7 +1046,7 @@ function product() {
   const p = currentProduct();
   if (!p)
     return !globalThis.STORE_READY
-      ? '<section class="wrap detail retail-detail brief-detail product-page" aria-busy="true" aria-label="Product details"><div class="product-gallery"><div class="product-photo-stage"></div></div><div class="product-summary"></div></section>'
+      ? '<section class="wrap detail retail-detail brief-detail product-page" aria-busy="true" aria-label="Loading product details"><div class="product-gallery"><div class="product-photo-stage skeleton"></div></div><div class="product-summary skeleton-product-summary"><div class="skeleton-lines"><span class="skeleton skeleton-line short"></span><span class="skeleton skeleton-line"></span><span class="skeleton skeleton-line medium"></span></div><span class="skeleton skeleton-field"></span></div></section>'
       : (
           '<section class="wrap section"><h1>Product not found.</h1><a class="btn" href="shop.html">Back to shop</a></section>'
         );
@@ -1164,7 +1164,7 @@ function renderCart() {
   }
   if (!globalThis.STORE_READY && !products.length) {
     $("#cart-content").innerHTML =
-      '<div class="empty full"><h2>Loading your basket…</h2><p>Checking live stock and prices.</p></div>';
+      checkoutSkeleton();
     return;
   }
   $("#cart-content").innerHTML = `<div>${products
@@ -1230,7 +1230,7 @@ function checkout() {
   return (
     `<section class="wrap cart-layout checkout-layout">${
       waitingForCatalogue
-        ? '<div class="empty full"><h2>Checking your basket…</h2><p>Loading live prices and stock before checkout.</p></div>'
+        ? checkoutSkeleton()
         : cartCount()
         ? (globalThis.STORE_LOAD_ERROR
           ? '<div class="empty full" role="status"><h2>Your basket is saved.</h2><p>We couldn’t verify live prices or stock, so ordering is paused. Your basket hasn’t been changed.</p><a class="btn" href="checkout.html">Retry checkout</a> <a class="text-link" href="cart.html">Review basket</a></div>'
