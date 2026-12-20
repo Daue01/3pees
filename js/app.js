@@ -1186,7 +1186,10 @@ function copyIconButton(label, value) {
   return `<button type="button" class="copy-icon-button" data-copy-label="${esc(label)}" data-copy-value="${esc(value)}" aria-label="Copy ${esc(label)}" title="Copy ${esc(label)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg></button>`;
 }
 function bankTransferDialog(order, trackingHref) {
-  const expires = Date.parse(order.created_at) + 30 * 60 * 1000;
+  // Use the server's remaining time to avoid differences in device clocks.
+  const remaining = Number.isFinite(order.transfer_report_seconds_remaining)
+    ? Math.max(0, order.transfer_report_seconds_remaining) : 1800;
+  const expires = Date.now() + remaining * 1000;
   return `<dialog class="transfer-dialog" id="transfer-dialog" aria-labelledby="transfer-heading" data-expires="${expires}" data-order="${esc(order.id)}" data-token="${esc(order.token)}">
     <div class="transfer-dialog-head"><div><div class="invoice-kicker">Order ${esc(order.id)}</div><h2 id="transfer-heading">Pay by bank transfer</h2></div><button type="button" class="transfer-close" data-close-transfer aria-label="Close transfer details">×</button></div>
     <p class="transfer-amount-label">Exact amount to transfer</p><strong class="transfer-amount">${money(order.subtotal + Number(order.delivery || 0))}</strong>
@@ -1205,9 +1208,9 @@ function updateTransferClock() {
   const label = dialog.querySelector("[data-transfer-countdown]");
   if (label) label.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   if (!left) {
-    const button = dialog.querySelector("[data-report-transfer]");
-    if (button) button.disabled = true;
     if (label) label.textContent = "Window closed";
+    const status = dialog.querySelector(".transfer-dialog-status");
+    if (status && !status.textContent) status.textContent = "The reporting window has ended. Contact the store if you already transferred.";
   }
 }
 function openTransferDialog() {
