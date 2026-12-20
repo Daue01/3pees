@@ -6596,3 +6596,117 @@ section[id], form[id] { scroll-margin-top: 6rem; }
   #main .stockist-slide[data-retailer] img { height: 46px; }
   #main .stockist-slide[data-retailer="Jendol Superstores"] img { height: 56px; }
 }
+
+/* Quick add and compact related products */
+#main .retail-card { position: relative; }
+#main .card-quick-add {
+  position: absolute;
+  z-index: 3;
+  top: .65rem;
+  right: .65rem;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--brand-red);
+  border-radius: 50%;
+  background: var(--brand-red);
+  color: #fff;
+  font-size: 1.65rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+#main .card-quick-add:disabled {
+  background: var(--cool-grey);
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+#main .card-quick-add:focus-visible,
+#main .brief-product-info summary:focus-visible {
+  outline: 3px solid var(--brand-red);
+  outline-offset: 3px;
+}
+#main .related-product-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(.75rem, 1.5vw, 1.25rem);
+}
+#main .brief-related .related-product-grid .retail-card {
+  border-radius: 12px;
+}
+#main .brief-related .related-product-grid .retail-card > .product-image {
+  height: clamp(110px, 13vw, 175px);
+  min-height: 0;
+  padding: .6rem;
+}
+#main .brief-related .related-product-grid .retail-card > .card-body {
+  padding: .8rem;
+  gap: .4rem;
+}
+#main .brief-related .related-product-grid .retail-card h3 { font-size: 1.1rem; }
+#main .brief-related .related-product-grid .card-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: .85rem;
+}
+#main .brief-related .related-product-grid .card-purchase-row { gap: .4rem; }
+#main .brief-related .related-product-grid .card-price b { font-size: 1.05rem; }
+#main .brief-related .related-product-grid .card-cta { min-height: 36px; padding: .4rem .65rem; }
+#main .brief-product-info details > summary::after {
+  content: "";
+  border-color: var(--muted);
+}
+@media (max-width: 767px) {
+  #main .related-product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #main .brief-related .related-product-grid .retail-card > .product-image { height: 120px; }
+  #main .brief-related .related-product-grid .card-description { display: none; }
+}
+
+/* Compact checkout */
+.wrap.checkout-layout {
+  width: min(1080px, calc(100% - 40px));
+  max-width: 1080px;
+  padding: 20px 0 40px;
+  margin-inline: auto;
+}
+.checkout-layout .invoice-checkout {
+  grid-template-columns: minmax(0, 1.25fr) minmax(290px, .85fr);
+  gap: 18px;
+}
+.checkout-layout :is(.invoice-form, .invoice-summary) {
+  padding: clamp(18px, 2vw, 26px);
+  border-radius: 16px;
+}
+.checkout-layout .invoice-form h1 { font-size: clamp(1.65rem, 2.5vw, 2rem); }
+.checkout-layout .invoice-summary h2 { font-size: 1.55rem; margin-bottom: 10px; }
+.checkout-layout .invoice-intro { margin-bottom: 14px; }
+.checkout-layout .invoice-form .form-grid { gap: 12px; }
+.checkout-layout .invoice-form .form-grid > label { gap: 5px; }
+.checkout-layout .invoice-form .form-grid > label :is(input, select) {
+  min-height: 44px;
+  padding: 9px 12px;
+  border-radius: 9px;
+}
+.checkout-layout .invoice-form .order-consent {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+.checkout-layout .invoice-form .order-consent input { flex: 0 0 auto; margin-top: 4px; }
+.checkout-layout .invoice-summary :is(.invoice-pay-button, .invoice-whatsapp-button) {
+  min-height: 44px;
+  margin-top: 7px;
+  border-radius: 9px;
+}
+@media (max-width: 760px) {
+  .wrap.checkout-layout { width: min(560px, calc(100% - 24px)); padding-top: 12px; }
+  .checkout-layout .invoice-checkout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .checkout-layout .invoice-summary { position: static; grid-row: 2; }
+  .checkout-layout :is(.invoice-form, .invoice-summary) { padding: 16px; }
+}

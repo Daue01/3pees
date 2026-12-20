@@ -1016,13 +1016,8 @@ async function route(req, env, assets) {
       if (!today || today.closed || minute < toMinute(today.open) || minute >= toMinute(today.close))
         fail(409, "Online ordering is closed right now. Please return during the store’s opening hours.");
     }
-    let delivery = 0;
-    if (fulfillmentMode === "delivery") {
-      const selectedArea = settings.deliveryAreas.find((item) => item.name.toLocaleLowerCase() === area.toLocaleLowerCase());
-      if (!selectedArea) fail(400, "Choose a delivery area currently served by the store.");
-      delivery = customerType === "business" && subtotal > 20_000_000 ? 0 : integer(selectedArea.fee, 0, 100_000_000);
-      if (!Number.isInteger(delivery)) fail(400, "Delivery fees are temporarily unavailable.");
-    }
+    // Delivery is arranged with and paid directly to the rider.
+    const delivery = 0;
     const id =
         "3P-" +
         crypto.randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase(),
@@ -1091,7 +1086,7 @@ async function route(req, env, assets) {
     }
     const total = (subtotal + delivery) / 100;
     const trackingUrl = new URL("/track.html#" + new URLSearchParams({ id, key: token }).toString(), env.SITE_URL || url.origin).href;
-    const orderEmail = `Order ${id}\nCustomer: ${name}\nType: ${customerType}\nFulfilment: ${fulfillmentMode}\nEmail: ${email}\nPhone: ${phone}\nArea: ${area}\nAddress: ${address}\nNearest landmark: ${landmark || "Not supplied"}\nProducts subtotal: ₦${(subtotal / 100).toLocaleString("en-NG")}\nDelivery fee: ${delivery ? "₦" + (delivery / 100).toLocaleString("en-NG") : fulfillmentMode === "pickup" || customerType === "business" && subtotal > 20_000_000 ? "Free" : "₦0"}`;
+    const orderEmail = `Order ${id}\nCustomer: ${name}\nType: ${customerType}\nFulfilment: ${fulfillmentMode}\nEmail: ${email}\nPhone: ${phone}\nArea: ${area}\nAddress: ${address}\nNearest landmark: ${landmark || "Not supplied"}\nProducts subtotal: ₦${(subtotal / 100).toLocaleString("en-NG")}\nDelivery: ${fulfillmentMode === "pickup" ? "Store pickup" : "Fee paid directly to rider"}`;
     const customerPaymentDetails = provider === "bank_transfer"
       ? `\n\nBank transfer\nBank: GTBank\nAccount name: Three Pees Foods\nAccount number: 0614077088\nAmount: ₦${total.toLocaleString("en-NG")}\nNarration: ${id}\nPlease send and report your transfer within 30 minutes.`
       : "";

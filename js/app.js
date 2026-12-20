@@ -553,6 +553,7 @@ function card(p) {
       <span class="card-category-tag">${esc(categoryName(p.category))}</span>
       <img src="${imageSrc(picture)}" alt="${picture.image ? esc(picture.name + ' packaging') : ''}" loading="lazy" decoding="async">
     </a>
+    <button type="button" class="card-quick-add" ${available ? `data-add="${esc(first.id)}"` : "disabled"} aria-label="${available ? `Add ${esc(p.name)} to basket` : `${esc(p.name)} is unavailable`}" title="${available ? "Add to basket" : "Unavailable"}"><span aria-hidden="true">+</span></button>
     <div class="card-body">
       <h3><a href="${href}">${esc(p.name)}</a></h3>
       <p class="card-description">${esc(p.lead || p.desc || "")}</p>
@@ -1060,6 +1061,16 @@ function product() {
       if (match && !familyIds.has(id)) related.push(match);
     }
   }
+  const relatedFamilies = new Set(familyIds.size ? [familyKey(p)] : []);
+  const suggestions = [...related, ...products.filter(item => item.category === p.category), ...products];
+  related.length = 0;
+  for (const item of suggestions) {
+    const key = familyKey(item);
+    if (relatedFamilies.has(key)) continue;
+    relatedFamilies.add(key);
+    related.push(item);
+    if (related.length === 4) break;
+  }
   const sizeOptions =
     variants.length > 1
       ? `<div class="product-size-picker"><span>Available size &amp; price</span><div>${variants
@@ -1130,7 +1141,7 @@ function product() {
       ${!recipes.length ? '<a class="text-link" href="recipes.html">Explore Recipes</a>' : ""}
       </aside>` : ""}
     </section>
-    ${related.length ? `<section class="wrap section brief-related"><div class="section-head"><div><span class="eyebrow">You may also like</span><h2>Related Products</h2><p>${esc(relatedIntro)}</p></div><a class="text-link" href="shop.html">Explore More Products <span aria-hidden="true">→</span></a></div>${productShelf(related, "Related Products")}</section>` : ""}`;
+    ${related.length ? `<section class="wrap section brief-related"><div class="section-head"><div><span class="eyebrow">You may also like</span><h2>Related Products</h2><p>${esc(relatedIntro)}</p></div><a class="text-link" href="shop.html">Explore More Products <span aria-hidden="true">→</span></a></div><div class="related-product-grid">${related.map(card).join("")}</div></section>` : ""}`;
 }
 function basket() {
   return `<section class="wrap section cart-page-heading"><div class="eyebrow">Your basket</div><h1>A little basket of goodness.</h1><p>Review your products before checkout.</p></section><section class="wrap cart-layout" id="cart-content"></section>`;
@@ -1159,7 +1170,7 @@ function renderCart() {
     )
     .join(
       "",
-    )}<div style="margin-top:25px"><a href="shop.html" class="text-link">Keep exploring</a></div></div><aside class="summary-box"><h3>Your order subtotal</h3><div class="summary-row"><span>Subtotal (${cartCount()} items)</span><span>${money(subtotal())}</span></div><div class="summary-row"><span>Delivery</span><span>To be confirmed</span></div><div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><a class="btn" href="checkout.html">Review checkout</a><p style="font-size:.875rem;margin-top:20px">An order request reserves available stock. Delivery charges are confirmed by the store. Choose your payment method at checkout.</p></aside>`;
+    )}<div style="margin-top:25px"><a href="shop.html" class="text-link">Keep exploring</a></div></div><aside class="summary-box"><h3>Your order subtotal</h3><div class="summary-row"><span>Subtotal (${cartCount()} items)</span><span>${money(subtotal())}</span></div><div class="summary-row"><span>Delivery</span><span>To be confirmed</span></div><div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><a class="btn" href="checkout.html">Checkout · ${money(subtotal())}</a><p style="font-size:.875rem;margin-top:20px">An order request reserves available stock. Delivery charges are confirmed by the store. Choose your payment method at checkout.</p></aside>`;
 }
 function bankTransferDialog(order, trackingHref) {
   const expires = Date.parse(order.created_at) + 30 * 60 * 1000;
@@ -1201,12 +1212,6 @@ function paymentOptions() {
     <option value="bank_transfer">Bank transfer</option>
   </select></label>`;
 }
-function checkoutAreaOptions() {
-  const areas = Array.isArray(globalThis.STORE_SETTINGS?.deliveryAreas) ? globalThis.STORE_SETTINGS.deliveryAreas : [];
-  return areas.length
-    ? `<option value="">Select a delivery area</option>${areas.map((area) => `<option value="${esc(area.name)}">${esc(area.name)} · ${money(Number(area.fee || 0) / 100)} · ${Math.ceil(Number(area.etaMinutes || 0) / 60)} hr estimate</option>`).join("")}`
-    : '<option value="">Delivery areas are being configured</option>';
-}
 function checkout() {
   const waitingForCatalogue = cartCount() && !globalThis.STORE_READY && !products.length;
   const items = products.filter((product) => cart[product.id]);
@@ -1222,39 +1227,38 @@ function checkout() {
         ? (globalThis.STORE_LOAD_ERROR
           ? '<div class="empty full" role="status"><h2>Your basket is saved.</h2><p>We couldn’t verify live prices or stock, so ordering is paused. Your basket hasn’t been changed.</p><a class="btn" href="checkout.html">Retry checkout</a> <a class="text-link" href="cart.html">Review basket</a></div>'
           : `<div class="invoice-checkout"><form class="form-card invoice-form" id="checkout-form">
-            <div class="invoice-kicker">Delivery &amp; business details</div>
-            <h1>Delivery &amp; Business Details</h1>
-            <p class="invoice-intro">Review your packs and provide your Lagos delivery details.</p>
+            <h1>Checkout details</h1>
+            <p class="invoice-intro">Enter your details and Lagos delivery address to continue.</p>
             <div class="form-grid">
               <label>Full name or business name<input name="name" required maxlength="100" autocomplete="name" placeholder="Your name, bakery, or restaurant"></label>
               <label>Phone number (WhatsApp)<input name="phone" type="tel" required pattern="[+0-9 \\(\\)\\-]{7,20}" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="0902 979 6717" title="Use a Nigerian mobile number, for example 08012345678 or +2348012345678"></label>
               <label class="full" data-delivery-field>Delivery address<input name="address" required maxlength="250" autocomplete="street-address" placeholder="Street, area, and landmark in Lagos"></label>
-              <label data-delivery-field>Delivery city<select name="area" required>${checkoutAreaOptions()}</select></label>
-              <label>Supply frequency<select name="supply_frequency"><option>One-time order</option><option>Weekly</option><option>Twice a week</option><option>Monthly</option><option>Ongoing supply</option></select></label>
+              <label data-delivery-field>Delivery area in Lagos<input name="area" required maxlength="80" placeholder="e.g. Ikeja"></label>
+              <label class="full">Email address<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
             </div>
             <details class="checkout-more-details">
               <summary>More order details</summary>
               <div class="form-grid">
                 <fieldset class="full customer-kind"><legend>Ordering as</legend><label><input type="radio" name="customer_type" value="personal" checked> Personal order</label><label><input type="radio" name="customer_type" value="business"> Business order</label></fieldset>
                 <fieldset class="full fulfillment-choice"><legend>Order fulfilment</legend><label><input type="radio" name="fulfillment_mode" value="delivery" checked> Delivery</label><label><input type="radio" name="fulfillment_mode" value="pickup"> Store pickup</label></fieldset>
-                <label class="full">Email address<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
+                <label>Supply frequency<select name="supply_frequency"><option>One-time order</option><option>Weekly</option><option>Twice a week</option><option>Monthly</option><option>Ongoing supply</option></select></label>
                 <label data-delivery-field>Nearest landmark<input name="landmark" maxlength="160" autocomplete="address-line2" placeholder="A nearby landmark (optional)"></label>
                 <label class="full">Order instructions (optional)<textarea name="notes" maxlength="500" placeholder="Anything the store should know"></textarea></label>
                 ${paymentOptions()}
               </div>
-              <label class="order-consent"><input type="checkbox" name="privacy_consent" required><span>I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label>
             </details>
+            <label class="order-consent"><input type="checkbox" name="privacy_consent" required><span>I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label>
             <div id="checkout-status" role="status">${globalThis.STORE_USING_FALLBACK ? inventoryNotice() : ""}</div>
           </form>
           <aside class="summary-box invoice-summary" aria-labelledby="checkout-summary-heading">
             <div class="invoice-kicker">Order summary</div><h2 id="checkout-summary-heading">Order Summary</h2>
             <div class="invoice-lines">${lines}</div>
             <div class="summary-row invoice-subtotal"><span>Products total</span><strong>${money(subtotal())}</strong></div>
-            <div class="summary-row invoice-summary-delivery"><span>Delivery</span><strong data-invoice-delivery-fee>Choose an area</strong></div>
-            <p class="invoice-delivery-preview" data-invoice-delivery role="status" aria-live="polite">Delivery estimate appears when you select an area.</p>
+            <div class="summary-row invoice-summary-delivery"><span>Delivery</span><strong data-invoice-delivery-fee>Paid separately</strong></div>
+            <p class="invoice-delivery-preview" data-invoice-delivery role="status" aria-live="polite">The delivery rider sets the fee, which you pay directly to the rider.</p>
             <div class="invoice-total"><span>Total due</span><strong data-invoice-total>${money(subtotal())}</strong></div>
             <button class="btn invoice-pay-button" id="confirm-pay-button" type="submit" form="checkout-form" ${disabled}>Confirm &amp; Pay</button>
-            <button class="btn invoice-whatsapp-button" type="button" data-whatsapp-checkout ${disabled}>${icon.whatsapp} Complete order on WhatsApp</button>
+            <button class="btn invoice-whatsapp-button" type="submit" form="checkout-form" data-whatsapp-checkout ${disabled}>${icon.whatsapp} Continue with WhatsApp</button>
             <p class="invoice-whatsapp-note" id="checkout-whatsapp-status" role="status" aria-live="polite"></p>
             <a href="cart.html" class="text-link invoice-edit-basket">Edit basket</a>
           </aside></div>`)
@@ -1916,25 +1920,19 @@ function refreshCheckoutSummary() {
   if (!form) return;
   const formData = new FormData(form);
   const mode = formData.get("fulfillment_mode") || "delivery";
-  const businessOrder = formData.get("customer_type") === "business";
-  document.querySelectorAll("[data-business-field]").forEach((field) => { field.hidden = !businessOrder; });
-  const area = (globalThis.STORE_SETTINGS?.deliveryAreas || []).find((item) => item.name === form.elements.area.value);
-  const free = mode === "pickup" || businessOrder && subtotal() > 200000;
-  const fee = mode === "delivery" && !free ? Number(area?.fee || 0) / 100 : 0;
-  const hours = Math.ceil(Number(area?.etaMinutes || 0) / 60);
   const pickupInstructions = globalThis.STORE_SETTINGS?.pickupInstructions;
   const estimate = mode === "pickup"
-    ? pickupInstructions || "Pickup · no delivery fee"
-    : area ? `${area.name} · estimated ${hours} hour${hours === 1 ? "" : "s"}` : "Select an available delivery area";
+    ? pickupInstructions || "Collect your order from the store."
+    : "The delivery rider sets the fee, which you pay directly to the rider.";
   document.querySelectorAll("[data-delivery-field]").forEach((field) => {
     field.hidden = mode === "pickup";
     const input = field.querySelector("input,select");
     if (input) input.required = mode === "delivery" && input.name !== "landmark";
   });
   const amount = $("[data-invoice-delivery-fee]"), summary = $("[data-invoice-delivery]"), total = $("[data-invoice-total]");
-  if (amount) amount.textContent = free ? "Free" : area ? money(fee) : "Choose an area";
+  if (amount) amount.textContent = mode === "pickup" ? "Store pickup" : "Paid separately";
   if (summary) summary.textContent = estimate;
-  if (total) total.textContent = money(subtotal() + fee);
+  if (total) total.textContent = money(subtotal());
 }
 function checkoutWhatsAppMessage(form) {
   const fields = new FormData(form);
@@ -1945,10 +1943,7 @@ function checkoutWhatsAppMessage(form) {
   const lines = items.map((product) =>
     `• ${product.name} · ${product.size} × ${cart[product.id]} = ${money(product.price * cart[product.id])}`,
   );
-  const configuredArea = (globalThis.STORE_SETTINGS?.deliveryAreas || []).find((entry) => entry.name === fields.get("area"));
-  const freeDelivery = mode === "pickup" || business && subtotal() > 200000;
-  const delivery = mode === "pickup" || freeDelivery ? 0 : Number(configuredArea?.fee || 0) / 100;
-  const total = subtotal() + delivery;
+  const total = subtotal();
   return [
     "Hello 3Pees Foods, I would like to continue this order.",
     `Name: ${fields.get("name") || ""}`,
@@ -1963,8 +1958,8 @@ function checkoutWhatsAppMessage(form) {
     "Items",
     ...lines,
     `Products total: ${money(subtotal())}`,
-    `Delivery: ${mode === "pickup" ? "Pickup" : freeDelivery ? "Free" : configuredArea ? money(delivery) : "Please confirm with the store"}`,
-    `Estimated total: ${configuredArea || mode === "pickup" || freeDelivery ? money(total) : "To be confirmed"}`,
+    `Delivery: ${mode === "pickup" ? "Pickup" : "Fee paid directly to rider"}`,
+    `Products total due: ${money(total)}`,
   ].join("\n");
 }
 function isNigerianPhone(value) {
@@ -1986,43 +1981,15 @@ function updateCheckoutActionButtons() {
   document.querySelectorAll("#confirm-pay-button, [data-whatsapp-checkout]")
     .forEach((button) => { button.disabled = checkoutActionInProgress || unavailable; });
 }
-document.addEventListener("click", async (event) => {
-  const button = event.target.closest("[data-whatsapp-checkout]");
-  if (!button || button.disabled || checkoutActionInProgress) return;
-  const form = $("#checkout-form"), status = $("#checkout-whatsapp-status");
-  if (!form || !cartCount()) return;
-  const optional = [form.elements.email, form.elements.area, form.elements.privacy_consent];
-  const requiredStates = optional.map((field) => field.required);
-  optional.forEach((field) => { field.required = false; });
-  form.elements.phone.setCustomValidity(isNigerianPhone(form.elements.phone.value)
-    ? ""
-    : "Use a Nigerian mobile number, such as 0902 979 6717 or +234 902 979 6717.");
-  const valid = form.reportValidity();
-  form.elements.phone.setCustomValidity("");
-  optional.forEach((field, index) => { field.required = requiredStates[index]; });
-  if (!valid) return;
-  if (!whatsappTarget) {
-    status.textContent = "WhatsApp ordering is unavailable. Please contact the store directly.";
-    return;
-  }
-  const message = checkoutWhatsAppMessage(form);
-  checkoutActionInProgress = true;
-  updateCheckoutActionButtons();
-  try {
-    window.open(`https://wa.me/${whatsappTarget}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
-    await navigator.clipboard.writeText(message);
-    status.textContent = "Order details copied and added to WhatsApp. Review the message and tap Send.";
-  } catch {
-    status.textContent = "Your order details are ready in WhatsApp. Review the message and tap Send.";
-  } finally {
-    checkoutActionInProgress = false;
-    updateCheckoutActionButtons();
-  }
-});
 document.addEventListener("submit", async (e) => {
   const form = e.target.closest("#checkout-form");
   if (!form) return;
   e.preventDefault();
+  const whatsappOrder = e.submitter?.matches("[data-whatsapp-checkout]");
+  if (whatsappOrder && !whatsappTarget) {
+    $("#checkout-status").textContent = "WhatsApp ordering is unavailable. Please use Confirm & Pay.";
+    return;
+  }
   const button = document.querySelector("#confirm-pay-button") || form.querySelector('[type="submit"]'),
     status = $("#checkout-status");
   if (!button || !status) return;
@@ -2038,6 +2005,7 @@ document.addEventListener("submit", async (e) => {
   updateCheckoutActionButtons();
   status.textContent = "Sending your order request…";
   try {
+    const whatsappMessage = whatsappOrder ? checkoutWhatsAppMessage(form) : "";
     const data = Object.fromEntries(new FormData(form));
     data.customer_type = new FormData(form).get("customer_type") || "personal";
     if (data.customer_type === "business" && data.supply_frequency)
@@ -2078,6 +2046,7 @@ document.addEventListener("submit", async (e) => {
       );
     if (result.duplicate && !result.token)
       throw Error("This order was already placed, but this browser no longer has its private tracking link. Contact the store with your order number " + result.id + ". Your basket has been kept.");
+    const whatsappLink = whatsappOrder ? `https://wa.me/${whatsappTarget}?text=${encodeURIComponent(whatsappMessage + "\nOrder reference: " + result.id)}` : "";
     cart = {};
     saveCart();
     const href = result.token
@@ -2090,12 +2059,17 @@ document.addEventListener("submit", async (e) => {
          <button class="btn green" type="button" data-pay-order="${esc(result.id)}">Pay ${money(total)} with Paystack</button>
          <p role="status"></p>`
       : `<button class="btn" type="button" data-open-transfer>Pay ${money(total)} by bank transfer</button>${bankTransferDialog(result, href)}`;
+    if (whatsappLink) {
+      const link = `<a class="btn invoice-whatsapp-button" href="${esc(whatsappLink)}" target="_blank" rel="noopener noreferrer">Send order on WhatsApp</a>`;
+      const dialog = document.querySelector("#transfer-dialog");
+      if (dialog) dialog.insertAdjacentHTML("beforeend", link);
+    }
     try {
       sessionStorage.setItem("3pees-payment-report", JSON.stringify({ id: result.id, token: result.token, expires: Date.parse(result.created_at) + 30 * 60 * 1000 }));
     } catch {}
     form.innerHTML = `<div class="order-confirmation invoice-receipt">
       <div class="invoice-kicker">Order received</div><h3>Thank you. We have your order.</h3>
-      <p>Invoice reference <b>${esc(result.id)}</b></p><div class="receipt-lines"><div><span>Products subtotal</span><b>${money(result.subtotal)}</b></div><div><span>Delivery</span><b>${result.fulfillment_mode === "pickup" ? "Pickup" : result.delivery ? money(result.delivery) : "Free delivery"}</b></div><div class="receipt-grand-total"><span>Amount due</span><b>${money(total)}</b></div></div>${nextStep}
+      <p>Invoice reference <b>${esc(result.id)}</b></p><div class="receipt-lines"><div><span>Products subtotal</span><b>${money(result.subtotal)}</b></div><div><span>Delivery</span><b>${result.fulfillment_mode === "pickup" ? "Pickup" : result.delivery ? money(result.delivery) : "Paid separately to rider"}</b></div><div class="receipt-grand-total"><span>Amount due</span><b>${money(total)}</b></div></div>${nextStep}
       <a class="btn outline" href="${esc(href)}">Track your order</a>
       <p class="form-note">Keep your private tracking link for payment and order updates.</p></div>`;
     document.querySelectorAll("#confirm-pay-button, [data-whatsapp-checkout], #checkout-whatsapp-status, .invoice-edit-basket")

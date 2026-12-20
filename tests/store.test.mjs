@@ -233,7 +233,7 @@ const deliveryOrder = await call("/api/orders", {
   data: { ...orderData, area: "Lekki", items: [{ id: p.id, quantity: 1, price: p.price }] },
   extra: { "Idempotency-Key": crypto.randomUUID() },
 }, 201);
-assert.equal(deliveryOrder.delivery, 1250);
+assert.equal(deliveryOrder.delivery, 0);
 assert.equal(deliveryOrder.fulfillment_mode, "delivery");
 await call("/api/admin/orders/" + deliveryOrder.id, {
   method: "PATCH", data: { ...(await call("/api/admin/orders/" + deliveryOrder.id)).order, status: "cancelled" },

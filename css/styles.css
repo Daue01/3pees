@@ -603,13 +603,17 @@ summary {
   display: flex;
   justify-content: space-between;
 }
-summary:after {
-  content: "+";
-  color: var(--red);
+summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: .5rem;
+  height: .5rem;
+  margin-right: .25rem;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
 }
-details[open] summary:after {
-  content: "âˆ’";
-}
+details[open] > summary::after { rotate: 225deg; }
 details p {
   padding: 14px 22px 0 0;
   font-size: 12px;
