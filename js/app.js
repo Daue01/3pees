@@ -469,6 +469,11 @@ globalThis.STORE_SETTINGS_PROMISE = fetch("/api/storefront-settings", {
   .then((settings) => {
     if (settings) {
       globalThis.STORE_SETTINGS = settings;
+      if (Array.isArray(settings.announcements) && settings.announcements.length) {
+        announcementTrack.innerHTML = settings.announcements.map(({ label, copy, action, href }) =>
+          `<a class="announcement-slide" href="${esc(href)}"><span class="announcement-topic">${esc(label)}</span><span class="announcement-copy">${esc(copy)}</span><span class="announcement-link">${esc(action)}</span></a>`
+        ).join("");
+      }
       announcementBar.hidden = !settings.announcementsEnabled;
     }
     return settings;
@@ -483,7 +488,7 @@ function moveAnnouncement(direction) {
   const width = announcementTrack.clientWidth;
   if (!width) return;
   const current = Math.round(announcementTrack.scrollLeft / width);
-  const next = (current + direction + announcements.length) % announcements.length;
+  const next = (current + direction + announcementTrack.children.length) % announcementTrack.children.length;
   announcementTrack.scrollTo({
     left: next * width,
     behavior: Math.abs(next - current) > 1 ? "instant" : "auto",
@@ -1172,12 +1177,15 @@ function renderCart() {
       "",
     )}<div style="margin-top:25px"><a href="shop.html" class="text-link">Keep exploring</a></div></div><aside class="summary-box"><h3>Your order subtotal</h3><div class="summary-row"><span>Subtotal (${cartCount()} items)</span><span>${money(subtotal())}</span></div><div class="summary-row"><span>Delivery</span><span>To be confirmed</span></div><div class="summary-row total"><span>Subtotal</span><span>${money(subtotal())}</span></div><a class="btn" href="checkout.html">Checkout · ${money(subtotal())}</a><p style="font-size:.875rem;margin-top:20px">An order request reserves available stock. Delivery charges are confirmed by the store. Choose your payment method at checkout.</p></aside>`;
 }
+function copyIconButton(label, value) {
+  return `<button type="button" class="copy-icon-button" data-copy-label="${esc(label)}" data-copy-value="${esc(value)}" aria-label="Copy ${esc(label)}" title="Copy ${esc(label)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg></button>`;
+}
 function bankTransferDialog(order, trackingHref) {
   const expires = Date.parse(order.created_at) + 30 * 60 * 1000;
   return `<dialog class="transfer-dialog" id="transfer-dialog" aria-labelledby="transfer-heading" data-expires="${expires}" data-order="${esc(order.id)}" data-token="${esc(order.token)}">
     <div class="transfer-dialog-head"><div><div class="invoice-kicker">Order ${esc(order.id)}</div><h2 id="transfer-heading">Pay by bank transfer</h2></div><button type="button" class="transfer-close" data-close-transfer aria-label="Close transfer details">×</button></div>
     <p class="transfer-amount-label">Exact amount to transfer</p><strong class="transfer-amount">${money(order.subtotal + Number(order.delivery || 0))}</strong>
-    <dl class="transfer-account"><div><dt>Bank</dt><dd>GTBank</dd></div><div><dt>Account name</dt><dd>Three Pees Foods <button type="button" data-copy-label="Account name" data-copy-value="Three Pees Foods">Copy name</button></dd></div><div><dt>Account number</dt><dd><strong>0614077088</strong><button type="button" data-copy-label="Account number" data-copy-value="0614077088">Copy number</button></dd></div><div><dt>Exact amount</dt><dd>${money(order.subtotal + Number(order.delivery || 0))} <button type="button" data-copy-label="Exact amount" data-copy-value="${esc(money(order.subtotal + Number(order.delivery || 0)))}">Copy amount</button></dd></div><div><dt>Transfer reference</dt><dd>${esc(order.id)} <button type="button" data-copy-label="Transfer reference" data-copy-value="${esc(order.id)}">Copy reference</button></dd></div></dl>
+    <dl class="transfer-account"><div><dt>Bank</dt><dd>GTBank</dd></div><div><dt>Account name</dt><dd>Three Pees Foods ${copyIconButton("account name", "Three Pees Foods")}</dd></div><div><dt>Account number</dt><dd><strong>0614077088</strong> ${copyIconButton("account number", "0614077088")}</dd></div><div><dt>Exact amount</dt><dd>${money(order.subtotal + Number(order.delivery || 0))} ${copyIconButton("amount", String(order.subtotal + Number(order.delivery || 0)))}</dd></div><div><dt>Transfer reference</dt><dd>${esc(order.id)} ${copyIconButton("reference", order.id)}</dd></div></dl>
     <p class="transfer-deadline">Send your transfer within <strong data-transfer-countdown>30:00</strong>. The reporting window closes after 30 minutes.</p>
     <p class="transfer-report-note">After transferring, tap “I’ve paid”. We’ll check the bank credit and email you when payment is confirmed.</p>
     <div class="transfer-dialog-actions"><button type="button" class="btn" data-report-transfer>I've paid</button><a class="btn outline" href="${esc(trackingHref)}">Track order</a></div><p class="transfer-dialog-status" role="status" aria-live="polite"></p>
@@ -1236,10 +1244,11 @@ function checkout() {
               <label data-delivery-field>Delivery area in Lagos<input name="area" required maxlength="80" placeholder="e.g. Ikeja"></label>
               <label class="full">Email address<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
             </div>
+            <fieldset class="full customer-kind checkout-customer-kind"><legend>Ordering for</legend><label><input type="radio" name="customer_type" value="personal" checked> Individual</label><label><input type="radio" name="customer_type" value="business"> Business</label></fieldset>
+            <p class="invoice-delivery-preview" data-customer-delivery-note>Delivery is paid directly to your dispatch rider and is excluded from goods prices.</p>
             <details class="checkout-more-details">
               <summary>More order details</summary>
               <div class="form-grid">
-                <fieldset class="full customer-kind"><legend>Ordering as</legend><label><input type="radio" name="customer_type" value="personal" checked> Personal order</label><label><input type="radio" name="customer_type" value="business"> Business order</label></fieldset>
                 <fieldset class="full fulfillment-choice"><legend>Order fulfilment</legend><label><input type="radio" name="fulfillment_mode" value="delivery" checked> Delivery</label><label><input type="radio" name="fulfillment_mode" value="pickup"> Store pickup</label></fieldset>
                 <label>Supply frequency<select name="supply_frequency"><option>One-time order</option><option>Weekly</option><option>Twice a week</option><option>Monthly</option><option>Ongoing supply</option></select></label>
                 <label data-delivery-field>Nearest landmark<input name="landmark" maxlength="160" autocomplete="address-line2" placeholder="A nearby landmark (optional)"></label>
@@ -1408,7 +1417,7 @@ function contact() {
           <label class="full">Your message<textarea name="message" required maxlength="2000"></textarea></label>
         </div>
         <p class="form-note"></p>
-        <button class="btn" type="submit">Continue in WhatsApp</button>
+        <button class="btn" type="submit">Send enquiry</button>
         <div id="contact-status" role="status"></div>
       </form>
     </section>`
@@ -1477,7 +1486,7 @@ const policies = {
   delivery: [
     "Delivery & returns",
     "Before a real order is placed.",
-    "The store confirms delivery coverage and charges separately. Paystack handles online payments when available. We check bank transfers manually. An unpaid order request reserves available stock while the store confirms payment and delivery.",
+    "Delivery is within Lagos. The customer coordinates delivery with the dispatch rider and pays the rider directly. Delivery fees are excluded from goods prices. Business orders above ₦200,000 qualify for free delivery. Paystack handles online payments when available. We check bank transfers manually. An unpaid order request reserves available stock while the store confirms payment and delivery.",
     "Perishable and frozen products",
     "Storage instructions, cold-chain requirements, use-by dates and handling guidance must be confirmed by the business before purchase.",
     "Returns & support",
@@ -1495,7 +1504,7 @@ const policies = {
   terms: [
     "Terms of use",
     "Order requests.",
-    "Published products are managed by the store. Placing an order creates an order record and reserves available stock. Pay by bank transfer to Three Pees Foods at GTBank or online via Paystack when available. We confirm bank transfers manually and arrange delivery separately. This website does not collect or store card details.",
+    "Published products are managed by the store. Placing an order creates an order record and reserves available stock. Pay by bank transfer to Three Pees Foods at GTBank or online via Paystack when available. We confirm bank transfers manually. Delivery fees are excluded from goods prices and are set by the dispatch rider and paid directly by the customer. Business orders with a goods subtotal above ₦200,000 qualify for free delivery. This website does not collect or store card details.",
     "Product information",
     "Read the actual product packaging and obtain verified ingredient and allergen information before consuming any product. Illustrative photographs may differ from final packaging.",
     "Order enquiries",
@@ -1779,17 +1788,25 @@ document.querySelectorAll("[data-page-hero-video]").forEach((video) => {
   } else syncMotion(video.getBoundingClientRect().top < innerHeight && video.getBoundingClientRect().bottom > 0);
   document.addEventListener("visibilitychange", () => syncMotion(video.getBoundingClientRect().top < innerHeight && video.getBoundingClientRect().bottom > 0));
 });
-if (page === "contact")
-  bindWhatsAppForm("#contact-form", "#contact-status", (form) => {
-    const fields = new FormData(form);
-    return [
-      "Hello 3Pees, I have an enquiry.",
-      `Name: ${fields.get("name")}`,
-      `Email: ${fields.get("email")}`,
-      `Topic: ${fields.get("topic")}`,
-      `Message: ${fields.get("message")}`,
-    ].join("\n");
+if (page === "contact") {
+  $("#contact-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget, button = form.querySelector('[type="submit"]'), status = $("#contact-status");
+    button.disabled = true;
+    status.textContent = "Sending your enquiry…";
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-3pees-Request": "1" },
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || "Your enquiry could not be sent.");
+      status.textContent = "Your enquiry has been sent. Thank you.";
+      form.reset();
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
   });
+}
 if (["#products", "#featured-products", "#where-to-buy", "#find-in-stores", "#business", "#frozen-range", "#recipes", "#about"].includes(location.hash)) {
   document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
 }
@@ -1920,17 +1937,23 @@ function refreshCheckoutSummary() {
   if (!form) return;
   const formData = new FormData(form);
   const mode = formData.get("fulfillment_mode") || "delivery";
+  const business = formData.get("customer_type") === "business";
+  const eligible = business && subtotal() > 200000;
+  const note = $("[data-customer-delivery-note]");
+  if (note) note.textContent = business
+    ? "Business orders above ₦200,000 qualify for free delivery. For other orders, delivery is paid directly to your dispatch rider and is excluded from goods prices."
+    : "Delivery is paid directly to your dispatch rider and is excluded from goods prices.";
   const pickupInstructions = globalThis.STORE_SETTINGS?.pickupInstructions;
   const estimate = mode === "pickup"
     ? pickupInstructions || "Collect your order from the store."
-    : "The delivery rider sets the fee, which you pay directly to the rider.";
+     : eligible ? "Your business order qualifies for free delivery." : "The delivery rider sets the fee, which you pay directly to the rider.";
   document.querySelectorAll("[data-delivery-field]").forEach((field) => {
     field.hidden = mode === "pickup";
     const input = field.querySelector("input,select");
     if (input) input.required = mode === "delivery" && input.name !== "landmark";
   });
   const amount = $("[data-invoice-delivery-fee]"), summary = $("[data-invoice-delivery]"), total = $("[data-invoice-total]");
-  if (amount) amount.textContent = mode === "pickup" ? "Store pickup" : "Paid separately";
+  if (amount) amount.textContent = mode === "pickup" ? "Store pickup" : eligible ? "Free delivery" : "Paid separately";
   if (summary) summary.textContent = estimate;
   if (total) total.textContent = money(subtotal());
 }
@@ -1958,7 +1981,7 @@ function checkoutWhatsAppMessage(form) {
     "Items",
     ...lines,
     `Products total: ${money(subtotal())}`,
-    `Delivery: ${mode === "pickup" ? "Pickup" : "Fee paid directly to rider"}`,
+    `Delivery: ${mode === "pickup" ? "Pickup" : business && subtotal() > 200000 ? "Free business delivery" : "Fee paid directly to rider"}`,
     `Products total due: ${money(total)}`,
   ].join("\n");
 }
@@ -2069,7 +2092,7 @@ document.addEventListener("submit", async (e) => {
     } catch {}
     form.innerHTML = `<div class="order-confirmation invoice-receipt">
       <div class="invoice-kicker">Order received</div><h3>Thank you. We have your order.</h3>
-      <p>Invoice reference <b>${esc(result.id)}</b></p><div class="receipt-lines"><div><span>Products subtotal</span><b>${money(result.subtotal)}</b></div><div><span>Delivery</span><b>${result.fulfillment_mode === "pickup" ? "Pickup" : result.delivery ? money(result.delivery) : "Paid separately to rider"}</b></div><div class="receipt-grand-total"><span>Amount due</span><b>${money(total)}</b></div></div>${nextStep}
+      <p>Invoice reference <b>${esc(result.id)}</b></p><div class="receipt-lines"><div><span>Products subtotal</span><b>${money(result.subtotal)}</b></div><div><span>Delivery</span><b>${result.fulfillment_mode === "pickup" ? "Pickup" : data.customer_type === "business" && result.subtotal > 200000 ? "Free delivery" : result.delivery ? money(result.delivery) : "Paid separately to rider"}</b></div><div class="receipt-grand-total"><span>Amount due</span><b>${money(total)}</b></div></div>${nextStep}
       <a class="btn outline" href="${esc(href)}">Track your order</a>
       <p class="form-note">Keep your private tracking link for payment and order updates.</p></div>`;
     document.querySelectorAll("#confirm-pay-button, [data-whatsapp-checkout], #checkout-whatsapp-status, .invoice-edit-basket")

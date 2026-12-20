@@ -1210,3 +1210,7 @@
   .admin-login-card { border-radius: 15px; padding: 26px 22px; }
   .admin-login-brand { margin-bottom: 28px; }
 }
+
+.announcement-fields { border: 1px solid #ddd; border-radius: 10px; padding: 14px; margin: 12px 0; gap: 10px; }
+.announcement-fields > button { justify-self: start; }
+.receipt-order-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

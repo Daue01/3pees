@@ -6710,3 +6710,27 @@ section[id], form[id] { scroll-margin-top: 6rem; }
   .checkout-layout .invoice-summary { position: static; grid-row: 2; }
   .checkout-layout :is(.invoice-form, .invoice-summary) { padding: 16px; }
 }
+
+.copy-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid #ded8d5;
+  border-radius: 8px;
+  color: #222;
+  background: #fff;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.copy-icon-button:hover { color: var(--brand-red, #c91e1e); border-color: currentColor; }
+.copy-icon-button:focus-visible { outline: 2px solid #c91e1e; outline-offset: 2px; }
+.transfer-account dd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.checkout-customer-kind { margin: 14px 0 6px; }
+.checkout-layout [data-customer-delivery-note] { margin: 6px 0; }
+.tracking-id { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.copy-status { font-size: .85rem; }
+.track-shell > h1 { margin: 20px 0 4px; font-size: clamp(1.7rem, 4vw, 2.3rem); }
+.track-shell > p { margin: 0 0 16px; }

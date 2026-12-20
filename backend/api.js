@@ -230,9 +230,10 @@ function settingArray(value) {
   return [];
 }
 async function storefrontSettings(db) {
-  const row = await db.prepare("SELECT announcements_enabled,delivery_areas,opening_hours,pickup_instructions FROM threepees.site_settings WHERE id='main'").first();
+  const row = await db.prepare("SELECT announcements_enabled,announcements,delivery_areas,opening_hours,pickup_instructions FROM threepees.site_settings WHERE id='main'").first();
   return {
     announcementsEnabled: row?.announcements_enabled === true,
+    announcements: settingArray(row?.announcements),
     deliveryAreas: settingArray(row?.delivery_areas),
     openingHours: settingArray(row?.opening_hours),
     pickupInstructions: row?.pickup_instructions || "",
@@ -420,6 +421,19 @@ async function route(req, env, assets) {
   }
   const db = env.DB;
   if (!db) fail(503, "Store database is not connected yet.");
+  if (path === "/api/contact" && method === "POST") {
+    const b = await body(req);
+    const name = str(b.name, 100), email = str(b.email, 254).toLowerCase();
+    const topic = str(b.topic, 100), message = str(b.message, 2000);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, "Enter a valid email address.");
+    const sent = await sendStoreEmail(env, {
+      to: env.ORDER_NOTIFICATION_EMAIL || "hellopees38@gmail.com",
+      subject: "3Pees enquiry: " + topic,
+      text: `Name: ${name}\nEmail: ${email}\nTopic: ${topic}\n\n${message}`,
+    });
+    if (!sent) fail(503, "Email is currently unavailable. Please contact us on WhatsApp.");
+    return json({ ok: true });
+  }
   if (path === "/api/storefront-settings" && method === "GET") {
     return json(await storefrontSettings(db));
   }
@@ -431,6 +445,15 @@ async function route(req, env, assets) {
     const current = await storefrontSettings(db);
     const announcementsEnabled = b.announcementsEnabled === undefined ? current.announcementsEnabled : b.announcementsEnabled;
     if (typeof announcementsEnabled !== "boolean") fail(400, "Choose whether to show announcements.");
+    let announcements = current.announcements;
+    if (b.announcements !== undefined) {
+      if (!Array.isArray(b.announcements) || b.announcements.length > 10) fail(400, "Add up to 10 announcements.");
+      announcements = b.announcements.map((entry) => {
+        const label = str(entry.label, 60), copy = str(entry.copy, 200), action = str(entry.action, 40), href = str(entry.href, 500);
+        if (!/^(https:\/\/|(?:[a-z0-9-]+\.html|#))/i.test(href)) fail(400, "Use an HTTPS link or a local page for each announcement.");
+        return { label, copy, action, href };
+      });
+    }
     let deliveryAreas = current.deliveryAreas, openingHours = current.openingHours;
     const pickupInstructions = b.pickupInstructions === undefined ? current.pickupInstructions : str(b.pickupInstructions, 500, false);
     if (b.deliveryAreas !== undefined) {
@@ -457,10 +480,10 @@ async function route(req, env, assets) {
       });
     }
     const t = now();
-    await db.prepare("INSERT INTO threepees.site_settings(id,announcements_enabled,delivery_areas,opening_hours,pickup_instructions,updated_at) VALUES('main',$1,$2::jsonb,$3::jsonb,$4,$5) ON CONFLICT(id) DO UPDATE SET announcements_enabled=excluded.announcements_enabled,delivery_areas=excluded.delivery_areas,opening_hours=excluded.opening_hours,pickup_instructions=excluded.pickup_instructions,updated_at=excluded.updated_at")
-      .bind(announcementsEnabled, JSON.stringify(deliveryAreas), JSON.stringify(openingHours), pickupInstructions, t).run();
+    await db.prepare("INSERT INTO threepees.site_settings(id,announcements_enabled,delivery_areas,opening_hours,pickup_instructions,updated_at,announcements) VALUES('main',$1,$2::jsonb,$3::jsonb,$4,$5,$6::jsonb) ON CONFLICT(id) DO UPDATE SET announcements_enabled=excluded.announcements_enabled,delivery_areas=excluded.delivery_areas,opening_hours=excluded.opening_hours,pickup_instructions=excluded.pickup_instructions,updated_at=excluded.updated_at,announcements=excluded.announcements")
+      .bind(announcementsEnabled, JSON.stringify(deliveryAreas), JSON.stringify(openingHours), pickupInstructions, t, JSON.stringify(announcements)).run();
     await audit(db, user(env), "update_store_settings", "delivery-areas-and-hours");
-    return json({ announcementsEnabled, deliveryAreas, openingHours, pickupInstructions, updated_at: t });
+    return json({ announcementsEnabled, announcements, deliveryAreas, openingHours, pickupInstructions, updated_at: t });
   }
   if (path === "/api/recipes" && method === "GET") {
     const { results } = await db.prepare(
@@ -1230,8 +1253,17 @@ async function route(req, env, assets) {
     if (!order) fail(404, "Order not found.");
     if (order.payment_status !== "paid" || order.status === "new" || order.status === "cancelled")
       fail(409, "Confirm the order and its full payment before generating a receipt.");
+    const options = await body(req);
+    const deliverReceipt = async (receipt) => options.sendEmail === true ? await sendStoreEmail(env, {
+      to: receipt.email,
+      subject: `Receipt ${receipt.number} for order ${receipt.order_id}`,
+      text: `Hello ${receipt.customer_name},\n\nPayment receipt ${receipt.number}\nOrder: ${receipt.order_id}\nIssued: ${receipt.issued_at}\n\n${receipt.items.map(item => `${item.name} · ${item.size} × ${item.quantity} — ₦${(item.price * item.quantity).toLocaleString("en-NG")}`).join("\n")}\n\nProducts: ₦${receipt.subtotal.toLocaleString("en-NG")}\nDelivery charged by store: ₦${receipt.delivery.toLocaleString("en-NG")}\nTotal paid: ₦${receipt.total.toLocaleString("en-NG")}\nPayment reference: ${receipt.payment_reference}\n\nThank you for choosing Three Pees Foods.`,
+    }) : null;
     const existing = await db.prepare("SELECT snapshot FROM threepees.order_receipts WHERE order_id=$1").bind(id).first();
-    if (existing) return json({ receipt: JSON.parse(existing.snapshot) });
+    if (existing) {
+      const receipt = JSON.parse(existing.snapshot);
+      return json({ receipt, emailSent: await deliverReceipt(receipt) });
+    }
     const items = await db.prepare("SELECT name,size,quantity,price FROM threepees.order_items WHERE order_id=$1 ORDER BY id").bind(id).all();
     const issuedAt = now();
     const receipt = {
@@ -1256,7 +1288,8 @@ async function route(req, env, assets) {
         .bind("receipt:" + id, user(env), "generate_receipt", id, issuedAt),
     ]);
     const saved = await db.prepare("SELECT snapshot FROM threepees.order_receipts WHERE order_id=$1").bind(id).first();
-    return json({ receipt: JSON.parse(saved.snapshot) });
+    const issued = JSON.parse(saved.snapshot);
+    return json({ receipt: issued, emailSent: await deliverReceipt(issued) });
   }
   if (/^\/api\/admin\/orders\/[^/]+$/.test(path)) {
     const id = path.split("/").pop(),

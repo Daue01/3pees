@@ -256,6 +256,7 @@ async function load() {
   state.recipes = r.recipes;
   state.staff = s.staff;
   state.announcementsEnabled = announcements.announcementsEnabled === true;
+  state.announcements = Array.isArray(announcements.announcements) ? announcements.announcements : [];
   state.deliveryAreas = Array.isArray(announcements.deliveryAreas) ? announcements.deliveryAreas : [];
   state.openingHours = Array.isArray(announcements.openingHours) ? announcements.openingHours : [];
   state.pickupInstructions = announcements.pickupInstructions || "";
@@ -298,6 +299,52 @@ function ordersTable(orders) {
     ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Fulfilment</th><th>Manage</th></tr></thead><tbody>${orderRows(orders)}</tbody></table></div>`
     : '<div class="admin-empty"><h3>No orders here yet.</h3><p>Submitted customer orders will appear here. You can also create an order through checkout.</p><a class="btn outline" href="/shop.html" target="_blank" rel="noopener">Open the shop</a></div>';
 }
+const defaultAnnouncements = [
+  { label: "Glovo", copy: "Your pantry favourites, without the grocery run.", action: "Shop on Glovo", href: "https://glovoapp.com/ng/en/lagos/" },
+  { label: "Mall Availability", copy: "On your next grocery run, look out for 3Pees.", action: "Find a Store", href: "index.html#find-in-stores" },
+  { label: "B2B Orders", copy: "You run the kitchen. We’ll handle the pastries.", action: "Explore business supply", href: "business.html" },
+];
+function announcementFields(entry = {}) {
+  return `<div class="announcement-fields form-grid">
+    <label>Label<input name="label" required maxlength="60" value="${esc(entry.label || "")}"></label>
+    <label>Button text<input name="action" required maxlength="40" value="${esc(entry.action || "")}"></label>
+    <label class="full">Announcement<textarea name="copy" required maxlength="200">${esc(entry.copy || "")}</textarea></label>
+    <label class="full">Link<input name="href" required maxlength="500" placeholder="https://… or shop.html" value="${esc(entry.href || "")}"></label>
+    <button type="button" class="btn outline" data-remove-announcement>Remove slide</button>
+  </div>`;
+}
+function announcementEditor() {
+  const entries = state.announcements?.length ? state.announcements : defaultAnnouncements;
+  return `<section class="admin-panel"><h2>Edit announcements</h2><p>Save your slides, then turn the announcement bar on when ready.</p>
+    <form id="announcement-form"><div data-announcement-list>${entries.map(announcementFields).join("")}</div>
+    <div class="dialog-actions"><button type="button" class="btn outline" data-add-announcement>Add slide</button><button type="submit" class="btn green">Save announcements</button></div>
+    <p id="announcement-status" role="status"></p></form></section>`;
+}
+document.addEventListener("click", (event) => {
+  if (event.target.closest("[data-add-announcement]")) {
+    const list = $("#announcement-form [data-announcement-list]");
+    if (list.children.length < 10) list.insertAdjacentHTML("beforeend", announcementFields());
+    else $("#announcement-status").textContent = "You can add up to 10 slides.";
+  }
+  const remove = event.target.closest("[data-remove-announcement]");
+  if (remove) remove.closest(".announcement-fields").remove();
+});
+document.addEventListener("submit", async (event) => {
+  const form = event.target.closest("#announcement-form");
+  if (!form) return;
+  event.preventDefault();
+  const button = form.querySelector('[type="submit"]'), status = $("#announcement-status");
+  const announcements = [...form.querySelectorAll(".announcement-fields")].map(row =>
+    Object.fromEntries([...row.querySelectorAll("[name]")].map(input => [input.name, input.value.trim()])));
+  if (!announcements.length) { status.textContent = "Keep at least one slide."; return; }
+  button.disabled = true;
+  try {
+    const result = await api("/api/admin/site-settings", { method: "PATCH", data: { announcements } });
+    state.announcements = result.announcements;
+    status.textContent = "Announcements saved.";
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+});
 function overview() {
   title(
     "Welcome to your workspace.",
@@ -314,7 +361,7 @@ function overview() {
       .reduce((a, o) => a + o.subtotal + o.delivery, 0);
   return (
     setup() +
-    `<section class="admin-panel announcement-settings"><div><div class="eyebrow">Storefront visibility</div><h2>Announcement bar</h2><p>The three announcement slides are currently <b>${state.announcementsEnabled ? "visible" : "hidden"}</b> on the storefront.</p></div><button type="button" class="btn ${state.announcementsEnabled ? "outline" : "green"}" data-action="toggle-announcements" aria-pressed="${state.announcementsEnabled}">${state.announcementsEnabled ? "Turn announcements off" : "Turn announcements on"}</button></section>${deliverySettingsPanel()}<div class="stats-grid"><div class="stat-card"><span>Published products</span><b>${published}</b><small>${state.products.filter((p) => p.status === "draft").length} products in draft</small></div><div class="stat-card"><span>Active orders</span><b>${active}</b><small>${state.orders.filter((o) => o.status === "new").length} awaiting review</small></div><div class="stat-card"><span>Images in your library</span><b>${state.media.length}</b><small>${state.media.filter((m) => m.status === "draft").length} unpublished</small></div><div class="stat-card"><span>Recorded paid value</span><b style="font-size:29px">${money(paid)}</b><small>Latest ${state.orders.length} orders · manually recorded</small></div></div><section class="admin-panel"><div class="admin-panel-head"><div><h2>Your latest orders</h2><p>Keep every customer’s order moving.</p></div><button class="btn outline" data-view="orders">All orders</button></div>${ordersTable(state.orders.slice(0, 7))}</section><div class="admin-panel"><h2>A simple publishing workflow.</h2><p>Upload an image → publish the image → create or edit a product → check details and stock → publish the product.</p><p>Orders reserve stock when submitted. Cancelling an unpaid order before dispatch restores its reserved stock. Tracking updates are visible to anyone holding the private tracking link.</p></div>`
+    `<section class="admin-panel announcement-settings"><div><div class="eyebrow">Storefront visibility</div><h2>Announcement bar</h2><p>The announcement bar is currently <b>${state.announcementsEnabled ? "visible" : "hidden"}</b> on the storefront.</p></div><button type="button" class="btn ${state.announcementsEnabled ? "outline" : "green"}" data-action="toggle-announcements" aria-pressed="${state.announcementsEnabled}">${state.announcementsEnabled ? "Turn announcements off" : "Turn announcements on"}</button></section>${announcementEditor()}<div class="stats-grid"><div class="stat-card"><span>Published products</span><b>${published}</b><small>${state.products.filter((p) => p.status === "draft").length} products in draft</small></div><div class="stat-card"><span>Active orders</span><b>${active}</b><small>${state.orders.filter((o) => o.status === "new").length} awaiting review</small></div><div class="stat-card"><span>Images in your library</span><b>${state.media.length}</b><small>${state.media.filter((m) => m.status === "draft").length} unpublished</small></div><div class="stat-card"><span>Recorded paid value</span><b style="font-size:29px">${money(paid)}</b><small>Latest ${state.orders.length} orders · manually recorded</small></div></div><section class="admin-panel"><div class="admin-panel-head"><div><h2>Your latest orders</h2><p>Keep every customer’s order moving.</p></div><button class="btn outline" data-view="orders">All orders</button></div>${ordersTable(state.orders.slice(0, 7))}</section><div class="admin-panel"><h2>A simple publishing workflow.</h2><p>Upload an image → publish the image → create or edit a product → check details and stock → publish the product.</p><p>Orders reserve stock when submitted. Cancelling an unpaid order before dispatch restores its reserved stock. Tracking updates are visible to anyone holding the private tracking link.</p></div>`
   );
 }
 function productView() {
@@ -708,16 +755,17 @@ async function upload(files) {
     $("#admin-content").innerHTML = errorHTML(e);
   }
 }
-async function showReceipt(id) {
-  const { receipt: r } = await api("/api/admin/orders/" + encodeURIComponent(id) + "/receipt", {
-    method: "POST", data: {},
+async function showReceipt(id, sendEmail = false) {
+  const { receipt: r, emailSent } = await api("/api/admin/orders/" + encodeURIComponent(id) + "/receipt", {
+    method: "POST", data: { sendEmail },
   });
   dialog(`<article id="receipt-preview" class="receipt"><header class="receipt-header"><div><span class="eyebrow">Three Pees Foods</span><h2>Payment receipt</h2></div><strong class="receipt-paid">PAID</strong></header>
     <dl class="receipt-meta"><div><dt>Receipt number</dt><dd>${esc(r.number)}</dd></div><div><dt>Issued</dt><dd>${esc(date(r.issued_at))}</dd></div><div><dt>Order reference</dt><dd>${esc(r.order_id)}</dd></div><div><dt>Customer</dt><dd>${esc(r.customer_name)}<br>${esc(r.email)}</dd></div></dl>
     <table class="receipt-items"><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>${r.items.map(i => `<tr><td>${esc(i.name)}<br><small>${esc(i.size)}</small></td><td>${i.quantity}</td><td>${money(i.price)}</td><td>${money(i.price * i.quantity)}</td></tr>`).join("")}</tbody></table>
     <dl class="receipt-totals"><div><dt>Products</dt><dd>${money(r.subtotal)}</dd></div><div><dt>Delivery</dt><dd>${money(r.delivery)}</dd></div><div class="receipt-total"><dt>Total paid</dt><dd>${money(r.total)}</dd></div></dl>
     <p><strong>Payment method:</strong> ${esc(r.payment_method)}<br><strong>Payment reference:</strong> ${esc(r.payment_reference)}</p><p>Thank you for choosing Three Pees Foods.</p>
-    <div class="receipt-actions"><button class="btn green" type="button" data-print-receipt>Print / Save as PDF</button><button class="btn outline" type="button" data-order="${esc(id)}">Back to order</button></div></article>`);
+    <p role="status">${sendEmail ? emailSent ? "Receipt emailed to the customer." : "Receipt created, but email could not be sent. Check your email configuration and retry." : ""}</p>
+    <div class="receipt-actions"><button class="btn outline" type="button" data-email-receipt="${esc(id)}">Email receipt</button><button class="btn green" type="button" data-print-receipt>Print / Save as PDF</button><button class="btn outline" type="button" data-order="${esc(id)}">Back to order</button></div></article>`);
   document.body.classList.add("receipt-open");
 }
 async function editOrder(id) {
@@ -754,10 +802,24 @@ async function editOrder(id) {
       form.querySelector(".form-note").textContent =
         "Paystack confirms payment for products automatically. Arrange delivery charges separately.";
     }
+    if (o.payment_provider === "bank_transfer" && o.payment_status !== "paid" && o.status !== "cancelled") {
+      const confirm = document.createElement("button");
+      confirm.type = "button";
+      confirm.className = "btn outline";
+      confirm.textContent = "Confirm bank payment";
+      confirm.addEventListener("click", () => {
+        const form = $("#order-form");
+        form.elements.payment_status.value = "paid";
+        if (form.elements.status.value === "new") form.elements.status.value = "confirmed";
+        form.elements.payment_reference.focus();
+        toast("Enter the verified bank reference and amount, then save the order update.");
+      });
+      $("#order-form").before(confirm);
+    }
     const receiptActions = document.createElement("div");
     receiptActions.className = "receipt-order-actions";
     const canReceipt = o.payment_status === "paid" && !["new", "cancelled"].includes(o.status);
-    receiptActions.innerHTML = `<button class="btn outline" type="button" data-generate-receipt="${esc(id)}"${canReceipt ? "" : " disabled"}>Generate / View receipt</button><p class="form-note">Save the confirmed order and full payment first. Set delivery charges before marking paid, and verify the total received in your bank account. Receipts are generated only when you click this button.</p>`;
+    receiptActions.innerHTML = `<label><input type="checkbox" data-send-receipt checked> Email receipt when generated</label><button class="btn outline" type="button" data-generate-receipt="${esc(id)}"${canReceipt ? "" : " disabled"}>Generate / View receipt</button><p class="form-note">Save the confirmed order and full payment first. Verify the amount received in your bank account before marking the order paid. Choose whether to email the receipt when you generate it.</p>`;
     if (o.payment_provider === "paystack") receiptActions.querySelector("p").textContent = "Confirm the order and wait for Paystack to verify payment before issuing a receipt.";
     $("#order-form").before(receiptActions);
     $("#order-form").addEventListener("submit", (e) => {
@@ -822,8 +884,15 @@ document.addEventListener("click", async (e) => {
   const receiptButton = e.target.closest("[data-generate-receipt]");
   if (receiptButton) {
     receiptButton.disabled = true;
-    try { await showReceipt(receiptButton.dataset.generateReceipt); }
+    try { await showReceipt(receiptButton.dataset.generateReceipt, !!$("[data-send-receipt]")?.checked); }
     catch (error) { toast(error.message); receiptButton.disabled = false; }
+    return;
+  }
+  const emailReceipt = e.target.closest("[data-email-receipt]");
+  if (emailReceipt) {
+    emailReceipt.disabled = true;
+    try { await showReceipt(emailReceipt.dataset.emailReceipt, true); }
+    catch (error) { toast(error.message); emailReceipt.disabled = false; }
     return;
   }
   if (e.target.closest("[data-print-receipt]")) { window.print(); return; }
