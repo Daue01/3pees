@@ -137,6 +137,14 @@ const missingAreaOrder = await call("/api/orders", {
   extra: { "Idempotency-Key": crypto.randomUUID() },
 }, 400);
 assert.equal(missingAreaOrder.error, "Please enter your delivery area in Lagos.");
+const blankSelections = await call("/api/orders", {
+  method: "POST",
+  auth: "customer",
+  data: { ...orderData, customer_type: "  ", fulfillment_mode: "  ", area: "" },
+  extra: { "Idempotency-Key": crypto.randomUUID() },
+}, 400);
+assert.equal(blankSelections.error, "Please enter your delivery area in Lagos.");
+assert.equal(blankSelections.checkout_revision, 9);
 const key = crypto.randomUUID();
 const order = await call(
   "/api/orders",

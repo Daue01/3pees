@@ -390,7 +390,7 @@ export async function api(req, env, assets) {
   } catch (e) {
     if (e instanceof Problem) {
       const checkout = req.method === "POST" && new URL(req.url).pathname === "/api/orders";
-      return json({ error: e.message, ...(checkout ? { checkout_revision: 8 } : {}) }, e.status);
+      return json({ error: e.message, ...(checkout ? { checkout_revision: 9 } : {}) }, e.status);
     }
     console.error("Store API failure", e?.message);
     return json(
@@ -992,9 +992,9 @@ async function route(req, env, assets) {
     const provider = b.payment_provider || (paymentsEnabled(env) ? "paystack" : "bank_transfer");
     if (!["paystack", "bank_transfer"].includes(provider)) fail(400, "Choose a payment method.");
     if (provider === "paystack" && !paymentsEnabled(env)) fail(503, "Online payment is unavailable.");
-    const customerType = str(b.customer_type || "personal", 20);
+    const customerType = typeof b.customer_type === "string" ? b.customer_type.trim() || "personal" : b.customer_type == null ? "personal" : "";
     if (!["personal", "business"].includes(customerType)) fail(400, "Choose personal or business ordering.");
-    const fulfillmentMode = str(b.fulfillment_mode || "delivery", 20);
+    const fulfillmentMode = typeof b.fulfillment_mode === "string" ? b.fulfillment_mode.trim() || "delivery" : b.fulfillment_mode == null ? "delivery" : "";
     if (!["delivery", "pickup"].includes(fulfillmentMode)) fail(400, "Choose delivery or pickup.");
     const name = orderText(b.name, "name", 100),
       email = orderText(b.email, "email address", 254).toLowerCase(),
