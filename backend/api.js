@@ -388,7 +388,10 @@ export async function api(req, env, assets) {
   try {
     return await route(req, env, assets);
   } catch (e) {
-    if (e instanceof Problem) return json({ error: e.message }, e.status);
+    if (e instanceof Problem) {
+      const checkout = req.method === "POST" && new URL(req.url).pathname === "/api/orders";
+      return json({ error: e.message, ...(checkout ? { checkout_revision: 8 } : {}) }, e.status);
+    }
     console.error("Store API failure", e?.message);
     return json(
       { error: "The operation could not be completed. Refresh and try again." },
@@ -1015,6 +1018,8 @@ async function route(req, env, assets) {
       items = [];
     let subtotal = 0;
     for (const i of b.items) {
+      if (!i || typeof i.id !== "string" || !i.id.trim())
+        fail(400, "A basket item is missing its product reference. Remove it and add the product again.");
       const id = str(i.id, 80),
         quantity = integer(i.quantity, 1, 20);
       if (seen.has(id)) fail(400, "Duplicate product in basket.");

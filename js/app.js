@@ -2131,10 +2131,12 @@ document.addEventListener("submit", async (e) => {
       body: JSON.stringify(data),
     });
     const result = await res.json();
-    if (!res.ok)
-      throw Error(
-        result.error || "We could not submit your order. Please try again.",
-      );
+    if (!res.ok) {
+      const message = result.error || "We could not submit your order. Please try again.";
+      throw Error(message === "Please fill in the required fields." && !result.checkout_revision
+        ? "Checkout is using an older server version. Please try again after the store updates checkout."
+        : message);
+    }
     if (result.duplicate && !result.token)
       throw Error("This order was already placed, but this browser no longer has its private tracking link. Contact the store with your order number " + result.id + ". Your basket has been kept.");
     const whatsappLink = whatsappOrder ? `https://wa.me/${whatsappTarget}?text=${encodeURIComponent(whatsappMessage + "\nOrder reference: " + result.id)}` : "";
