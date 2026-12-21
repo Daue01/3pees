@@ -79,6 +79,11 @@ function str(v, max = 200, required = true) {
   if (required && !v) fail(400, "Please fill in the required fields.");
   return v;
 }
+function orderText(v, label, max) {
+  if (typeof v !== "string") fail(400, `Please check your ${label}.`);
+  if (!v.trim()) fail(400, `Please enter your ${label}.`);
+  return str(v, max);
+}
 function num(v, min, max) {
   if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max)
     fail(400, "Please check the numeric fields.");
@@ -988,11 +993,11 @@ async function route(req, env, assets) {
     if (!["personal", "business"].includes(customerType)) fail(400, "Choose personal or business ordering.");
     const fulfillmentMode = str(b.fulfillment_mode || "delivery", 20);
     if (!["delivery", "pickup"].includes(fulfillmentMode)) fail(400, "Choose delivery or pickup.");
-    const name = str(b.name, 100),
-      email = str(b.email, 254).toLowerCase(),
-      phone = str(b.phone, 20),
-      address = fulfillmentMode === "pickup" ? "Store pickup" : str(b.address, 250),
-      area = fulfillmentMode === "pickup" ? "Pickup" : str(b.area, 80),
+    const name = orderText(b.name, "name", 100),
+      email = orderText(b.email, "email address", 254).toLowerCase(),
+      phone = orderText(b.phone, "phone number", 20),
+      address = fulfillmentMode === "pickup" ? "Store pickup" : orderText(b.address, "delivery address", 250),
+      area = fulfillmentMode === "pickup" ? "Pickup" : orderText(b.area, "delivery area in Lagos", 80),
       landmark = fulfillmentMode === "pickup" ? "" : str(b.landmark || "", 160),
       notes = str(b.notes || "", 500, false);
     const trackingToken = typeof b.tracking_token === "string" && /^[a-f0-9]{64}$/.test(b.tracking_token)

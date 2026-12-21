@@ -2034,6 +2034,12 @@ document.addEventListener("input", (event) => {
   if (status) status.textContent = "";
 });
 function validateCheckoutForm(form) {
+  for (const [name, label] of [["name", "name"], ["address", "delivery address"], ["area", "delivery area in Lagos"]]) {
+    const field = form.elements[name];
+    if (!field) continue;
+    field.setCustomValidity("");
+    if (field.required && !field.value.trim()) field.setCustomValidity(`Please enter your ${label}.`);
+  }
   const phone = form.elements.phone;
   phone.setCustomValidity("");
   if (phone.value.trim() && !isNigerianPhone(phone.value))

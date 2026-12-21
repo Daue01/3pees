@@ -130,6 +130,13 @@ const orderData = {
   tracking_token: [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, "0")).join(""),
   items: [{ id: p.id, quantity: 2, price: 3600 }],
 };
+const missingAreaOrder = await call("/api/orders", {
+  method: "POST",
+  auth: "customer",
+  data: { ...orderData, area: "" },
+  extra: { "Idempotency-Key": crypto.randomUUID() },
+}, 400);
+assert.equal(missingAreaOrder.error, "Please enter your delivery area in Lagos.");
 const key = crypto.randomUUID();
 const order = await call(
   "/api/orders",
