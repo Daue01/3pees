@@ -2116,6 +2116,7 @@ document.addEventListener("submit", async (e) => {
       trackingToken = [...crypto.getRandomValues(new Uint8Array(32))]
         .map((value) => value.toString(16).padStart(2, "0")).join("");
     }
+    data.request_id = key;
     data.tracking_token = trackingToken;
     data.items = products
       .filter((p) => cart[p.id])

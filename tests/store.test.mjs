@@ -154,8 +154,7 @@ assert.equal((await call("/api/products")).products[0].stock, 1);
 const duplicate = await call("/api/orders", {
   method: "POST",
   auth: "customer",
-  data: orderData,
-  extra: { "Idempotency-Key": key },
+  data: { ...orderData, request_id: key },
 });
 assert.equal(duplicate.id, order.id);
 assert.equal(duplicate.token, orderData.tracking_token);

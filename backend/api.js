@@ -956,7 +956,7 @@ async function route(req, env, assets) {
     const uid = user(env);
     await rate(db, "order:" + uid, 20);
     const b = await body(req),
-      key = str(req.headers.get("idempotency-key") || "", 100);
+      key = req.headers.get("idempotency-key") || b.request_id || "";
     if (!/^[a-f0-9-]{36}$/.test(key))
       fail(400, "Refresh checkout before trying again.");
     const requestKey = await hash(uid + ":" + key);
