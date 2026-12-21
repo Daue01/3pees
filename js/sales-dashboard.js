@@ -36,6 +36,7 @@ function salesNiceMax(value) {
 }
 function salesChart(report, mode, metric) {
   const selected = report.monthly.at(-1);
+  const compactLayout = typeof window !== "undefined" && window.matchMedia("(max-width: 600px)").matches;
   let buckets;
   if (mode === "monthly") buckets = report.monthly;
   else {
@@ -50,7 +51,8 @@ function salesChart(report, mode, metric) {
   const values = buckets.map(row => salesMetricValue(row, metric));
   const nice = salesNiceMax(Math.max(...values));
   const max = metric === "orders" ? Math.max(4, Math.ceil(nice / 4) * 4) : nice;
-  const left = 86, right = 748, top = 16, bottom = 218;
+  const width = compactLayout ? 360 : 760, height = compactLayout ? 214 : 252;
+  const left = compactLayout ? 58 : 86, right = width - 12, top = 16, bottom = compactLayout ? 180 : 218;
   const step = (right - left) / buckets.length;
   const barWidth = Math.min(34, step * .62);
   const compact = n => {
@@ -67,15 +69,15 @@ function salesChart(report, mode, metric) {
     const height = values[i] / max * (bottom - top);
     const label = mode === "monthly" ? salesMonthLabel(row.period) : salesMonthLabel(report.month, true) + " " + (i + 1);
     const value = salesFormat(values[i], metric);
-    const tick = mode === "monthly" ? salesMonthLabel(row.period, true) :
+    const tick = mode === "monthly" ? (compactLayout && i % 2 === 0 ? "" : salesMonthLabel(row.period, true)) :
       (i === 0 || (i + 1) % 5 === 0 || i === buckets.length - 1 ? String(i + 1) : "");
     return `<g class="sales-point" tabindex="0" role="img" data-sales-point data-label="${esc(label)}" data-value="${esc(value)}" aria-label="${esc(label + ": " + value)}">
       <rect x="${x - step / 2}" y="${top}" width="${step}" height="${bottom - top}" fill="transparent"/>
       <rect class="sales-bar" x="${x - barWidth / 2}" y="${bottom - height}" width="${barWidth}" height="${Math.max(height, 2)}" rx="4"/>
-      ${tick ? `<text x="${x}" y="241" text-anchor="middle" class="sales-axis">${esc(tick)}</text>` : ""}
+      ${tick ? `<text x="${x}" y="${bottom + 23}" text-anchor="middle" class="sales-axis">${esc(tick)}</text>` : ""}
     </g>`;
   }).join("");
-  return `<svg class="sales-chart" viewBox="0 0 760 252" role="group" aria-label="${esc(metric + " by " + mode)}">
+  return `<svg class="sales-chart" viewBox="0 0 ${width} ${height}" role="group" aria-label="${esc(metric + " by " + mode)}">
     ${grid}${bars}</svg><p class="sales-chart-readout" aria-live="polite">${esc(salesMonthLabel(report.month))} · ${esc(salesFormat(salesMetricValue(selected, metric), metric))} for the month</p>`;
 }
 function salesDashboard(report, month, mode, metric, loading, error) {

@@ -424,6 +424,9 @@ function showSalesPoint(event) {
 document.addEventListener("pointerover", showSalesPoint);
 document.addEventListener("focusin", showSalesPoint);
 document.addEventListener("click", showSalesPoint);
+matchMedia("(max-width: 600px)").addEventListener("change", () => {
+  if (state.view === "overview" && state.salesReport) render();
+});
 function productView() {
   title(
     "Your product catalogue.",

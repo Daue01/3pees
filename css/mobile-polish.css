@@ -1,0 +1,54 @@
+/* Small-screen adjustments shared by the storefront, checkout and admin. */
+@media (max-width: 700px) {
+  #main > .video-hero { min-height: min(680px, 78svh); }
+  #main > .video-hero .video-hero-shade {
+    background: linear-gradient(90deg, rgba(8, 13, 15, .78), rgba(8, 13, 15, .55)),
+      linear-gradient(0deg, rgba(8, 13, 15, .38), transparent 75%);
+  }
+  #main > .video-hero .video-hero-copy { padding: 48px max(5vw, 18px); }
+  #main > .video-hero h1 { max-width: 15ch; font-size: clamp(2.4rem, 9.5vw, 4rem); }
+  #main > .video-hero p { max-width: 40ch; }
+  #main > .video-hero .still-actions { gap: 10px; }
+  #main > .video-hero .still-actions .btn { min-height: 46px; }
+  .form-grid > *, .checkout-layout > *, .cart-layout > * { min-width: 0; }
+  :is(.form-card, .track-form, .admin-dialog, .transfer-dialog) :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
+    font-size: 16px;
+  }
+  .transfer-dialog, .admin-dialog {
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 20px);
+    overscroll-behavior: contain;
+  }
+  body:has(.checkout-layout) > :is(.cart-float, .wa-float),
+  body:has(.cart-page-heading) > :is(.cart-float, .wa-float) { display: none; }
+}
+@media (max-width: 760px) {
+  #main .home-b2b-actions { grid-template-columns: minmax(0, 1fr); }
+  #main .home-b2b-actions > a { width: 100%; min-height: 46px; }
+  .admin-body .admin-sidebar { padding: 12px 4% 10px; }
+  .admin-body .admin-sidebar .brand { width: 112px; height: 56px; margin: 0 0 12px; }
+  .admin-body .sidebar-bottom {
+    display: flex; align-items: center; gap: 12px; position: absolute; top: 22px; right: 4%; padding: 0;
+  }
+  .admin-body .sidebar-bottom a { display: block; font-size: 12px; }
+  .admin-body .sidebar-bottom a:nth-of-type(2) { display: none; }
+  .admin-body .admin-nav {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;
+    overflow: visible; padding: 0;
+  }
+  .admin-body .admin-nav button {
+    min-width: 0; min-height: 42px; padding: 8px 5px; border-radius: 7px;
+    font-size: 12px; white-space: normal; justify-content: center; gap: 4px;
+  }
+  .admin-body .admin-nav button.selected { box-shadow: inset 0 -2px #df392a; }
+  .admin-body .admin-main { padding-inline: 4%; }
+  .admin-body .admin-topbar { padding: 10px 4%; gap: 8px; }
+  .admin-body .admin-security { font-size: 11px; }
+}
+@media (max-width: 350px) {
+  .admin-body .admin-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-body .sidebar-bottom { gap: 7px; }
+}
+@media (max-width: 600px) {
+  #main .home-category-filters button svg { width: 20px; height: 20px; }
+}

@@ -80,5 +80,5 @@ button.sales-kpi { cursor: pointer; }
   .sales-kpis { gap: 8px; }
   .sales-kpi { padding: 12px; gap: 6px; }
   .sales-chart-panel, .sales-products-panel { padding: 13px; }
-  .sales-axis { font-size: 15px; }
+  .sales-axis { font-size: 11px; }
 }
