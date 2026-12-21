@@ -529,10 +529,36 @@ $(".menu").addEventListener("click", (e) => {
 const packDetails = (p) =>
   p.casePack ? `${p.casePack} pieces · ${esc(p.size)} each` : esc(p.size);
 const categoryName = (category) => categories[category] || "Frozen Pastry Supply";
-const familyKey = (p) => p.family || p.id;
+const productFamilyKeys = new Map();
+const familyKey = (p) => productFamilyKeys.get(p.id) || p.family || p.id;
 const productFamilies = new Map();
+function productNameForGrouping(p) {
+  const normalize = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  let name = normalize(p.name);
+  const size = normalize(p.size).replace(/(\d) (kg|g|ml|l)\b/g, "$1$2");
+  name = name.replace(/(\d) (kg|g|ml|l)\b/g, "$1$2");
+  if (size && name.endsWith(" " + size)) name = name.slice(0, -size.length).trim();
+  return name;
+}
 function indexProductFamilies() {
   productFamilies.clear();
+  productFamilyKeys.clear();
+  const names = new Map();
+  for (const p of products) {
+    const name = productNameForGrouping(p);
+    const key = String(p.category) + ":" + name;
+    if (!name) continue;
+    if (!names.has(key)) names.set(key, []);
+    names.get(key).push(p);
+  }
+  for (const group of names.values()) {
+    const sizes = new Set(group.map((p) => String(p.size || "").trim().toLowerCase()));
+    const explicit = new Set(group.map((p) => p.family).filter((family) => family && !group.some((p) => p.id === family)));
+    const key = explicit.size === 1 ? [...explicit][0] : group[0].family || group[0].id;
+    if (sizes.size > 1 && explicit.size <= 1) {
+      for (const p of group) productFamilyKeys.set(p.id, key);
+    }
+  }
   for (const p of products) {
     const key = familyKey(p);
     if (!productFamilies.has(key)) productFamilies.set(key, []);
@@ -2009,6 +2035,13 @@ document.addEventListener("input", (event) => {
 document.addEventListener("invalid", (event) => {
   const details = event.target.closest(".checkout-more-details");
   if (details) details.open = true;
+  if (event.target.form?.id === "checkout-form") {
+    const status = $("#checkout-status");
+    if (status) {
+      status.className = "form-error";
+      status.textContent = "Please complete the highlighted checkout field to continue.";
+    }
+  }
 }, true);
 let checkoutActionInProgress = false;
 function updateCheckoutActionButtons() {
