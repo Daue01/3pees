@@ -144,14 +144,14 @@ const blankSelections = await call("/api/orders", {
   extra: { "Idempotency-Key": crypto.randomUUID() },
 }, 400);
 assert.equal(blankSelections.error, "Please enter your delivery area in Lagos.");
-assert.equal(blankSelections.checkout_revision, 9);
+assert.equal(blankSelections.checkout_revision, 10);
 const key = crypto.randomUUID();
 const order = await call(
   "/api/orders",
   {
     method: "POST",
     auth: "customer",
-    data: orderData,
+    data: { ...orderData, landmark: "" },
     extra: { "Idempotency-Key": key },
   },
   201,

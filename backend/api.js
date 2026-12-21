@@ -390,7 +390,7 @@ export async function api(req, env, assets) {
   } catch (e) {
     if (e instanceof Problem) {
       const checkout = req.method === "POST" && new URL(req.url).pathname === "/api/orders";
-      return json({ error: e.message, ...(checkout ? { checkout_revision: 9 } : {}) }, e.status);
+      return json({ error: e.message, ...(checkout ? { checkout_revision: 10 } : {}) }, e.status);
     }
     console.error("Store API failure", e?.message);
     return json(
@@ -1001,7 +1001,7 @@ async function route(req, env, assets) {
       phone = orderText(b.phone, "phone number", 20),
       address = fulfillmentMode === "pickup" ? "Store pickup" : orderText(b.address, "delivery address", 250),
       area = fulfillmentMode === "pickup" ? "Pickup" : orderText(b.area, "delivery area in Lagos", 80),
-      landmark = fulfillmentMode === "pickup" ? "" : str(b.landmark || "", 160),
+      landmark = fulfillmentMode === "pickup" ? "" : str(b.landmark || "", 160, false),
       notes = str(b.notes || "", 500, false);
     const trackingToken = typeof b.tracking_token === "string" && /^[a-f0-9]{64}$/.test(b.tracking_token)
       ? b.tracking_token
