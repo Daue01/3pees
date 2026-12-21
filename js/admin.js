@@ -125,6 +125,8 @@ let state = {
     recipes: [],
     staff: [],
     announcementsEnabled: false,
+    emailNotifications: null,
+    overview: null,
     deliveryAreas: [],
     openingHours: [],
     pickupInstructions: "",
@@ -242,13 +244,14 @@ async function load() {
   document.body.classList.remove("admin-loading", "admin-login-mode");
   $(".admin-nav").hidden = false;
   state.owner = !!b.owner;
-  const [p, m, o, r, s, announcements] = await Promise.all([
+  const [p, m, o, r, s, announcements, overview] = await Promise.all([
     api("/api/admin/products"),
     api("/api/admin/media"),
     api("/api/admin/orders"),
     api("/api/admin/recipes"),
     state.owner ? api("/api/admin/staff") : Promise.resolve({ staff: [] }),
     api("/api/admin/site-settings").catch(() => ({ announcementsEnabled: false })),
+    api("/api/admin/overview").catch(() => null),
   ]);
   state.products = p.products;
   state.media = m.media;
@@ -256,6 +259,8 @@ async function load() {
   state.recipes = r.recipes;
   state.staff = s.staff;
   state.announcementsEnabled = announcements.announcementsEnabled === true;
+  state.emailNotifications = announcements.emailNotifications || null;
+  state.overview = overview;
   state.announcements = Array.isArray(announcements.announcements) ? announcements.announcements : [];
   state.deliveryAreas = Array.isArray(announcements.deliveryAreas) ? announcements.deliveryAreas : [];
   state.openingHours = Array.isArray(announcements.openingHours) ? announcements.openingHours : [];
@@ -345,24 +350,30 @@ document.addEventListener("submit", async (event) => {
   } catch (error) { status.textContent = error.message; }
   finally { button.disabled = false; }
 });
+function announcementsView() {
+  title("Storefront announcements.", "Manage the slides shown on your storefront.");
+  return `<section class="admin-panel announcement-settings"><div><div class="eyebrow">Storefront visibility</div><h2>Announcement bar</h2><p>The announcement bar is currently <b>${state.announcementsEnabled ? "visible" : "hidden"}</b> on the storefront.</p></div><button type="button" class="btn ${state.announcementsEnabled ? "outline" : "green"}" data-action="toggle-announcements" aria-pressed="${state.announcementsEnabled}">${state.announcementsEnabled ? "Turn announcements off" : "Turn announcements on"}</button></section>${announcementEditor()}`;
+}
 function overview() {
-  title(
-    "Welcome to your workspace.",
-    "A clear view of your products, images and customer orders.",
-  );
-  const published = state.products.filter(
-      (p) => p.status === "published",
-    ).length,
-    active = state.orders.filter(
-      (o) => !["delivered", "cancelled"].includes(o.status),
-    ).length,
-    paid = state.orders
-      .filter((o) => o.payment_status === "paid" && o.status !== "cancelled")
-      .reduce((a, o) => a + o.subtotal + o.delivery, 0);
-  return (
-    setup() +
-    `<section class="admin-panel announcement-settings"><div><div class="eyebrow">Storefront visibility</div><h2>Announcement bar</h2><p>The announcement bar is currently <b>${state.announcementsEnabled ? "visible" : "hidden"}</b> on the storefront.</p></div><button type="button" class="btn ${state.announcementsEnabled ? "outline" : "green"}" data-action="toggle-announcements" aria-pressed="${state.announcementsEnabled}">${state.announcementsEnabled ? "Turn announcements off" : "Turn announcements on"}</button></section>${announcementEditor()}<div class="stats-grid"><div class="stat-card"><span>Published products</span><b>${published}</b><small>${state.products.filter((p) => p.status === "draft").length} products in draft</small></div><div class="stat-card"><span>Active orders</span><b>${active}</b><small>${state.orders.filter((o) => o.status === "new").length} awaiting review</small></div><div class="stat-card"><span>Images in your library</span><b>${state.media.length}</b><small>${state.media.filter((m) => m.status === "draft").length} unpublished</small></div><div class="stat-card"><span>Recorded paid value</span><b style="font-size:29px">${money(paid)}</b><small>Latest ${state.orders.length} orders · manually recorded</small></div></div><section class="admin-panel"><div class="admin-panel-head"><div><h2>Your latest orders</h2><p>Keep every customer’s order moving.</p></div><button class="btn outline" data-view="orders">All orders</button></div>${ordersTable(state.orders.slice(0, 7))}</section><div class="admin-panel"><h2>A simple publishing workflow.</h2><p>Upload an image → publish the image → create or edit a product → check details and stock → publish the product.</p><p>Orders reserve stock when submitted. Cancelling an unpaid order before dispatch restores its reserved stock. Tracking updates are visible to anyone holding the private tracking link.</p></div>`
-  );
+  title("Store overview.", "Review product prices, purchases and orders in progress.");
+  const published = state.products.filter(p => p.status === "published");
+  const active = state.orders.filter(o => !["delivered", "cancelled"].includes(o.status));
+  const purchases = state.orders.filter(o => o.payment_status === "paid" && o.status !== "cancelled");
+  const paid = purchases.reduce((sum, o) => sum + o.subtotal + o.delivery, 0);
+  const prices = published.map(p => p.price).filter(p => p > 0);
+  const range = prices.length ? (Math.min(...prices) === Math.max(...prices) ? money(prices[0]) : money(Math.min(...prices)) + " – " + money(Math.max(...prices))) : "No prices";
+  const products = [...published].sort((a, b) => a.name.localeCompare(b.name));
+  return `<div class="stats-grid">
+    <div class="stat-card"><span>Published products</span><b>${published.length}</b><small>Available in the catalogue</small></div>
+    <div class="stat-card"><span>Active orders</span><b>${state.overview?.activeOrders ?? active.length}</b><small>Awaiting payment or fulfilment</small></div>
+    <div class="stat-card"><span>Paid purchases</span><b>${state.overview?.paidPurchases ?? purchases.length}</b><small>${state.overview ? "All orders" : "Among the latest " + state.orders.length + " orders"}</small></div>
+    <div class="stat-card"><span>Paid sales value</span><b style="font-size:29px">${money(state.overview?.paidValue ?? paid)}</b><small>${state.overview ? "All orders" : "Among the latest " + state.orders.length + " orders"}</small></div>
+    <div class="stat-card"><span>Published price range</span><b style="font-size:25px">${range}</b><small>Current catalogue prices</small></div>
+  </div>
+  ${state.emailNotifications ? `<section class="admin-panel"><h2>Order email notifications</h2><p>${state.emailNotifications.configured ? "Email delivery is configured for " + esc(state.emailNotifications.recipient) + "." : "Email delivery needs a Resend API key and verified sender in Supabase Function secrets."}</p></section>` : ""}
+  <section class="admin-panel"><div class="admin-panel-head"><div><h2>Published product prices</h2><p>Current prices and available stock.</p></div><button class="btn outline" data-view="products">Manage products</button></div>
+  ${products.length ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>Size</th><th>Price</th><th>Stock</th></tr></thead><tbody>${products.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.size)}</td><td>${money(p.price)}</td><td>${p.stock}</td></tr>`).join("")}</tbody></table></div>` : "<p>No published products yet.</p>"}</section>
+  <section class="admin-panel"><div class="admin-panel-head"><div><h2>Active orders</h2><p>Orders awaiting payment or fulfilment.</p></div><button class="btn outline" data-view="orders">All orders</button></div>${ordersTable(state.overview?.orders ?? active.slice(0, 10))}</section>`;
 }
 function productView() {
   title(
@@ -516,6 +527,7 @@ function render() {
     products: productView,
     media: mediaView,
     orders: ordersView,
+    announcements: announcementsView,
     recipes: recipesView,
     staff: staffView,
   }[state.view]();
@@ -813,81 +825,77 @@ async function showReceipt(id, sendEmail = false) {
 }
 async function editOrder(id) {
   try {
-    const {
-      order: o,
-      items,
-      events,
-    } = await api("/api/admin/orders/" + encodeURIComponent(id));
-    const statuses = [
-      "new",
-      "confirmed",
-      "processing",
-      "dispatched",
-      "delivered",
-    ];
-    const ix = statuses.indexOf(o.status),
-      allowed = [
-        o.status,
-        ...(ix >= 0 && ix < 4 ? [statuses[ix + 1]] : []),
-        ...(ix >= 0 && ix <= 2 && o.payment_status === "unpaid"
-          ? ["cancelled"]
-          : []),
-      ];
+    const { order: o, items, events } = await api("/api/admin/orders/" + encodeURIComponent(id));
+    const paid = o.payment_status === "paid";
+    const closed = ["delivered", "cancelled"].includes(o.status);
+    const dispatched = o.status === "dispatched" || o.status === "delivered";
+    const pickup = o.fulfillment_mode === "pickup";
     dialog(
-      `<div class="eyebrow">Order details</div><h2>${esc(o.id)}</h2><p class="dialog-intro">Received ${esc(date(o.created_at))} · ${pill(orderStageLabel(o))} ${pill(o.payment_status === "paid" ? "paid" : "Awaiting payment")} · ${esc(o.customer_type || "personal")}</p>${o.customer_type === "business" && o.subtotal > 200000 ? '<div class="delivery-policy">Free delivery is included for this business order above ₦200,000.</div>' : ""}${o.transfer_reported && o.payment_status !== "paid" ? '<div class="transfer-report-alert" role="status"><b>Customer reports that the transfer was sent.</b><p>Verify the credit in the bank account before recording this order as paid.</p></div>' : ""}<div class="order-detail-grid"><div class="detail-box"><h3>Customer</h3><p>${esc(o.customer_name)}</p><p class="contact-value">${esc(o.email)}</p><p>${esc(o.phone)}</p></div><div class="detail-box"><h3>${o.fulfillment_mode === "pickup" ? "Pickup" : "Delivery"}</h3><p>${esc(o.address)}</p><p>${esc(o.area)}</p>${o.landmark ? `<p>Nearest landmark: ${esc(o.landmark)}</p>` : ""}${o.notes ? `<p>${esc(o.notes)}</p>` : ""}</div></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>Quantity</th><th>Line total</th></tr></thead><tbody>${items.map((i) => `<tr><td>${esc(i.name)}<br><small>${esc(i.size)}</small></td><td>${i.quantity}</td><td>${money(i.price * i.quantity)}</td></tr>`).join("")}</tbody></table></div><div class="order-totals"><span>Products: <b>${money(o.subtotal)}</b></span><span>Delivery: <b>${money(o.delivery)}</b></span><span>Total: <b>${money(o.subtotal + o.delivery)}</b></span></div><form id="order-form"><h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:25px;margin-bottom:20px">Keep your customer in the loop.</h3><div class="form-grid"><label>Fulfilment status<select name="status">${[...new Set(allowed)].map((x) => `<option value="${x}" ${o.status === x ? "selected" : ""}>${esc(orderStageLabel(o, x))}</option>`).join("")}</select></label><label>Payment record<select name="payment_status"><option value="unpaid" ${o.payment_status === "unpaid" ? "selected" : ""}>Unpaid</option><option value="paid" ${o.payment_status === "paid" ? "selected" : ""}>Paid — manually confirmed</option></select></label><label class="full">Payment reference (required when paid)<input name="payment_reference" maxlength="150" value="${esc(o.payment_reference)}" placeholder="Bank transfer or other verified reference"></label>${o.payment_provider === "bank_transfer" && o.payment_status !== "paid" ? '<label>Bank amount received (₦)<input name="amount_received" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="Enter the amount verified in the bank" required></label>' : ""}<label>Delivery charge (₦)<input name="delivery" type="number" min="0" max="1000000" step="0.01" value="${o.delivery}"></label><label>Courier / carrier<input name="carrier" maxlength="100" value="${esc(o.carrier)}"></label><label class="full">Courier tracking reference<input name="tracking_reference" maxlength="150" value="${esc(o.tracking_reference)}" placeholder="Required with the carrier before dispatch"></label><label class="full">Customer-visible update<textarea name="note" maxlength="500" placeholder="e.g. Your order has been packed and is ready for dispatch."></textarea></label></div><p class="form-note">Payment is recorded manually; this does not charge a card. Tracking follows these updates and is not live GPS. Paid orders cannot be cancelled here; refunds require a separate process.</p><div class="dialog-actions"><span class="form-note">Move through fulfilment one step at a time.</span><button class="btn green" type="submit">Save order update</button></div></form><h3 style="font-family:var(--heading-font, "Bricolage Grotesque", sans-serif);font-size:24px;margin-top:30px">Order history</h3><div class="order-timeline">${events.map((e) => `<div class="order-event"><b>${esc(e.status)}</b><p>${esc(e.note)}</p><small>${esc(date(e.created_at))}</small></div>`).join("")}</div>`,
+      `<div class="eyebrow">Order details</div><h2>${esc(o.id)}</h2>
+      <p class="dialog-intro">Received ${esc(date(o.created_at))} · ${pill(orderStageLabel(o))}</p>
+      <div class="order-detail-grid"><div class="detail-box"><h3>Customer</h3><p>${esc(o.customer_name)}</p><p class="contact-value">${esc(o.email)}</p><p>${esc(o.phone)}</p></div>
+      <div class="detail-box"><h3>${pickup ? "Pickup" : "Delivery"}</h3><p>${esc(o.address)}</p><p>${esc(o.area)}</p>${o.landmark ? `<p>Nearest landmark: ${esc(o.landmark)}</p>` : ""}${o.notes ? `<p>${esc(o.notes)}</p>` : ""}</div></div>
+      <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>Quantity</th><th>Line total</th></tr></thead><tbody>${items.map(i => `<tr><td>${esc(i.name)}<br><small>${esc(i.size)}</small></td><td>${i.quantity}</td><td>${money(i.price * i.quantity)}</td></tr>`).join("")}</tbody></table></div>
+      <div class="order-totals"><span>Products: <b>${money(o.subtotal)}</b></span><span>Delivery: <b>${money(o.delivery)}</b></span><span>Total: <b>${money(o.subtotal + o.delivery)}</b></span></div>
+      <section class="detail-box order-step-panel"><h3>1. Payment confirmation</h3>
+      ${paid ? `<p>Payment confirmed. Reference: ${esc(o.payment_reference || "Paystack")}</p>` :
+        closed ? "<p>Payment was not confirmed.</p>" :
+        o.payment_provider === "paystack" ? "<p>Awaiting automatic Paystack confirmation.</p>" :
+        `<p>Verify the bank credit before confirming payment. The customer will receive an email.</p>
+        ${o.transfer_reported ? "<p>Customer has reported a transfer.</p>" : ""}
+        <form data-order-step="payment"><div class="form-grid">
+        <label>Payment reference<input name="payment_reference" required maxlength="150"></label>
+        <label>Amount received (₦)<input name="amount_received" type="number" min="0" step="0.01" required></label>
+        </div><button class="btn green" type="submit">Confirm payment and notify customer</button></form>`}
+      </section>
+      <section class="detail-box order-step-panel"><h3>2. Order fulfilment</h3>
+      ${dispatched ? `<p>${pickup ? "Ready for pickup" : "Dispatched"}. ${esc(o.carrier || "")} ${esc(o.tracking_reference || "")}</p>` :
+        !paid || closed ? "<p>Available after payment is confirmed.</p>" :
+        `<p>${pickup ? "Notify the customer when their order is ready for pickup." : "Enter courier details when the order is dispatched. The customer will receive an update."}</p>
+        <form data-order-step="dispatch"><div class="form-grid">${pickup ? "" : `<label>Courier / carrier<input name="carrier" required maxlength="100" value="${esc(o.carrier || "")}"></label>
+        <label>Courier tracking reference<input name="tracking_reference" required maxlength="150" value="${esc(o.tracking_reference || "")}"></label>`}</div>
+        <button class="btn green" type="submit">${pickup ? "Mark ready for pickup" : "Mark dispatched and notify customer"}</button></form>`}
+      </section>
+      <section class="detail-box order-step-panel"><h3>3. Order completion</h3>
+      ${o.status === "delivered" ? "<p>Order completed.</p>" : o.status === "dispatched" ?
+        `<p>Mark complete once the customer has received the order.</p><form data-order-step="complete"><button class="btn green" type="submit">Mark received and complete</button></form>` :
+        "<p>Available after fulfilment.</p>"}</section>
+      ${!paid && !closed ? '<form data-order-step="cancel"><button class="btn outline" type="submit">Cancel unpaid order</button></form>' : ""}
+      <h3>Receipt</h3><div class="receipt-order-actions"><label><input type="checkbox" data-send-receipt checked> Email receipt when generated</label>
+      <button class="btn outline" type="button" data-generate-receipt="${esc(id)}"${paid && o.status !== "cancelled" ? "" : " disabled"}>Generate / View receipt</button></div>
+      <h3>Order history</h3><div class="order-timeline">${events.map(e => `<div class="order-event"><b>${esc(e.status)}</b><p>${esc(e.note)}</p><small>${esc(date(e.created_at))}</small></div>`).join("")}</div>
+      <p class="order-step-status" role="status"></p>`
     );
-    if (o.payment_provider === "paystack") {
-      const form = $("#order-form");
-      form.elements.payment_status.disabled = true;
-      form.elements.payment_status.options[1].textContent = "Paid via Paystack";
-      form.elements.payment_reference.readOnly = true;
-      form.elements.delivery.readOnly = true;
-      form.querySelector(".form-note").textContent =
-        "Paystack confirms payment for products automatically. Arrange delivery charges separately.";
-    }
-    if (o.payment_provider === "bank_transfer" && o.payment_status !== "paid" && o.status !== "cancelled") {
-      const confirm = document.createElement("button");
-      confirm.type = "button";
-      confirm.className = "btn outline";
-      confirm.textContent = "Confirm bank payment";
-      confirm.addEventListener("click", () => {
-        const form = $("#order-form");
-        form.elements.payment_status.value = "paid";
-        if (form.elements.status.value === "new") form.elements.status.value = "confirmed";
-        form.elements.payment_reference.focus();
-        toast("Enter the verified bank reference and amount, then save the order update.");
-      });
-      $("#order-form").before(confirm);
-    }
-    const receiptActions = document.createElement("div");
-    receiptActions.className = "receipt-order-actions";
-    const canReceipt = o.payment_status === "paid" && !["new", "cancelled"].includes(o.status);
-    receiptActions.innerHTML = `<label><input type="checkbox" data-send-receipt checked> Email receipt when generated</label><button class="btn outline" type="button" data-generate-receipt="${esc(id)}"${canReceipt ? "" : " disabled"}>Generate / View receipt</button><p class="form-note">Save the confirmed order and full payment first. Verify the amount received in your bank account before marking the order paid. Choose whether to email the receipt when you generate it.</p>`;
-    if (o.payment_provider === "paystack") receiptActions.querySelector("p").textContent = "Confirm the order and wait for Paystack to verify payment before issuing a receipt.";
-    $("#order-form").before(receiptActions);
-    $("#order-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      saveForm(e.currentTarget, async () => {
-        const fd = Object.fromEntries(new FormData(e.currentTarget));
-        const result = await api("/api/admin/orders/" + encodeURIComponent(id), {
-          method: "PATCH",
-          data: {
-            ...fd,
-            payment_status: fd.payment_status || o.payment_status,
-            delivery: Number(fd.delivery),
-            updated_at: o.updated_at,
-          },
-        });
-        toast(result.paymentJustConfirmed
-          ? result.customerEmailSent
-            ? "Payment confirmed. The customer confirmation email was sent."
-            : "Payment confirmed. The customer email was not sent. Configure Resend to enable payment emails."
-          : "Order updated. Tracking now shows the latest status.");
-      });
-    });
-  } catch (e) {
-    toast(e.message);
-  }
+    document.querySelectorAll("[data-order-step]").forEach(form => form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const step = form.dataset.orderStep;
+      if (step === "cancel" && !confirm("Cancel this unpaid order?")) return;
+      const fields = Object.fromEntries(new FormData(form));
+      const payload = {
+        status: step === "payment" ? "confirmed" : step === "dispatch" ? "dispatched" : step === "complete" ? "delivered" : "cancelled",
+        payment_status: step === "payment" ? "paid" : o.payment_status,
+        payment_reference: fields.payment_reference || o.payment_reference || "",
+        delivery: o.delivery,
+        carrier: fields.carrier || o.carrier || "",
+        tracking_reference: fields.tracking_reference || o.tracking_reference || "",
+        updated_at: o.updated_at,
+        ...(step === "payment" ? { amount_received: Number(fields.amount_received) } : {})
+      };
+      const button = form.querySelector("button");
+      button.disabled = true;
+      const status = $(".order-step-status");
+      try {
+        const result = await api("/api/admin/orders/" + encodeURIComponent(id), { method: "PATCH", data: payload });
+        await load();
+        await editOrder(id);
+        toast(step === "payment" ? (result.customerEmailSent ? "Payment confirmed and customer emailed." : "Payment confirmed. Customer email could not be sent.") :
+          step === "dispatch" || step === "complete" ? (result.customerUpdateEmailSent ? "Order updated and customer emailed." : "Order updated. Customer email could not be sent.") : "Order cancelled.");
+      } catch (error) {
+        status.textContent = error.message;
+        button.disabled = false;
+      }
+    }));
+  } catch (error) { toast(error.message); }
 }
 document.addEventListener("submit", async (e) => {
   const form = e.target.closest("#delivery-settings-form");

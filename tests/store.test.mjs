@@ -146,6 +146,16 @@ const blankSelections = await call("/api/orders", {
 assert.equal(blankSelections.error, "Please enter your delivery area in Lagos.");
 assert.equal(blankSelections.checkout_revision, 10);
 const key = crypto.randomUUID();
+const sentEmails = [];
+const originalFetch = globalThis.fetch;
+env.RESEND_API_KEY = "test-key";
+env.RESEND_FROM_EMAIL = "Orders <orders@example.test>";
+env.ORDER_NOTIFICATION_EMAIL = "owner@example.test";
+globalThis.fetch = async (url, options) => {
+  assert.equal(url, "https://api.resend.com/emails");
+  sentEmails.push(JSON.parse(options.body));
+  return new Response(null, { status: 200 });
+};
 const order = await call(
   "/api/orders",
   {
@@ -156,6 +166,15 @@ const order = await call(
   },
   201,
 );
+globalThis.fetch = originalFetch;
+assert(sentEmails.some(message => message.to.includes("owner@example.test") && message.subject.includes(order.id)));
+delete env.RESEND_API_KEY;
+delete env.RESEND_FROM_EMAIL;
+delete env.ORDER_NOTIFICATION_EMAIL;
+const overview = await call("/api/admin/overview");
+assert.equal(overview.activeOrders, 1);
+assert.equal(overview.orders[0].id, order.id);
+await call("/api/admin/overview", { auth: "customer" }, 403);
 assert.equal(order.subtotal, 7200);
 assert.equal(order.token.length, 64);
 assert.equal((await call("/api/products")).products[0].stock, 1);
@@ -417,6 +436,8 @@ try {
   delete env.RESEND_FROM_EMAIL;
 }
 d = (await call("/api/admin/orders/" + o2.id)).order;
+await call("/api/admin/orders/" + o2.id,
+  { method: "PATCH", data: { ...d, status: "dispatched" } }, 400);
 const preparing = await call("/api/admin/orders/" + o2.id, {
   method: "PATCH",
   data: { ...d, status: "processing" },
@@ -446,6 +467,25 @@ const shipped = await call("/api/track", {
 assert.equal(shipped.order.status, "dispatched");
 assert.equal(shipped.order.carrier, "Test courier");
 assert(shipped.events.some((e) => e.note === "Your order is on its way."));
+try {
+  env.RESEND_API_KEY = "resend-fixture";
+  env.RESEND_FROM_EMAIL = "orders@example.test";
+  globalThis.fetch = async (url, options) => {
+    const message = JSON.parse(options.body);
+    assert.match(message.subject, /completed/);
+    assert.deepEqual(message.to, [orderData.email]);
+    return Response.json({ id: "email-fixture" });
+  };
+  const current = (await call("/api/admin/orders/" + o2.id)).order;
+  const completed = await call("/api/admin/orders/" + o2.id, {
+    method: "PATCH", data: { ...current, status: "delivered" },
+  });
+  assert.equal(completed.customerUpdateEmailSent, true);
+} finally {
+  globalThis.fetch = emailFetch;
+  delete env.RESEND_API_KEY;
+  delete env.RESEND_FROM_EMAIL;
+}
 console.log(
   "PASS: owner-only access; CSRF; draft import/publication; optimistic edits; authoritative pricing; stock reservations and transactional rollback; idempotency; cancellation/restock; private tracking; order ownership; fulfilment transitions; payment reference validation; image visibility and deletion protections; invalid upload rejection.",
 );

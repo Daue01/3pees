@@ -2400,8 +2400,14 @@ document.addEventListener("click", async (event) => {
     }
     const result = await response.json();
     if (!response.ok) throw Error(result.error || "We could not send the report.");
-    status.textContent = "Thanks. We’re checking your payment now. We’ll email you at the address provided after the store confirms the bank credit.";
+    status.textContent = "Thanks. We’ll email you after the store confirms the bank credit.";
     button.textContent = "Payment reported";
+    const actions = dialog.querySelector(".transfer-dialog-actions");
+    const trackingLink = actions.querySelector("a").getAttribute("href");
+    actions.innerHTML = `<p>Copy your tracking ID for your records.</p>
+      <div class="tracking-id"><strong>${esc(dialog.dataset.order)}</strong>
+      ${copyIconButton("tracking ID", dialog.dataset.order)}</div>
+      <a class="btn" href="${esc(trackingLink)}">Begin order tracking</a>`;
   } catch (error) {
     status.textContent = error.message;
     button.disabled = false;

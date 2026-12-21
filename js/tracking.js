@@ -33,6 +33,12 @@ async function api(path, data) {
   if (!r.ok) throw Error(b.error || "Please try again later.");
   return b;
 }
+let trackingCredential = null;
+try { trackingCredential = JSON.parse(sessionStorage.getItem("3pees-payment-report") || "null"); } catch {}
+function rememberTracking(credential) {
+  trackingCredential = credential;
+  try { sessionStorage.setItem("3pees-payment-report", JSON.stringify(credential)); } catch {}
+}
 function display({ order: o, events }, owned = false) {
   const stages = ["new", "confirmed", "processing", "dispatched", "delivered"];
   const stageLabel = (status) => status === "new" ? o.payment_status === "paid" ? "Paid" : "Awaiting payment"
@@ -45,8 +51,7 @@ function display({ order: o, events }, owned = false) {
   const index = stages.indexOf(o.status);
   $("#tracking-result").innerHTML =
     `<article class="tracking-result"><div class="tracking-id"><strong>${esc(o.id)}</strong><button type="button" class="copy-icon-button" data-copy-tracking="${esc(o.id)}" aria-label="Copy order tracking ID" title="Copy order tracking ID"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></svg></button><span role="status" class="copy-status"></span></div><h2>${o.status === "cancelled" ? "This order was cancelled." : o.status === "delivered" ? "Delivered. A little goodness has arrived." : "A little closer to your table."}</h2><span class="status-pill ${esc(o.status)}">${esc(statusLabel)}</span><div class="tracking-steps">${stages.map((s, i) => `<div class="tracking-step ${i < index ? "done" : i === index ? "current" : ""}">${i + 1}. ${esc(stageLabel(s))}</div>`).join("")}</div><div class="track-summary"><span>Products <b>${money(o.subtotal)}</b></span><span>Delivery <b>${o.fulfillment_mode === "pickup" ? "Pickup" : o.delivery ? money(o.delivery) : "Arranged separately"}</b></span><span>Payment <b>${esc(o.payment_status === "paid" ? "Paid" : "Awaiting payment")}</b></span></div>${o.area ? `<div class="detail-box"><h3>${o.fulfillment_mode === "pickup" ? "Pickup" : "Delivery"} details</h3><p>${esc(o.area)}</p>${o.carrier ? `<p>Carrier: ${esc(o.carrier)}</p><p>Tracking reference: ${esc(o.tracking_reference)}</p>` : ""}</div>` : ""}<p class="track-note">Your order number is ${esc(o.id)}. Keep this page to return for updates.</p>${owned && o.payment_provider === "paystack" && o.payment_status === "unpaid" && o.status !== "cancelled" ? `<button class="btn green" type="button" data-pay-order="${esc(o.id)}">Continue to Paystack</button><p role="status"></p>` : ""}<h3 class="tracking-updates-heading">Your order updates</h3><div class="order-timeline">${events.map((e) => `<div class="order-event"><b>${esc(e.status)}</b><p>${esc(e.note)}</p><small>${esc(date(e.created_at))}</small></div>`).join("")}</div><p class="track-note">Last updated ${esc(date(o.updated_at))} · Refresh this page or submit your tracking details again for the latest status.</p></article>`;
-  let reportCredential;
-  try { reportCredential = JSON.parse(sessionStorage.getItem("3pees-payment-report") || "null"); } catch {}
+  const reportCredential = trackingCredential;
   if (o.payment_provider === "bank_transfer" && o.payment_status === "unpaid" && o.status !== "cancelled" && reportCredential?.id === o.id && reportCredential?.token && Date.now() < reportCredential.expires && !events.some((event) => event.status === "payment_reported")) {
     const report = document.createElement("section");
     report.className = "tracking-transfer-report";
@@ -70,9 +75,12 @@ $("#track-form").addEventListener("submit", async (e) => {
   button.disabled = true;
   $("#track-error").textContent = "";
   try {
-    const credential = { id: $("#track-id").value.trim(), token: $("#track-key").value.trim() };
+    const id = $("#track-id").value.trim();
+    if (!trackingCredential?.token || trackingCredential.id !== id)
+      throw Error("Open the tracking link in your order email to view this order.");
+    const credential = { id, token: trackingCredential.token };
     const result = await api("/api/track", credential);
-    try { sessionStorage.setItem("3pees-payment-report", JSON.stringify({ ...credential, expires: Date.parse(result.order.created_at) + 30 * 60 * 1000 })); } catch {}
+    rememberTracking({ ...credential, expires: Date.parse(result.order.created_at) + 30 * 60 * 1000 });
     display(result);
   } catch (e) {
     $("#tracking-result").replaceChildren();
@@ -84,8 +92,7 @@ $("#track-form").addEventListener("submit", async (e) => {
 document.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-payment-report]");
   if (!button) return;
-  let credential;
-  try { credential = JSON.parse(sessionStorage.getItem("3pees-payment-report") || "null"); } catch {}
+  const credential = trackingCredential;
   const status = button.parentElement.querySelector("[role=status]");
   button.disabled = true;
   status.textContent = "Sending your report…";
@@ -98,7 +105,17 @@ document.addEventListener("click", async (event) => {
     const result = await response.json();
     if (!response.ok) throw Error(result.error || "Please try again.");
     const refreshed = await api("/api/track", credential);
-    display(refreshed);
+    const report = button.parentElement;
+    report.innerHTML = `<p>Payment reported. Copy your tracking ID for your records.</p>
+      <div class="tracking-id"><strong>${esc(credential.id)}</strong>
+      <button type="button" class="copy-icon-button" data-copy-tracking="${esc(credential.id)}" aria-label="Copy tracking ID">Copy</button>
+      <span role="status" class="copy-status"></span></div>`;
+    const begin = document.createElement("button");
+    begin.type = "button";
+    begin.className = "btn";
+    begin.textContent = "Begin order tracking";
+    begin.addEventListener("click", () => display(refreshed), { once: true });
+    report.append(begin);
   } catch (error) {
     status.textContent = error.message;
     button.disabled = false;
@@ -145,8 +162,7 @@ async function showOrder() {
     display(await api("/api/orders/mine/" + encodeURIComponent(payment.order_id)), true);
   } else if (fragment.get("id") && fragment.get("key")) {
     $("#track-id").value = fragment.get("id");
-    $("#track-key").value = fragment.get("key");
-    try { sessionStorage.setItem("3pees-payment-report", JSON.stringify({ id: fragment.get("id"), token: fragment.get("key"), expires: Date.now() + 30 * 60 * 1000 })); } catch {}
+    rememberTracking({ id: fragment.get("id"), token: fragment.get("key"), expires: Date.now() + 30 * 60 * 1000 });
     $("#track-form").requestSubmit();
     // Keep the tracking link in the address bar so refresh and bookmarks work.
   } else if (query.get("order")) {

@@ -271,7 +271,7 @@ function secureEqual(a, b) {
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
-async function markPaystackPaid(db, order, actor, reference) {
+async function markPaystackPaid(db, order, actor, reference, env) {
   const t = now();
   // A cancelled order has already released stock. Flag late charges for reconciliation.
   const updated = await db.prepare(
@@ -289,7 +289,14 @@ async function markPaystackPaid(db, order, actor, reference) {
      )
      UPDATE threepees.payment_attempts SET status='success' WHERE reference=$9 AND order_id IN (SELECT id FROM paid)`
   ).bind(reference, t, order.id, "paid:" + order.id, t, "paystack:" + reference, actor, t, reference).run();
-  if (updated.meta.changes) return true;
+  if (updated.meta.changes) {
+    await sendStoreEmail(env, {
+      to: order.email,
+      subject: `Payment confirmed for order ${order.id}`,
+      text: `Hello ${order.customer_name || "there"},\n\nYour payment for order ${order.id} has been confirmed. We’ll send another update when your order is ready for fulfilment.\n\nThank you for choosing 3Pees Foods.`,
+    });
+    return true;
+  }
   const current = await db.prepare("SELECT payment_status,payment_reference,status FROM threepees.orders WHERE id=$1").bind(order.id).first();
   if (current?.status === "cancelled" || (current?.payment_status === "paid" && current.payment_reference !== reference)) {
     await db.prepare("UPDATE threepees.payment_attempts SET status='refund_required' WHERE reference=$1").bind(reference).run();
@@ -446,7 +453,30 @@ async function route(req, env, assets) {
     return json(await storefrontSettings(db));
   }
   if (path === "/api/admin/site-settings" && method === "GET") {
-    return json(await storefrontSettings(db));
+    return json({
+      ...await storefrontSettings(db),
+      emailNotifications: {
+        configured: !!(env.RESEND_API_KEY && env.RESEND_FROM_EMAIL),
+        recipient: env.ORDER_NOTIFICATION_EMAIL || "hellopees38@gmail.com",
+      },
+    });
+  }
+  if (path === "/api/admin/overview" && method === "GET") {
+    const totals = await db.prepare(`SELECT
+      COUNT(*) FILTER (WHERE status NOT IN ('delivered','cancelled')) AS active_orders,
+      COUNT(*) FILTER (WHERE payment_status='paid' AND status <> 'cancelled') AS paid_purchases,
+      COALESCE(SUM(subtotal + delivery) FILTER (WHERE payment_status='paid' AND status <> 'cancelled'), 0) AS paid_value
+      FROM threepees.orders`).first();
+    const active = await db.prepare(`SELECT o.*,
+      EXISTS(SELECT 1 FROM threepees.order_events e WHERE e.order_id=o.id AND e.status='payment_reported') AS transfer_reported
+      FROM threepees.orders o WHERE o.status NOT IN ('delivered','cancelled')
+      ORDER BY o.created_at DESC LIMIT 10`).all();
+    return json({
+      activeOrders: Number(totals.active_orders),
+      paidPurchases: Number(totals.paid_purchases),
+      paidValue: Number(totals.paid_value) / 100,
+      orders: active.results.map(pubOrder),
+    });
   }
   if (path === "/api/admin/site-settings" && method === "PATCH") {
     const b = await body(req);
@@ -604,7 +634,7 @@ async function route(req, env, assets) {
       String(charge.customer?.email || "").toLowerCase() !== order.email
     )
       fail(409, "The payment details do not match this order.");
-    const paid = await markPaystackPaid(db, order, uid, reference);
+    const paid = await markPaystackPaid(db, order, uid, reference, env);
     if (!paid) fail(409, "The payment status changed. Refresh your order.");
     return json({ paid: true, order_id: order.id });
   }
@@ -653,7 +683,7 @@ async function route(req, env, assets) {
       String(charge.customer?.email || "").toLowerCase() !== order.email
     )
       return json({ received: true });
-    await markPaystackPaid(db, order, "paystack", reference);
+    await markPaystackPaid(db, order, "paystack", reference, env);
     return json({ received: true });
   }
   if (path === "/api/media" && method === "GET") {
@@ -1124,10 +1154,11 @@ async function route(req, env, assets) {
     const customerPaymentDetails = provider === "bank_transfer"
       ? `\n\nBank transfer\nBank: GTBank\nAccount name: Three Pees Foods\nAccount number: 0614077088\nAmount: ₦${total.toLocaleString("en-NG")}\nNarration: ${id}\nPlease send and report your transfer within 30 minutes.`
       : "";
-    await Promise.all([
+    const [, storeNotified] = await Promise.all([
       sendStoreEmail(env, { to: email, subject: `We received order ${id}`, text: `Hello ${name},\n\nWe received your order.\n${orderEmail}${customerPaymentDetails}\n\nTrack your order using this private link:\n${trackingUrl}\n\nKeep this link private.` }),
       sendStoreEmail(env, { to: env.ORDER_NOTIFICATION_EMAIL || "hellopees38@gmail.com", subject: `New store order ${id}`, text: orderEmail }),
     ]);
+    if (!storeNotified) console.warn("New order notification was not delivered", id);
     return json(
       {
         id,
@@ -1263,7 +1294,7 @@ async function route(req, env, assets) {
     const id = path.split("/").at(-2);
     const order = await db.prepare("SELECT * FROM threepees.orders WHERE id=$1").bind(id).first();
     if (!order) fail(404, "Order not found.");
-    if (order.payment_status !== "paid" || order.status === "new" || order.status === "cancelled")
+    if (order.payment_status !== "paid" || order.status === "cancelled")
       fail(409, "Confirm the order and its full payment before generating a receipt.");
     const options = await body(req);
     const deliverReceipt = async (receipt) => options.sendEmail === true ? await sendStoreEmail(env, {
@@ -1339,6 +1370,7 @@ async function route(req, env, assets) {
         status !== o.status &&
         !(
           (status === "cancelled" && currentIndex >= 0 && currentIndex <= 2) ||
+          (status === "dispatched" && o.payment_status === "paid" && ["new", "confirmed", "processing"].includes(o.status)) ||
           (nextIndex === currentIndex + 1 && o.status !== "cancelled")
         )
       )
@@ -1350,6 +1382,8 @@ async function route(req, env, assets) {
         fail(409, "Paystack confirms this payment automatically.");
       if (o.payment_status === "paid" && payment === "unpaid")
         fail(409, "Paid orders cannot be reset to unpaid here.");
+      if (o.payment_status !== "paid" && payment === "paid" && !["new", "confirmed"].includes(status))
+        fail(409, "Confirm payment before updating fulfilment.");
       if (o.status === "cancelled" && payment === "paid")
         fail(409, "Cancelled orders cannot be marked paid.");
       const reference = str(
@@ -1393,7 +1427,7 @@ async function route(req, env, assets) {
       const carrier = str(b.carrier || "", 100, false),
         tracking = str(b.tracking_reference || "", 150, false),
         note = str(b.note || "", 500, false);
-      if (status === "dispatched" && (!carrier || !tracking))
+      if (status === "dispatched" && o.fulfillment_mode !== "pickup" && (!carrier || !tracking))
         fail(400, "Enter the carrier and tracking reference before dispatch.");
       const result = await db.batch([
         db
@@ -1421,7 +1455,10 @@ async function route(req, env, assets) {
             status,
             note ||
               (status !== o.status
-                ? "Order status updated."
+                ? status === "dispatched" ? (o.fulfillment_mode === "pickup" ? "Your order is ready for pickup." : `Order dispatched with ${carrier}. Courier reference: ${tracking}.`)
+                  : status === "delivered" ? "Your order has been received and completed."
+                  : status === "confirmed" && payment === "paid" ? "Payment confirmed by the store."
+                  : "Order status updated."
                 : payment !== o.payment_status
                   ? "Payment recorded by the store."
                   : "Order details updated."),
@@ -1441,7 +1478,13 @@ async function route(req, env, assets) {
             text: `Hello ${o.customer_name},\n\nWe have confirmed your payment for order ${id}.\n\nAmount received: ₦${((o.subtotal + delivery) / 100).toLocaleString("en-NG")}\nPayment reference: ${reference}\n\nThe store will continue with your ${o.fulfillment_mode === "pickup" ? "pickup" : "delivery"} order and share any further updates through your order tracking page.\n\nThank you for choosing 3Pees Foods.`,
           })
         : null;
-      return json({ ok: true, paymentJustConfirmed, customerEmailSent });
+      const fulfilmentUpdated = status !== o.status && ["dispatched", "delivered"].includes(status);
+      const customerUpdateEmailSent = fulfilmentUpdated ? await sendStoreEmail(env, {
+        to: o.email,
+        subject: `Order ${status === "delivered" ? "completed" : "fulfilment update"} · ${id}`,
+        text: `Hello ${o.customer_name},\n\n${status === "delivered" ? "Your order has been marked received and complete." : o.fulfillment_mode === "pickup" ? "Your order is ready for pickup." : `Your order has been dispatched with ${carrier}. Courier reference: ${tracking}.`}\n\nOrder reference: ${id}\n\nThank you for choosing 3Pees Foods.`,
+      }) : null;
+      return json({ ok: true, paymentJustConfirmed, customerEmailSent, customerUpdateEmailSent });
     }
   }
   fail(404, "This endpoint does not exist.");

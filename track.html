@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="css/styles.css?v=quick-add-related-1" />
     <link rel="stylesheet" href="css/admin.css" />
     <script src="js/payment.js" defer></script>
-    <script src="js/tracking.js?v=tracking-compact-1" defer></script>
+    <script src="js/tracking.js?v=tracking-payment-2" defer></script>
     <script src="js/responsive.js?v=local-fonts-1" defer></script>
       <link rel="stylesheet" href="css/site-refresh.css?v=site-3" />
 <link rel="stylesheet" href="css/responsive.css?v=shop-buttons-1" />
@@ -36,23 +36,12 @@
                 maxlength="50"
                 placeholder="3P-…"
                 autocomplete="off" /></label
-            ><label
-              >Private tracking key<input
-                id="track-key"
-                name="token"
-                type="password"
-                required
-                pattern="[a-f0-9]{64}"
-                maxlength="64"
-                placeholder="The key from your tracking link"
-                autocomplete="off"
-            /></label>
+            >
           </div>
         <button type="submit" class="btn green">Track my order</button>
           <p class="track-note">
-            Your tracking link contains a private key. Share it only with people
-            who should see your order’s status. Updates are provided by the
-            store; this is not live courier GPS.
+            Open the tracking link from your order email to view updates on a
+            new device. Updates are provided by the store.
           </p>
           <p id="track-error" class="track-error" role="alert"></p>
         </form>
