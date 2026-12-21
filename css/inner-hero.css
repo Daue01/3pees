@@ -282,3 +282,22 @@
 @media (max-width: 760px) {
   #main .product-page .product-photo-stage { aspect-ratio: 1.2; }
 }
+
+
+/* Keep product controls on the page surface. */
+#main .product-summary .product-size-picker {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+#main .product-summary .quantity,
+#main .product-summary .quantity button {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+#main .product-summary .quantity button:focus-visible,
+#main .product-summary .size-option:focus-visible {
+  outline: 2px solid var(--brand-red);
+  outline-offset: 3px;
+}
