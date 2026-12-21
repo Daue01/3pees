@@ -430,6 +430,17 @@ try {
   });
   assert.equal(confirmed.paymentJustConfirmed, true);
   assert.equal(confirmed.customerEmailSent, true);
+  const month = new Date(Date.now() + 3600000).toISOString().slice(0, 7);
+  const report = await call("/api/admin/sales-report?month=" + month);
+  assert.equal(report.monthly.length, 12);
+  assert.equal(report.monthly.at(-1).period, month);
+  assert(report.monthly.at(-1).sales >= 3600);
+  assert(report.units >= 1);
+  assert(report.products.some(item => item.id === p.id));
+  const emptyReport = await call("/api/admin/sales-report?month=2001-01");
+  assert.equal(emptyReport.monthly.at(-1).sales, 0);
+  await call("/api/admin/sales-report?month=2026-13", {}, 400);
+  await call("/api/admin/sales-report?month=" + month, { auth: "customer" }, 403);
 } finally {
   globalThis.fetch = emailFetch;
   delete env.RESEND_API_KEY;

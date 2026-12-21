@@ -127,6 +127,12 @@ let state = {
     announcementsEnabled: false,
     emailNotifications: null,
     overview: null,
+    salesMonth: salesCurrentMonth(),
+    salesReport: null,
+    salesLoading: false,
+    salesError: "",
+    salesMode: "monthly",
+    salesMetric: "sales",
     deliveryAreas: [],
     openingHours: [],
     pickupInstructions: "",
@@ -261,6 +267,8 @@ async function load() {
   state.announcementsEnabled = announcements.announcementsEnabled === true;
   state.emailNotifications = announcements.emailNotifications || null;
   state.overview = overview;
+  state.salesReport = null;
+  state.salesError = "";
   state.announcements = Array.isArray(announcements.announcements) ? announcements.announcements : [];
   state.deliveryAreas = Array.isArray(announcements.deliveryAreas) ? announcements.deliveryAreas : [];
   state.openingHours = Array.isArray(announcements.openingHours) ? announcements.openingHours : [];
@@ -355,26 +363,67 @@ function announcementsView() {
   return `<section class="admin-panel announcement-settings"><div><div class="eyebrow">Storefront visibility</div><h2>Announcement bar</h2><p>The announcement bar is currently <b>${state.announcementsEnabled ? "visible" : "hidden"}</b> on the storefront.</p></div><button type="button" class="btn ${state.announcementsEnabled ? "outline" : "green"}" data-action="toggle-announcements" aria-pressed="${state.announcementsEnabled}">${state.announcementsEnabled ? "Turn announcements off" : "Turn announcements on"}</button></section>${announcementEditor()}`;
 }
 function overview() {
-  title("Store overview.", "Review product prices, purchases and orders in progress.");
-  const published = state.products.filter(p => p.status === "published");
+  title("Store overview.", "Sales performance and orders in progress.");
+  const published = state.products.filter(p => p.status === "published").sort((a, b) => a.name.localeCompare(b.name));
   const active = state.orders.filter(o => !["delivered", "cancelled"].includes(o.status));
-  const purchases = state.orders.filter(o => o.payment_status === "paid" && o.status !== "cancelled");
-  const paid = purchases.reduce((sum, o) => sum + o.subtotal + o.delivery, 0);
-  const prices = published.map(p => p.price).filter(p => p > 0);
-  const range = prices.length ? (Math.min(...prices) === Math.max(...prices) ? money(prices[0]) : money(Math.min(...prices)) + " – " + money(Math.max(...prices))) : "No prices";
-  const products = [...published].sort((a, b) => a.name.localeCompare(b.name));
-  return `<div class="stats-grid">
-    <div class="stat-card"><span>Published products</span><b>${published.length}</b><small>Available in the catalogue</small></div>
-    <div class="stat-card"><span>Active orders</span><b>${state.overview?.activeOrders ?? active.length}</b><small>Awaiting payment or fulfilment</small></div>
-    <div class="stat-card"><span>Paid purchases</span><b>${state.overview?.paidPurchases ?? purchases.length}</b><small>${state.overview ? "All orders" : "Among the latest " + state.orders.length + " orders"}</small></div>
-    <div class="stat-card"><span>Paid sales value</span><b style="font-size:29px">${money(state.overview?.paidValue ?? paid)}</b><small>${state.overview ? "All orders" : "Among the latest " + state.orders.length + " orders"}</small></div>
-    <div class="stat-card"><span>Published price range</span><b style="font-size:25px">${range}</b><small>Current catalogue prices</small></div>
-  </div>
-  ${state.emailNotifications ? `<section class="admin-panel"><h2>Order email notifications</h2><p>${state.emailNotifications.configured ? "Email delivery is configured for " + esc(state.emailNotifications.recipient) + "." : "Email delivery needs a Resend API key and verified sender in Supabase Function secrets."}</p></section>` : ""}
-  <section class="admin-panel"><div class="admin-panel-head"><div><h2>Published product prices</h2><p>Current prices and available stock.</p></div><button class="btn outline" data-view="products">Manage products</button></div>
-  ${products.length ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>Size</th><th>Price</th><th>Stock</th></tr></thead><tbody>${products.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.size)}</td><td>${money(p.price)}</td><td>${p.stock}</td></tr>`).join("")}</tbody></table></div>` : "<p>No published products yet.</p>"}</section>
-  <section class="admin-panel"><div class="admin-panel-head"><div><h2>Active orders</h2><p>Orders awaiting payment or fulfilment.</p></div><button class="btn outline" data-view="orders">All orders</button></div>${ordersTable(state.overview?.orders ?? active.slice(0, 10))}</section>`;
+  return `${salesDashboard(state.salesReport, state.salesMonth, state.salesMode, state.salesMetric, state.salesLoading, state.salesError)}
+    <section class="admin-panel"><div class="admin-panel-head"><div><div class="eyebrow">Operations</div><h2>Active orders</h2>
+    <p>${state.overview?.activeOrders ?? active.length} awaiting payment or fulfilment</p></div><button class="btn outline" data-view="orders">All orders</button></div>
+    ${ordersTable(state.overview?.orders ?? active.slice(0, 10))}</section>
+    <details class="admin-panel sales-inventory"><summary>Published product prices <span>${published.length} products</span></summary>
+    <div class="admin-panel-head"><p>Current catalogue prices and stock.</p><button class="btn outline" data-view="products">Manage products</button></div>
+    ${published.length ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>Size</th><th>Price</th><th>Stock</th></tr></thead><tbody>${published.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.size)}</td><td>${money(p.price)}</td><td>${p.stock}</td></tr>`).join("")}</tbody></table></div>` : "<p>No published products yet.</p>"}</details>
+    ${state.emailNotifications ? `<p class="sales-footnote">${state.emailNotifications.configured ? "Order email notifications configured for " + esc(state.emailNotifications.recipient) : "Order email notifications need Resend configuration."}</p>` : ""}`;
 }
+let salesRequest = 0;
+async function loadSalesReport() {
+  const request = ++salesRequest, month = state.salesMonth;
+  state.salesLoading = true;
+  try {
+    const report = await api("/api/admin/sales-report?month=" + encodeURIComponent(month));
+    if (request !== salesRequest) return;
+    state.salesReport = report;
+    state.salesError = "";
+  } catch (error) {
+    if (request !== salesRequest) return;
+    state.salesError = error.message;
+  } finally {
+    if (request === salesRequest) {
+      state.salesLoading = false;
+      if (state.view === "overview") render();
+    }
+  }
+}
+function selectSalesMonth(month) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month < "2000-01" || month > salesCurrentMonth() || month === state.salesMonth) return;
+  state.salesMonth = month;
+  state.salesReport = null;
+  state.salesError = "";
+  state.salesLoading = false;
+  render();
+}
+document.addEventListener("change", event => {
+  if (event.target.matches("[data-sales-month]")) selectSalesMonth(event.target.value);
+});
+document.addEventListener("click", event => {
+  const step = event.target.closest("[data-sales-step]");
+  if (step) return selectSalesMonth(salesShiftMonth(state.salesMonth, Number(step.dataset.salesStep)));
+  if (event.target.closest("[data-sales-retry]")) { state.salesError = ""; render(); return; }
+  const mode = event.target.closest("[data-sales-mode]");
+  const metric = event.target.closest("[data-sales-metric]");
+  if (mode) { state.salesMode = mode.dataset.salesMode; render(); }
+  else if (metric) { state.salesMetric = metric.dataset.salesMetric; render(); }
+});
+function showSalesPoint(event) {
+  const point = event.target.closest("[data-sales-point]");
+  if (!point) return;
+  const panel = point.closest(".sales-chart-panel");
+  panel.querySelector(".sales-chart-readout").textContent = point.dataset.label + " · " + point.dataset.value;
+  panel.querySelectorAll(".sales-point").forEach(p => p.classList.toggle("highlight", p === point));
+}
+document.addEventListener("pointerover", showSalesPoint);
+document.addEventListener("focusin", showSalesPoint);
+document.addEventListener("click", showSalesPoint);
 function productView() {
   title(
     "Your product catalogue.",
@@ -533,6 +582,7 @@ function render() {
   }[state.view]();
   if (state.view === "media") setupUpload();
   labelTables();
+  if (state.view === "overview" && !state.salesReport && !state.salesLoading && !state.salesError) loadSalesReport();
 }
 function refreshList() {
   const target = {

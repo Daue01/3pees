@@ -244,6 +244,63 @@ async function storefrontSettings(db) {
     pickupInstructions: row?.pickup_instructions || "",
   };
 }
+function lagosMonth() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos", year: "numeric", month: "2-digit",
+  }).formatToParts(new Date());
+  return parts.find(p => p.type === "year").value + "-" + parts.find(p => p.type === "month").value;
+}
+function shiftMonth(month, offset) {
+  const [year, index] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(year, index - 1 + offset, 1));
+  return d.toISOString().slice(0, 7);
+}
+function lagosMonthStart(month) {
+  const [year, index] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, index - 1, 1) - 3600000).toISOString();
+}
+async function salesReport(db, month) {
+  const start = lagosMonthStart(month);
+  const end = lagosMonthStart(shiftMonth(month, 1));
+  const first = lagosMonthStart(shiftMonth(month, -11));
+  const paid = "o.payment_status='paid' AND o.status <> 'cancelled'";
+  const [history, daily, products, unitHistory] = await Promise.all([
+    db.prepare(`SELECT to_char(o.created_at AT TIME ZONE 'Africa/Lagos','YYYY-MM') AS period,
+      COUNT(*) AS orders, SUM(o.subtotal) AS sales, SUM(o.delivery) AS delivery
+      FROM threepees.orders o WHERE ${paid} AND o.created_at >= $1 AND o.created_at < $2
+      GROUP BY 1 ORDER BY 1`).bind(first, end).all(),
+    db.prepare(`SELECT to_char(o.created_at AT TIME ZONE 'Africa/Lagos','YYYY-MM-DD') AS period,
+      COUNT(*) AS orders, SUM(o.subtotal) AS sales, SUM(o.delivery) AS delivery
+      FROM threepees.orders o WHERE ${paid} AND o.created_at >= $1 AND o.created_at < $2
+      GROUP BY 1 ORDER BY 1`).bind(start, end).all(),
+    db.prepare(`SELECT i.product_id, i.name, i.size, SUM(i.quantity) AS units,
+      SUM(i.price * i.quantity) AS sales
+      FROM threepees.order_items i JOIN threepees.orders o ON o.id=i.order_id
+      WHERE ${paid} AND o.created_at >= $1 AND o.created_at < $2
+      GROUP BY i.product_id, i.name, i.size ORDER BY sales DESC, units DESC, i.name`).bind(start, end).all(),
+    db.prepare(`SELECT to_char(o.created_at AT TIME ZONE 'Africa/Lagos','YYYY-MM') AS period,
+      SUM(i.quantity) AS units FROM threepees.order_items i JOIN threepees.orders o ON o.id=i.order_id
+      WHERE ${paid} AND o.created_at >= $1 AND o.created_at < $2 GROUP BY 1`).bind(first, end).all(),
+  ]);
+  const bucket = row => ({
+    period: row.period, orders: Number(row.orders), sales: Number(row.sales) / 100,
+    delivery: Number(row.delivery) / 100,
+  });
+  const months = Array.from({ length: 12 }, (_, i) => shiftMonth(month, i - 11));
+  const historyMap = new Map(history.results.map(row => [row.period, bucket(row)]));
+  const unitsMap = new Map(unitHistory.results.map(row => [row.period, Number(row.units)]));
+  const monthly = months.map(period => ({
+    ...(historyMap.get(period) || { period, orders: 0, sales: 0, delivery: 0 }),
+    units: unitsMap.get(period) || 0,
+  }));
+  const ranked = products.results.map(row => ({
+    id: row.product_id, name: row.name, size: row.size, units: Number(row.units), sales: Number(row.sales) / 100,
+  }));
+  return {
+    month, timezone: "Africa/Lagos", monthly, daily: daily.results.map(bucket),
+    units: ranked.reduce((sum, row) => sum + row.units, 0), products: ranked.slice(0, 8),
+  };
+}
 async function audit(db, actor, action, id) {
   await db
     .prepare(
@@ -477,6 +534,12 @@ async function route(req, env, assets) {
       paidValue: Number(totals.paid_value) / 100,
       orders: active.results.map(pubOrder),
     });
+  }
+  if (path === "/api/admin/sales-report" && method === "GET") {
+    const month = url.searchParams.get("month") || lagosMonth();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month < "2000-01" || month > "2100-12")
+      fail(400, "Choose a valid reporting month.");
+    return json(await salesReport(db, month));
   }
   if (path === "/api/admin/site-settings" && method === "PATCH") {
     const b = await body(req);

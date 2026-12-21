@@ -7,7 +7,7 @@
     "start": "node --env-file-if-exists=.env tools/dev.mjs",
     "dev": "npm start",
     "build": "node tools/build.mjs",
-    "test": "node tests/store.test.mjs && node tests/edge.test.mjs"
+    "test": "node tests/store.test.mjs && node tests/edge.test.mjs && node tests/sales-dashboard.test.mjs"
   },
   "dependencies": {
     "postgres": "3.4.7"
