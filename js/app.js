@@ -1278,14 +1278,22 @@ function checkout() {
               <label>Full name or business name<input name="name" required maxlength="100" autocomplete="name" placeholder="Your name, bakery, or restaurant"></label>
               <label>Phone number (WhatsApp)<input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" placeholder="0902 979 6717" title="Use a Nigerian mobile number, for example 08012345678 or +2348012345678"></label>
               <label class="full" data-delivery-field>Delivery address<input name="address" required maxlength="250" autocomplete="street-address" placeholder="Street and area in Lagos"></label>
-              
+              <label data-delivery-field>Delivery area in Lagos<input name="area" required maxlength="80" autocomplete="address-level2" placeholder="e.g. Ikeja"></label>
               <label class="full">Email address<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
             </div>
-            <label class="checkout-order-type">Ordering for
-              <select name="customer_type"><option value="personal">Individual</option><option value="business">Business</option></select>
-            </label>
-            <p class="form-note" data-customer-delivery-note>Delivery is paid directly to the rider and is excluded from goods prices.</p>
-            <p class="form-note">By continuing, you agree to our <a href="privacy.html" class="text-link">privacy policy</a>.</p>
+            <fieldset class="full customer-kind checkout-customer-kind"><legend>Ordering for</legend><label><input type="radio" name="customer_type" value="personal" checked> Individual</label><label><input type="radio" name="customer_type" value="business"> Business</label></fieldset>
+            <p class="invoice-delivery-preview" data-customer-delivery-note>Delivery is paid directly to your dispatch rider and is excluded from goods prices.</p>
+            <details class="checkout-more-details">
+              <summary>More order details</summary>
+              <div class="form-grid">
+                <fieldset class="full fulfillment-choice"><legend>Order fulfilment</legend><label><input type="radio" name="fulfillment_mode" value="delivery" checked> Delivery</label><label><input type="radio" name="fulfillment_mode" value="pickup"> Store pickup</label></fieldset>
+                <label>Supply frequency<select name="supply_frequency"><option>One-time order</option><option>Weekly</option><option>Twice a week</option><option>Monthly</option><option>Ongoing supply</option></select></label>
+                <label data-delivery-field>Nearest landmark<input name="landmark" maxlength="160" autocomplete="address-line2" placeholder="A nearby landmark (optional)"></label>
+                <label class="full">Order instructions (optional)<textarea name="notes" maxlength="500" placeholder="Anything the store should know"></textarea></label>
+              </div>
+            </details>
+            <div class="form-grid checkout-payment-method">${paymentOptions()}</div>
+            <label class="order-consent"><input type="checkbox" name="privacy_consent" required><span>I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label>
             <div id="checkout-status" role="status">${globalThis.STORE_USING_FALLBACK ? inventoryNotice() : ""}</div>
           </form>
           <aside class="summary-box invoice-summary" aria-labelledby="checkout-summary-heading">
@@ -2083,8 +2091,6 @@ document.addEventListener("submit", async (e) => {
   try {
     const whatsappMessage = whatsappOrder ? checkoutWhatsAppMessage(form) : "";
     const data = Object.fromEntries(new FormData(form));
-    data.area = "Lagos";
-    data.fulfillment_mode = "delivery";
     data.customer_type = new FormData(form).get("customer_type") || "personal";
     if (data.customer_type === "business" && data.supply_frequency)
       data.notes = [data.notes, "Supply frequency: " + data.supply_frequency].filter(Boolean).join("\n").slice(0, 500);
