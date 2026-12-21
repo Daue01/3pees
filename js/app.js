@@ -1271,29 +1271,21 @@ function checkout() {
         : cartCount()
         ? (globalThis.STORE_LOAD_ERROR
           ? '<div class="empty full" role="status"><h2>Your basket is saved.</h2><p>We couldn’t verify live prices or stock, so ordering is paused. Your basket hasn’t been changed.</p><a class="btn" href="checkout.html">Retry checkout</a> <a class="text-link" href="cart.html">Review basket</a></div>'
-          : `<div class="invoice-checkout"><form class="form-card invoice-form" id="checkout-form">
+          : `<div class="invoice-checkout"><form class="form-card invoice-form" id="checkout-form" novalidate>
             <h1>Checkout details</h1>
             <p class="invoice-intro">Enter your details and Lagos delivery address to continue.</p>
             <div class="form-grid">
               <label>Full name or business name<input name="name" required maxlength="100" autocomplete="name" placeholder="Your name, bakery, or restaurant"></label>
-              <label>Phone number (WhatsApp)<input name="phone" type="tel" required pattern="[+0-9 \\(\\)\\-]{7,20}" maxlength="20" autocomplete="tel" inputmode="tel" placeholder="0902 979 6717" title="Use a Nigerian mobile number, for example 08012345678 or +2348012345678"></label>
-              <label class="full" data-delivery-field>Delivery address<input name="address" required maxlength="250" autocomplete="street-address" placeholder="Street, area, and landmark in Lagos"></label>
-              <label data-delivery-field>Delivery area in Lagos<input name="area" required maxlength="80" placeholder="e.g. Ikeja"></label>
+              <label>Phone number (WhatsApp)<input name="phone" type="tel" required maxlength="20" autocomplete="tel" inputmode="tel" placeholder="0902 979 6717" title="Use a Nigerian mobile number, for example 08012345678 or +2348012345678"></label>
+              <label class="full" data-delivery-field>Delivery address<input name="address" required maxlength="250" autocomplete="street-address" placeholder="Street and area in Lagos"></label>
+              
               <label class="full">Email address<input type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
             </div>
-            <fieldset class="full customer-kind checkout-customer-kind"><legend>Ordering for</legend><label><input type="radio" name="customer_type" value="personal" checked> Individual</label><label><input type="radio" name="customer_type" value="business"> Business</label></fieldset>
-            <p class="invoice-delivery-preview" data-customer-delivery-note>Delivery is paid directly to your dispatch rider and is excluded from goods prices.</p>
-            <details class="checkout-more-details">
-              <summary>More order details</summary>
-              <div class="form-grid">
-                <fieldset class="full fulfillment-choice"><legend>Order fulfilment</legend><label><input type="radio" name="fulfillment_mode" value="delivery" checked> Delivery</label><label><input type="radio" name="fulfillment_mode" value="pickup"> Store pickup</label></fieldset>
-                <label>Supply frequency<select name="supply_frequency"><option>One-time order</option><option>Weekly</option><option>Twice a week</option><option>Monthly</option><option>Ongoing supply</option></select></label>
-                <label data-delivery-field>Nearest landmark<input name="landmark" maxlength="160" autocomplete="address-line2" placeholder="A nearby landmark (optional)"></label>
-                <label class="full">Order instructions (optional)<textarea name="notes" maxlength="500" placeholder="Anything the store should know"></textarea></label>
-                ${paymentOptions()}
-              </div>
-            </details>
-            <label class="order-consent"><input type="checkbox" name="privacy_consent" required><span>I agree to the <a href="privacy.html" class="text-link">privacy policy</a>.</span></label>
+            <label class="checkout-order-type">Ordering for
+              <select name="customer_type"><option value="personal">Individual</option><option value="business">Business</option></select>
+            </label>
+            <p class="form-note" data-customer-delivery-note>Delivery is paid directly to the rider and is excluded from goods prices.</p>
+            <p class="form-note">By continuing, you agree to our <a href="privacy.html" class="text-link">privacy policy</a>.</p>
             <div id="checkout-status" role="status">${globalThis.STORE_USING_FALLBACK ? inventoryNotice() : ""}</div>
           </form>
           <aside class="summary-box invoice-summary" aria-labelledby="checkout-summary-heading">
@@ -2027,22 +2019,35 @@ function isNigerianPhone(value) {
   return /^(?:0\d{10}|234\d{10})$/.test(String(value || "").replace(/\D/g, ""));
 }
 document.addEventListener("input", (event) => {
-  if (event.target.matches('#checkout-form [name="phone"]'))
-    event.target.setCustomValidity(!event.target.value || isNigerianPhone(event.target.value)
-      ? ""
-      : "Use a Nigerian mobile number, such as 0902 979 6717 or +234 902 979 6717.");
+  if (event.target.form?.id !== "checkout-form") return;
+  event.target.setCustomValidity("");
+  event.target.removeAttribute("aria-invalid");
+  const status = $("#checkout-status");
+  if (status) status.textContent = "";
 });
-document.addEventListener("invalid", (event) => {
-  const details = event.target.closest(".checkout-more-details");
+function validateCheckoutForm(form) {
+  const phone = form.elements.phone;
+  phone.setCustomValidity("");
+  if (phone.value.trim() && !isNigerianPhone(phone.value))
+    phone.setCustomValidity("Enter a Nigerian mobile number, for example 08012345678.");
+  const fields = Array.from(form.elements).filter(field => field.willValidate);
+  fields.forEach(field => field.removeAttribute("aria-invalid"));
+  const invalid = fields.find(field => !field.validity.valid);
+  if (!invalid) return true;
+  const details = invalid.closest(".checkout-more-details");
   if (details) details.open = true;
-  if (event.target.form?.id === "checkout-form") {
-    const status = $("#checkout-status");
-    if (status) {
-      status.className = "form-error";
-      status.textContent = "Please complete the highlighted checkout field to continue.";
-    }
+  invalid.setAttribute("aria-invalid", "true");
+  const status = $("#checkout-status");
+  if (status) {
+    status.className = "form-error";
+    status.textContent = invalid.name === "privacy_consent"
+      ? "Please agree to the privacy policy to continue."
+      : invalid.validationMessage;
   }
-}, true);
+  invalid.focus();
+  invalid.reportValidity();
+  return false;
+}
 let checkoutActionInProgress = false;
 function updateCheckoutActionButtons() {
   const unavailable = !globalThis.STORE_READY || globalThis.STORE_LOAD_ERROR || !cartCount();
@@ -2053,6 +2058,7 @@ document.addEventListener("submit", async (e) => {
   const form = e.target.closest("#checkout-form");
   if (!form) return;
   e.preventDefault();
+  if (!validateCheckoutForm(form)) return;
   const whatsappOrder = e.submitter?.matches("[data-whatsapp-checkout]");
   if (whatsappOrder && !whatsappTarget) {
     $("#checkout-status").textContent = "WhatsApp ordering is unavailable. Please use Confirm & Pay.";
@@ -2069,12 +2075,16 @@ document.addEventListener("submit", async (e) => {
     updateCheckoutActionButtons();
     return;
   }
+  const whatsappWindow = whatsappOrder ? window.open("about:blank", "_blank") : null;
+  if (whatsappWindow) whatsappWindow.opener = null;
   checkoutActionInProgress = true;
   updateCheckoutActionButtons();
   status.textContent = "Sending your order request…";
   try {
     const whatsappMessage = whatsappOrder ? checkoutWhatsAppMessage(form) : "";
     const data = Object.fromEntries(new FormData(form));
+    data.area = "Lagos";
+    data.fulfillment_mode = "delivery";
     data.customer_type = new FormData(form).get("customer_type") || "personal";
     if (data.customer_type === "business" && data.supply_frequency)
       data.notes = [data.notes, "Supply frequency: " + data.supply_frequency].filter(Boolean).join("\n").slice(0, 500);
@@ -2127,24 +2137,24 @@ document.addEventListener("submit", async (e) => {
          <button class="btn green" type="button" data-pay-order="${esc(result.id)}">Pay ${money(total)} with Paystack</button>
          <p role="status"></p>`
       : `<button class="btn" type="button" data-open-transfer>Pay ${money(total)} by bank transfer</button>${bankTransferDialog(result, href)}`;
-    if (whatsappLink) {
-      const link = `<a class="btn invoice-whatsapp-button" href="${esc(whatsappLink)}" target="_blank" rel="noopener noreferrer">Send order on WhatsApp</a>`;
-      const dialog = document.querySelector("#transfer-dialog");
-      if (dialog) dialog.insertAdjacentHTML("beforeend", link);
-    }
+    const whatsappAction = whatsappLink
+      ? `<a class="btn invoice-whatsapp-button" href="${esc(whatsappLink)}" target="_blank" rel="noopener noreferrer">Send order on WhatsApp</a>`
+      : "";
+    if (whatsappWindow && whatsappLink) whatsappWindow.location.href = whatsappLink;
     try {
       sessionStorage.setItem("3pees-payment-report", JSON.stringify({ id: result.id, token: result.token, expires: Date.parse(result.created_at) + 30 * 60 * 1000 }));
     } catch {}
     form.innerHTML = `<div class="order-confirmation invoice-receipt">
       <div class="invoice-kicker">Order received</div><h3>Thank you. We have your order.</h3>
-      <p>Invoice reference <b>${esc(result.id)}</b></p><div class="receipt-lines"><div><span>Products subtotal</span><b>${money(result.subtotal)}</b></div><div><span>Delivery</span><b>${result.fulfillment_mode === "pickup" ? "Pickup" : data.customer_type === "business" && result.subtotal > 200000 ? "Free delivery" : result.delivery ? money(result.delivery) : "Paid separately to rider"}</b></div><div class="receipt-grand-total"><span>Amount due</span><b>${money(total)}</b></div></div>${nextStep}
+      <p>Invoice reference <b>${esc(result.id)}</b></p><div class="receipt-lines"><div><span>Products subtotal</span><b>${money(result.subtotal)}</b></div><div><span>Delivery</span><b>${result.fulfillment_mode === "pickup" ? "Pickup" : data.customer_type === "business" && result.subtotal > 200000 ? "Free delivery" : result.delivery ? money(result.delivery) : "Paid separately to rider"}</b></div><div class="receipt-grand-total"><span>Amount due</span><b>${money(total)}</b></div></div>${whatsappOrder ? whatsappAction : nextStep}
       <a class="btn outline" href="${esc(href)}">Track your order</a>
       <p class="form-note">Keep your private tracking link for payment and order updates.</p></div>`;
     document.querySelectorAll("#confirm-pay-button, [data-whatsapp-checkout], #checkout-whatsapp-status, .invoice-edit-basket")
       .forEach((element) => { element.hidden = true; });
     form.scrollIntoView({ block: "start" });
-    if (!result.onlinePayment) openTransferDialog();
+    if (!whatsappOrder && !result.onlinePayment) openTransferDialog();
   } catch (error) {
+    whatsappWindow?.close();
     status.className = "form-error";
     status.textContent = error.message;
     checkoutActionInProgress = false;
