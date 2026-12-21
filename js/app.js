@@ -1043,9 +1043,12 @@ const oldProductLinks = {
   "frozen-spring-rolls": "frozen-vegetable-spring-roll-50g",
 };
 function currentProduct() {
-  const id = new URLSearchParams(location.search).get("id");
-  return products.find((p) => p.id === id) ||
+  const params = new URLSearchParams(location.search);
+  const id = params.get("id");
+  const base = products.find((p) => p.id === id) ||
     products.find((p) => p.id === oldProductLinks[id]);
+  if (!base) return undefined;
+  return variantsFor(base).find((p) => p.id === params.get("size")) || base;
 }
 function product() {
   const p = currentProduct();
@@ -1850,31 +1853,21 @@ if (page === "business") renderBusinessPastries();
 document.addEventListener("click", (e) => {
   const sizeButton = e.target.closest("[data-size-id]");
   if (sizeButton) {
-    const selected = products.find((item) => item.id === sizeButton.dataset.sizeId);
-    if (!selected) return;
-    document.querySelectorAll("[data-size-id]").forEach((option) => {
-      const active = option.dataset.sizeId === selected.id;
-      option.classList.toggle("active", active);
-      option.setAttribute("aria-pressed", String(active));
+    const current = currentProduct();
+    const selected = current && variantsFor(current).find((item) => item.id === sizeButton.dataset.sizeId);
+    if (!selected || selected.id === current.id) return;
+    const quantity = Number($("#detail-quantity")?.textContent) || 1;
+    const openDetails = Array.from(document.querySelectorAll(".brief-product-info details")).map((el) => el.open);
+    const url = new URL(location.href);
+    url.searchParams.set("size", selected.id);
+    history.replaceState(null, "", url);
+    $("#main").innerHTML = product();
+    const quantityElement = $("#detail-quantity");
+    if (quantityElement) quantityElement.textContent = String(Math.min(quantity, Math.max(1, Number(quantityElement.dataset.max) || 1)));
+    document.querySelectorAll(".brief-product-info details").forEach((el, index) => {
+      if (index < openDetails.length) el.open = openDetails[index];
     });
-    const addButton = $("#detail-add"), quantity = $("#detail-quantity"), purchase = $(".product-summary .purchase");
-    const available = purchasable(selected);
-    if (addButton) { addButton.dataset.id = selected.id; addButton.disabled = !available; }
-    if (quantity) {
-      quantity.dataset.max = String(Math.min(20, selected.stock));
-      quantity.textContent = String(Math.min(Number(quantity.textContent) || 1, Math.max(1, Number(quantity.dataset.max))));
-    }
-    purchase?.classList.toggle("pending-purchase", !available);
-    const message = $(".product-summary .secure-payment-note, .product-summary .pending-note");
-    if (message) {
-      message.className = available ? "secure-payment-note" : "pending-note";
-      message.textContent = available ? "Payment options are shown at checkout." : "This size is currently out of stock.";
-    }
-    const photo = $(".product-photo-stage .detail-photo"), picture = pictureFor(selected);
-    if (photo) { photo.src = imageSrc(picture); photo.alt = picture.image ? picture.name + " packaging" : selected.name; }
-    const price = $(".product-price-panel strong");
-    if (price) price.textContent = selected.price > 0 ? money(selected.price) : "Enquire for price";
-    history.replaceState(null, "", productUrl(selected));
+    Array.from(document.querySelectorAll("[data-size-id]")).find((el) => el.dataset.sizeId === selected.id)?.focus({ preventScroll: true });
     return;
   }
   const pastryStep = e.target.closest("[data-pastry-qty]");
@@ -2342,6 +2335,11 @@ document.addEventListener("click", async (event) => {
       headers: { "Content-Type": "application/json", "X-3pees-Request": "1" },
       body: JSON.stringify({ id: dialog.dataset.order, token: dialog.dataset.token }),
     });
+    if (response.status === 404) {
+      status.textContent = "Payment reporting is currently unavailable. Please contact the store on WhatsApp with your order reference " + dialog.dataset.order + ".";
+      button.disabled = false;
+      return;
+    }
     const result = await response.json();
     if (!response.ok) throw Error(result.error || "We could not send the report.");
     status.textContent = "Thanks. We’re checking your payment now. We’ll email you at the address provided after the store confirms the bank credit.";
