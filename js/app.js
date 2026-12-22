@@ -410,7 +410,7 @@ const businessContact = {
   location: "Canoe, Lagos, Nigeria",
   phone: "0902 979 6717",
   telephone: "+2349029796717",
-  email: "hellopees38@gmail.com",
+  email: "info@3peesfoods.com.ng",
   website: "https://3peesfoods.com.ng",
 };
 const phoneIconLink = (className = "phone-icon-link") =>

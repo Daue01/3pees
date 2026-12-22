@@ -64,6 +64,9 @@ button.sales-kpi { cursor: pointer; }
 .sales-product-info small { font-size: 11px; color: var(--sales-muted); }
 .sales-share { height: 5px; border-radius: 5px; background: #edf0ed; margin-top: 7px; overflow: hidden; }
 .sales-share i { display: block; height: 100%; background: #c05a4e; border-radius: inherit; }
+.sales-report-email { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 18px 0 8px; padding: 14px 16px; border: 1px solid var(--sales-line); border-radius: 10px; background: #fff; }
+.sales-report-email p { margin: 0; color: var(--sales-muted); font-size: 13px; }
+.sales-report-email button:disabled { opacity: .6; cursor: wait; }
 .sales-empty { color: var(--sales-muted); padding: 20px 0; font-size: 14px; }
 .sales-footnote { color: #656d68; font-size: 12px; line-height: 1.5; margin: 12px 2px; }
 .sales-inventory summary { cursor: pointer; font-size: 18px; font-weight: 600; }

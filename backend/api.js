@@ -198,7 +198,79 @@ function paymentsEnabled(env) {
 function htmlText(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
-async function sendStoreEmail(env, { to, subject, text }) {
+const DEFAULT_ORDER_NOTIFICATION_EMAIL = "info@3peesfoods.com.ng";
+async function orderNotificationEmail(db, env) {
+  if (env.ORDER_NOTIFICATION_EMAIL) return env.ORDER_NOTIFICATION_EMAIL;
+  const row = await db.prepare("SELECT order_notification_email FROM threepees.site_settings WHERE id='main'").first();
+  return row?.order_notification_email || DEFAULT_ORDER_NOTIFICATION_EMAIL;
+}
+function emailLayout(subject, content, preview = subject) {
+  return `<div style="background:#f3f5f2;padding:32px 12px;font-family:Arial,sans-serif;color:#202924">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0">${htmlText(preview)}</div>
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:640px;margin:0 auto;background:#fff;border:1px solid #e4e9e4;border-radius:14px;overflow:hidden">
+      <tr><td style="padding:24px 30px;background:#203d30;color:#fff">
+        <div style="font-size:23px;font-weight:700;letter-spacing:-.4px">3Pees Store</div>
+        <div style="margin-top:5px;color:#d4e4d8;font-size:11px;letter-spacing:1.6px;text-transform:uppercase">Good food. Made easy.</div>
+      </td></tr>
+      <tr><td style="padding:28px 30px;line-height:1.65;font-size:15px">
+        <h1 style="margin:0 0 18px;font-size:23px;line-height:1.25;color:#203d30">${htmlText(subject)}</h1>
+        ${content}
+      </td></tr>
+      <tr><td style="padding:18px 30px;background:#f7f8f6;border-top:1px solid #e8ece8;color:#66716a;font-size:12px;line-height:1.6">
+        This is an automated message from 3Pees Store. Please do not reply to this email.<br>
+        <a href="mailto:info@3peesfoods.com.ng" style="color:#203d30">info@3peesfoods.com.ng</a> · Lagos, Nigeria
+      </td></tr>
+    </table>
+  </div>`;
+}
+function emailTextHtml(text) {
+  return String(text).trim().split(/\n{2,}/).filter(Boolean).map(paragraph =>
+    `<p style="margin:0 0 16px;white-space:pre-wrap">${htmlText(paragraph)}</p>`
+  ).join("");
+}
+function formatNaira(value) {
+  return "₦" + Number(value || 0).toLocaleString("en-NG", { maximumFractionDigits: 2 });
+}
+function salesReportEmail(report) {
+  const current = report.monthly.at(-1);
+  const monthLabel = new Intl.DateTimeFormat("en-NG", {
+    month: "long", year: "numeric", timeZone: "UTC",
+  }).format(new Date(report.month + "-01T00:00:00Z"));
+  const totalCollected = current.sales + current.delivery;
+  const productsText = report.products.length
+    ? report.products.map((item, index) => `${index + 1}. ${item.name} (${item.size}) — ${item.units} sold · ${formatNaira(item.sales)}`).join("\n")
+    : "No paid product sales recorded.";
+  const dailyText = report.daily.length
+    ? report.daily.map(day => `${day.period}: ${day.orders} paid orders · ${formatNaira(day.sales)} product sales`).join("\n")
+    : "No paid orders recorded.";
+  const text = `Monthly sales report · ${monthLabel}\n\nProduct sales: ${formatNaira(current.sales)}\nDelivery collected: ${formatNaira(current.delivery)}\nTotal collected: ${formatNaira(totalCollected)}\nPaid orders: ${current.orders}\nUnits sold: ${current.units}\nAverage product order value: ${formatNaira(current.orders ? current.sales / current.orders : 0)}\n\nTop products\n${productsText}\n\nDaily performance\n${dailyText}\n\nSales include paid, non-cancelled orders and exclude delivery from product sales. All dates use Africa/Lagos.`;
+  const productRows = report.products.length
+    ? report.products.map((item, index) => `<tr>
+        <td style="padding:10px;border-bottom:1px solid #e8ece8;color:#68736b">${index + 1}</td>
+        <td style="padding:10px;border-bottom:1px solid #e8ece8"><b>${htmlText(item.name)}</b><br><span style="color:#68736b;font-size:12px">${htmlText(item.size)} · ${item.units} sold</span></td>
+        <td style="padding:10px;border-bottom:1px solid #e8ece8;text-align:right;white-space:nowrap">${htmlText(formatNaira(item.sales))}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="3" style="padding:12px;color:#68736b">No paid product sales recorded.</td></tr>';
+  const dailyRows = report.daily.length
+    ? report.daily.map(day => `<tr><td style="padding:8px 10px;border-bottom:1px solid #e8ece8">${htmlText(day.period)}</td><td style="padding:8px 10px;border-bottom:1px solid #e8ece8;text-align:right">${day.orders}</td><td style="padding:8px 10px;border-bottom:1px solid #e8ece8;text-align:right">${htmlText(formatNaira(day.sales))}</td></tr>`).join("")
+    : '<tr><td colspan="3" style="padding:12px;color:#68736b">No paid orders recorded.</td></tr>';
+  const html = `<p style="margin:0 0 20px;color:#56635a">Your store performance for <b>${htmlText(monthLabel)}</b>, grouped by order date in Africa/Lagos.</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 24px;border-collapse:separate;border-spacing:8px">
+      <tr><td style="padding:14px;background:#f2f6f1;border-radius:8px"><small>PRODUCT SALES</small><br><b>${htmlText(formatNaira(current.sales))}</b></td><td style="padding:14px;background:#f2f6f1;border-radius:8px"><small>PAID ORDERS</small><br><b>${current.orders}</b></td></tr>
+      <tr><td style="padding:14px;background:#f2f6f1;border-radius:8px"><small>DELIVERY COLLECTED</small><br><b>${htmlText(formatNaira(current.delivery))}</b></td><td style="padding:14px;background:#f2f6f1;border-radius:8px"><small>TOTAL COLLECTED</small><br><b>${htmlText(formatNaira(totalCollected))}</b></td></tr>
+      <tr><td colspan="2" style="padding:14px;background:#f2f6f1;border-radius:8px"><small>UNITS SOLD · AVERAGE PRODUCT ORDER</small><br><b>${current.units} units · ${htmlText(formatNaira(current.orders ? current.sales / current.orders : 0))}</b></td></tr>
+    </table>
+    <h2 style="margin:24px 0 8px;font-size:17px;color:#203d30">Top products</h2>
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse"><tbody>${productRows}</tbody></table>
+    <h2 style="margin:24px 0 8px;font-size:17px;color:#203d30">Daily performance</h2>
+    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;font-size:13px">
+      <thead><tr style="color:#68736b;text-align:left"><th style="padding:8px 10px">Date</th><th style="padding:8px 10px;text-align:right">Orders</th><th style="padding:8px 10px;text-align:right">Product sales</th></tr></thead>
+      <tbody>${dailyRows}</tbody>
+    </table>
+    <p style="margin:20px 0 0;color:#68736b;font-size:12px">Sales include paid, non-cancelled orders. Product sales exclude delivery.</p>`;
+  return { text, html };
+}
+async function sendStoreEmail(env, { to, subject, text, html, replyTo }) {
   if (!env.RESEND_API_KEY || !env.RESEND_FROM_EMAIL || !to) return false;
   try {
     const response = await fetch("https://api.resend.com/emails", {
@@ -209,7 +281,8 @@ async function sendStoreEmail(env, { to, subject, text }) {
         to: [to],
         subject,
         text,
-        html: `<div style="font-family:Arial,sans-serif;line-height:1.7;white-space:pre-wrap">${htmlText(text)}</div>`,
+        html: emailLayout(subject, html || emailTextHtml(text), text.slice(0, 180)),
+        ...(replyTo ? { reply_to: replyTo } : {}),
       }),
       signal: AbortSignal.timeout(3500),
     });
@@ -499,9 +572,10 @@ async function route(req, env, assets) {
     const topic = str(b.topic, 100), message = str(b.message, 2000);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, "Enter a valid email address.");
     const sent = await sendStoreEmail(env, {
-      to: env.ORDER_NOTIFICATION_EMAIL || "hellopees38@gmail.com",
+      to: await orderNotificationEmail(db, env),
       subject: "3Pees enquiry: " + topic,
       text: `Name: ${name}\nEmail: ${email}\nTopic: ${topic}\n\n${message}`,
+      replyTo: email,
     });
     if (!sent) fail(503, "Email is currently unavailable. Please contact us on WhatsApp.");
     return json({ ok: true });
@@ -514,7 +588,7 @@ async function route(req, env, assets) {
       ...await storefrontSettings(db),
       emailNotifications: {
         configured: !!(env.RESEND_API_KEY && env.RESEND_FROM_EMAIL),
-        recipient: env.ORDER_NOTIFICATION_EMAIL || "hellopees38@gmail.com",
+        recipient: await orderNotificationEmail(db, env),
       },
     });
   }
@@ -540,6 +614,22 @@ async function route(req, env, assets) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month < "2000-01" || month > "2100-12")
       fail(400, "Choose a valid reporting month.");
     return json(await salesReport(db, month));
+  }
+  if (path === "/api/admin/sales-report/email" && method === "POST") {
+    const b = await body(req), month = typeof b.month === "string" ? b.month : "";
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month < "2000-01" || month > "2100-12")
+      fail(400, "Choose a valid reporting month.");
+    const report = await salesReport(db, month);
+    const email = salesReportEmail(report);
+    const recipient = await orderNotificationEmail(db, env);
+    const sent = await sendStoreEmail(env, {
+      to: recipient,
+      subject: `Monthly sales report · ${month}`,
+      ...email,
+    });
+    if (!sent) fail(503, "The report email could not be sent. Check the Resend sender and API key configuration.");
+    await audit(db, user(env), "email_sales_report", month);
+    return json({ ok: true, recipient });
   }
   if (path === "/api/admin/site-settings" && method === "PATCH") {
     const b = await body(req);
@@ -1213,13 +1303,52 @@ async function route(req, env, assets) {
     }
     const total = (subtotal + delivery) / 100;
     const trackingUrl = new URL("/track.html#" + new URLSearchParams({ id, key: token }).toString(), env.SITE_URL || url.origin).href;
-    const orderEmail = `Order ${id}\nCustomer: ${name}\nType: ${customerType}\nFulfilment: ${fulfillmentMode}\nEmail: ${email}\nPhone: ${phone}\nArea: ${area}\nAddress: ${address}\nNearest landmark: ${landmark || "Not supplied"}\nProducts subtotal: ₦${(subtotal / 100).toLocaleString("en-NG")}\nDelivery: ${fulfillmentMode === "pickup" ? "Store pickup" : "Fee paid directly to rider"}`;
+    const itemLines = items.map(item => `${item.name} · ${item.size} × ${item.quantity} — ${formatNaira(item.price / 100 * item.quantity)}`);
+    const orderEmail = `Order ${id}\nCustomer: ${name}\nType: ${customerType}\nFulfilment: ${fulfillmentMode}\nEmail: ${email}\nPhone: ${phone}\nArea: ${area}\nAddress: ${address}\nNearest landmark: ${landmark || "Not supplied"}\n\nItems\n${itemLines.join("\n")}\n\nProducts subtotal: ${formatNaira(subtotal / 100)}\nDelivery: ${fulfillmentMode === "pickup" ? "Store pickup" : "Fee paid directly to rider"}\nStore total: ${formatNaira(total)}`;
     const customerPaymentDetails = provider === "bank_transfer"
-      ? `\n\nBank transfer\nBank: GTBank\nAccount name: Three Pees Foods\nAccount number: 0614077088\nAmount: ₦${total.toLocaleString("en-NG")}\nNarration: ${id}\nPlease send and report your transfer within 30 minutes.`
+      ? `\n\nBank transfer\nBank: GTBank\nAccount name: Three Pees Foods\nAccount number: 0614077088\nAmount: ${formatNaira(total)}\nNarration: ${id}\nPlease send and report your transfer within 30 minutes.`
       : "";
+    const customerOrderHtml = `<p style="margin:0 0 18px">Hello ${htmlText(name)},<br>Thank you for choosing 3Pees. We’ve received your order and are ready for the next step.</p>
+      <p style="margin:0 0 20px;padding:12px 14px;border-radius:8px;background:#f2f6f1"><span style="color:#68736b;font-size:12px">ORDER REFERENCE</span><br><b style="font-size:18px">${htmlText(id)}</b></p>
+      <div style="margin:0 0 22px;padding:16px;background:#f7f8f6;border:1px solid #e4e9e4;border-radius:10px">
+        <h2 style="margin:0 0 8px;font-size:16px;color:#203d30">${fulfillmentMode === "pickup" ? "Pickup details" : "Delivery details"}</h2>
+        <p style="margin:4px 0"><b>Contact number:</b> ${htmlText(phone)}</p>
+        ${fulfillmentMode === "pickup"
+          ? `<p style="margin:4px 0">Store pickup</p>`
+          : `<p style="margin:4px 0"><b>Area:</b> ${htmlText(area)}</p><p style="margin:4px 0"><b>Address:</b> ${htmlText(address)}</p><p style="margin:4px 0"><b>Nearest landmark:</b> ${htmlText(landmark || "Not supplied")}</p>`}
+      </div>
+      <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;font-size:13px">
+        <thead><tr style="color:#68736b;text-align:left"><th style="padding:10px">Item</th><th style="padding:10px;text-align:center">Qty</th><th style="padding:10px;text-align:right">Amount</th></tr></thead>
+        <tbody>${items.map(item => `<tr>
+          <td style="padding:10px;border-bottom:1px solid #e8ece8"><b>${htmlText(item.name)}</b><br><span style="color:#68736b;font-size:12px">${htmlText(item.size)}</span></td>
+          <td style="padding:10px;border-bottom:1px solid #e8ece8;text-align:center">${item.quantity}</td>
+          <td style="padding:10px;border-bottom:1px solid #e8ece8;text-align:right;white-space:nowrap">${htmlText(formatNaira(item.price / 100 * item.quantity))}</td>
+        </tr>`).join("")}</tbody>
+      </table>
+      <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:12px 0 22px;font-size:14px">
+        <tr><td style="padding:5px 10px">Products subtotal</td><td style="padding:5px 10px;text-align:right">${htmlText(formatNaira(subtotal / 100))}</td></tr>
+        <tr><td style="padding:5px 10px">Delivery</td><td style="padding:5px 10px;text-align:right">${fulfillmentMode === "pickup" ? "Store pickup" : "Paid directly to rider"}</td></tr>
+        <tr><td style="padding:10px;border-top:1px solid #dfe5df;font-weight:700">Total payable to 3Pees</td><td style="padding:10px;border-top:1px solid #dfe5df;text-align:right;font-weight:700">${htmlText(formatNaira(total))}</td></tr>
+      </table>
+      ${provider === "bank_transfer"
+        ? `<div style="padding:18px;background:#f7f8f6;border:1px solid #e4e9e4;border-radius:10px">
+            <h2 style="margin:0 0 10px;font-size:17px;color:#203d30">Bank transfer details</h2>
+            <p style="margin:4px 0"><b>Bank:</b> GTBank</p><p style="margin:4px 0"><b>Account name:</b> Three Pees Foods</p>
+            <p style="margin:4px 0"><b>Account number:</b> 0614077088</p><p style="margin:4px 0"><b>Amount:</b> ${htmlText(formatNaira(total))}</p>
+            <p style="margin:4px 0"><b>Narration:</b> ${htmlText(id)}</p>
+            <p style="margin:12px 0 0;color:#56635a">Please transfer within 30 minutes, then report your payment from your private order page. Payment is confirmed after the store verifies the bank credit.</p>
+          </div>`
+        : '<p style="padding:14px;background:#f2f6f1;border-radius:8px">Complete your payment through the secure checkout. We’ll email you again when it has been confirmed.</p>'}
+      <p style="margin:24px 0 8px"><a href="${htmlText(trackingUrl)}" style="display:inline-block;padding:13px 20px;background:#203d30;color:#fff;text-decoration:none;border-radius:7px;font-weight:700">View your order</a></p>
+      <p style="margin:8px 0 0;color:#68736b;font-size:12px">Your order link is private. Please don’t share it with anyone.</p>`;
     const [, storeNotified] = await Promise.all([
-      sendStoreEmail(env, { to: email, subject: `We received order ${id}`, text: `Hello ${name},\n\nWe received your order.\n${orderEmail}${customerPaymentDetails}\n\nTrack your order using this private link:\n${trackingUrl}\n\nKeep this link private.` }),
-      sendStoreEmail(env, { to: env.ORDER_NOTIFICATION_EMAIL || "hellopees38@gmail.com", subject: `New store order ${id}`, text: orderEmail }),
+      sendStoreEmail(env, {
+        to: email,
+        subject: `We received order ${id}`,
+        text: `Hello ${name},\n\nWe’ve received your order.\n\n${orderEmail}${customerPaymentDetails}\n\nTrack your order using this private link:\n${trackingUrl}\n\nKeep this link private.`,
+        html: customerOrderHtml,
+      }),
+      sendStoreEmail(env, { to: await orderNotificationEmail(db, env), subject: `New store order ${id}`, text: orderEmail }),
     ]);
     if (!storeNotified) console.warn("New order notification was not delivered", id);
     return json(
@@ -1333,7 +1462,7 @@ async function route(req, env, assets) {
       throw error;
     }
     await sendStoreEmail(env, {
-      to: env.ORDER_NOTIFICATION_EMAIL || "hellopees38@gmail.com",
+      to: await orderNotificationEmail(db, env),
       subject: `Transfer reported for ${id}`,
       text: `The customer says they sent the transfer for order ${id}.\nCustomer: ${order.customer_name}\nEmail: ${order.email}\nReported at: ${t}\n\nCheck the bank statement in your admin dashboard before confirming payment. The order remains unpaid until an admin verifies it.`,
     });
@@ -1360,11 +1489,37 @@ async function route(req, env, assets) {
     if (order.payment_status !== "paid" || order.status === "cancelled")
       fail(409, "Confirm the order and its full payment before generating a receipt.");
     const options = await body(req);
-    const deliverReceipt = async (receipt) => options.sendEmail === true ? await sendStoreEmail(env, {
-      to: receipt.email,
-      subject: `Receipt ${receipt.number} for order ${receipt.order_id}`,
-      text: `Hello ${receipt.customer_name},\n\nPayment receipt ${receipt.number}\nOrder: ${receipt.order_id}\nIssued: ${receipt.issued_at}\n\n${receipt.items.map(item => `${item.name} · ${item.size} × ${item.quantity} — ₦${(item.price * item.quantity).toLocaleString("en-NG")}`).join("\n")}\n\nProducts: ₦${receipt.subtotal.toLocaleString("en-NG")}\nDelivery charged by store: ₦${receipt.delivery.toLocaleString("en-NG")}\nTotal paid: ₦${receipt.total.toLocaleString("en-NG")}\nPayment reference: ${receipt.payment_reference}\n\nThank you for choosing Three Pees Foods.`,
-    }) : null;
+    const deliverReceipt = async (receipt) => {
+      if (options.sendEmail !== true) return null;
+      const itemRows = receipt.items.map(item => `<tr>
+        <td style="padding:10px;border-bottom:1px solid #e8ece8">${htmlText(item.name)}<br><span style="color:#68736b;font-size:12px">${htmlText(item.size)}</span></td>
+        <td style="padding:10px;border-bottom:1px solid #e8ece8;text-align:center">${item.quantity}</td>
+        <td style="padding:10px;border-bottom:1px solid #e8ece8;text-align:right;white-space:nowrap">${htmlText(formatNaira(item.price * item.quantity))}</td>
+      </tr>`).join("");
+      const text = `Hello ${receipt.customer_name},\n\nThank you for your order. Your payment receipt is ready.\n\nReceipt: ${receipt.number}\nOrder: ${receipt.order_id}\nIssued: ${receipt.issued_at}\nPayment reference: ${receipt.payment_reference}\n\n${receipt.items.map(item => `${item.name} · ${item.size} × ${item.quantity} — ${formatNaira(item.price * item.quantity)}`).join("\n")}\n\nProducts: ${formatNaira(receipt.subtotal)}\nDelivery: ${formatNaira(receipt.delivery)}\nTotal paid: ${formatNaira(receipt.total)}\n\nThank you for choosing 3Pees Foods.`;
+      const html = `<p style="margin:0 0 18px">Hello ${htmlText(receipt.customer_name)},<br>Thank you for your order. Your payment receipt is ready.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 22px;background:#f4f6f3;border-radius:8px;font-size:13px">
+          <tr><td style="padding:10px"><b>Receipt</b></td><td style="padding:10px;text-align:right">${htmlText(receipt.number)}</td></tr>
+          <tr><td style="padding:10px"><b>Order</b></td><td style="padding:10px;text-align:right">${htmlText(receipt.order_id)}</td></tr>
+          <tr><td style="padding:10px"><b>Issued</b></td><td style="padding:10px;text-align:right">${htmlText(receipt.issued_at)}</td></tr>
+          <tr><td style="padding:10px"><b>Payment reference</b></td><td style="padding:10px;text-align:right">${htmlText(receipt.payment_reference)}</td></tr>
+        </table>
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;font-size:13px">
+          <thead><tr style="color:#68736b;text-align:left"><th style="padding:10px">Item</th><th style="padding:10px;text-align:center">Qty</th><th style="padding:10px;text-align:right">Amount</th></tr></thead>
+          <tbody>${itemRows}</tbody>
+        </table>
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-top:14px;font-size:14px">
+          <tr><td style="padding:5px 10px">Products</td><td style="padding:5px 10px;text-align:right">${htmlText(formatNaira(receipt.subtotal))}</td></tr>
+          <tr><td style="padding:5px 10px">Delivery</td><td style="padding:5px 10px;text-align:right">${htmlText(formatNaira(receipt.delivery))}</td></tr>
+          <tr><td style="padding:10px;border-top:1px solid #dfe5df;font-weight:700">Total paid</td><td style="padding:10px;border-top:1px solid #dfe5df;text-align:right;font-weight:700">${htmlText(formatNaira(receipt.total))}</td></tr>
+        </table>`;
+      return sendStoreEmail(env, {
+        to: receipt.email,
+        subject: `Receipt ${receipt.number} for order ${receipt.order_id}`,
+        text,
+        html,
+      });
+    };
     const existing = await db.prepare("SELECT snapshot FROM threepees.order_receipts WHERE order_id=$1").bind(id).first();
     if (existing) {
       const receipt = JSON.parse(existing.snapshot);

@@ -110,6 +110,7 @@ function salesDashboard(report, month, mode, metric, loading, error) {
       <button type="button" data-sales-mode="daily" aria-pressed="${mode === "daily"}">Daily</button></div></div>
       ${salesChart(report, mode, metric)}</section>
     <section class="sales-products-panel"><div class="sales-panel-heading"><div><h3>Top products</h3><p>By sales · ${esc(salesMonthLabel(month))}</p></div></div>${top}</section></div>
+    <div class="sales-report-email"><p>Email a detailed report for ${esc(salesMonthLabel(month))} to the store inbox.</p><button class="btn outline" type="button" data-email-sales-report="${esc(month)}">Email this report</button></div>
     <p class="sales-footnote">Sales use the product subtotal of paid, non-cancelled orders, grouped by order date. Delivery is excluded. Comparisons use the previous full calendar month.</p>
   </section>`;
 }

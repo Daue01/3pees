@@ -26,8 +26,8 @@ Edge Function secrets in the project's dashboard.
 | STORE_PUBLISHABLE_KEY | Optional key override. Defaults to Supabase's built-in project keys. |
 | PAYSTACK_SECRET_KEY | Optional. Leave empty for bank transfers only. |
 | RESEND_API_KEY | Optional until Resend is configured. Keep this server-side. |
-| RESEND_FROM_EMAIL | A sender address on a domain verified in Resend. |
-| ORDER_NOTIFICATION_EMAIL | Store order and transfer notifications. Set to hellopees38@gmail.com. |
+| RESEND_FROM_EMAIL | `3Pees Store <no-reply@3peesfoods.com.ng>` after verifying the domain in Resend. |
+| ORDER_NOTIFICATION_EMAIL | Optional override for the recipient configured in `threepees.site_settings`. |
 
 Supabase supplies SUPABASE_URL and database credentials inside hosted Edge
 Functions. Do not upload the root .env as function secrets. Custom settings use
@@ -48,6 +48,12 @@ order index. Use Git Bash from the repository root to deploy the Edge Function.
 Apply `supabase/migrations/20261217054219_announcements_visibility_setting.sql`
 as well so the Admin announcement toggle can persist across visitors.
 
+Apply `supabase/migrations/20261222090000_email_notification_settings.sql`
+before deploying the updated email handler. This stores
+`info@3peesfoods.com.ng` as the notification inbox in `threepees.site_settings`.
+`ORDER_NOTIFICATION_EMAIL` may be set as a Supabase Edge Function secret to
+override that address; leave it unset to use the database value.
+
 The delivery and pickup update also needs
 `supabase/migrations/20261217110000_fulfilment_delivery_settings.sql` on an
 existing database. Review the target project's current schema, then run this
@@ -64,16 +70,22 @@ online ordering is accepted at all times.
 
 ## Transactional email with Resend
 
-The code sends customer order receipts and store notifications for new orders
-and reported bank transfers. When an admin verifies a bank transfer, the code
-also emails the customer a payment confirmation. Emails are best-effort and do
-not block checkout.
-Create a Resend account, verify a domain you control, and generate an API key.
-Set `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (for example,
-`3Pees Orders <orders@your-verified-domain>`), and
-`ORDER_NOTIFICATION_EMAIL=hellopees38@gmail.com` in the Supabase Edge Function
-secrets. Email delivery remains disabled until a verified sender and API key are
-configured. See the [Resend send-email API example](https://resend.com/aws-lambda).
+The code sends branded customer order confirmations, payment updates, and itemized
+receipts, plus store notifications for new orders, reported bank transfers, and
+contact-form enquiries. An admin can email the selected monthly sales report
+from the Store overview. These messages use `3Pees Store` as the sender name and
+a no-reply address; contact-form notifications include the visitor's address as
+Reply-To. Checkout notifications remain best-effort and do not block checkout.
+
+Create a Resend account, verify `3peesfoods.com.ng`, and generate an API key.
+Set `RESEND_API_KEY` and
+`RESEND_FROM_EMAIL=3Pees Store <no-reply@3peesfoods.com.ng>` in the Supabase
+Edge Function secrets. Leave `ORDER_NOTIFICATION_EMAIL` unset to use the
+address stored by the migration, or set it as a secret override. Delivery
+remains disabled until the API key and verified sender are configured. The
+mailbox's IMAP/SMTP password is not used by this application; keep mail
+credentials out of source control and deployment logs.
+See the [Resend send-email API example](https://resend.com/aws-lambda).
 
     supabase functions deploy store --project-ref mtqvfdoamddzptvljvwe
 

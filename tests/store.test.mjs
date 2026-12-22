@@ -149,8 +149,8 @@ const key = crypto.randomUUID();
 const sentEmails = [];
 const originalFetch = globalThis.fetch;
 env.RESEND_API_KEY = "test-key";
-env.RESEND_FROM_EMAIL = "Orders <orders@example.test>";
-env.ORDER_NOTIFICATION_EMAIL = "owner@example.test";
+env.RESEND_FROM_EMAIL = "3Pees Store <no-reply@example.test>";
+env.ORDER_NOTIFICATION_EMAIL = "info@3peesfoods.com.ng";
 globalThis.fetch = async (url, options) => {
   assert.equal(url, "https://api.resend.com/emails");
   sentEmails.push(JSON.parse(options.body));
@@ -166,8 +166,52 @@ const order = await call(
   },
   201,
 );
+const orderConfirmation = sentEmails.find(message => message.to.includes("buyer@example.test"));
+assert(orderConfirmation);
+assert.match(orderConfirmation.html, /Parboiled Rice/);
+assert.match(orderConfirmation.html, /Bank transfer details/);
+assert.match(orderConfirmation.text, /GTBank/);
+assert(sentEmails.some(message => message.to.includes("info@3peesfoods.com.ng") && message.subject.includes(order.id)));
+assert(sentEmails.every(message => message.from === "3Pees Store <no-reply@example.test>"));
+assert(sentEmails.every(message => message.html.includes("3Pees Store")));
+const reportMonthParts = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Africa/Lagos", year: "numeric", month: "2-digit",
+}).formatToParts(new Date());
+const reportMonth = reportMonthParts.find(part => part.type === "year").value + "-" +
+  reportMonthParts.find(part => part.type === "month").value;
+const emailedReport = await call("/api/admin/sales-report/email", {
+  method: "POST", data: { month: reportMonth },
+});
+assert.equal(emailedReport.ok, true);
+assert.equal(emailedReport.recipient, "info@3peesfoods.com.ng");
+assert(sentEmails.at(-1).subject.includes(reportMonth));
+assert.match(sentEmails.at(-1).html, /Daily performance/);
+assert.match(sentEmails.at(-1).text, /Top products/);
+await call("/api/admin/sales-report/email", {
+  method: "POST", auth: null, data: { month: reportMonth },
+}, 401);
+await call("/api/admin/sales-report/email", {
+  method: "POST", data: { month: "not-a-month" },
+}, 400);
+await call("/api/contact", {
+  method: "POST", auth: null,
+  data: { name: "Site visitor", email: "visitor@example.test", topic: "Product question", message: "Hello 3Pees" },
+});
+assert.equal(sentEmails.at(-1).to[0], "info@3peesfoods.com.ng");
+assert.equal(sentEmails.at(-1).reply_to, "visitor@example.test");
+assert.match(sentEmails.at(-1).html, /3Pees enquiry/);
+await DB.prepare("UPDATE threepees.site_settings SET order_notification_email=$1 WHERE id='main'")
+  .bind("database-inbox@example.test").run();
+delete env.ORDER_NOTIFICATION_EMAIL;
+await call("/api/contact", {
+  method: "POST", auth: null,
+  data: { name: "Site visitor", email: "visitor@example.test", topic: "Find a stockist", message: "Where can I buy?" },
+});
+assert.equal(sentEmails.at(-1).to[0], "database-inbox@example.test");
+assert.equal((await call("/api/admin/site-settings")).emailNotifications.recipient, "database-inbox@example.test");
+await DB.prepare("UPDATE threepees.site_settings SET order_notification_email=$1 WHERE id='main'")
+  .bind("info@3peesfoods.com.ng").run();
 globalThis.fetch = originalFetch;
-assert(sentEmails.some(message => message.to.includes("owner@example.test") && message.subject.includes(order.id)));
 delete env.RESEND_API_KEY;
 delete env.RESEND_FROM_EMAIL;
 delete env.ORDER_NOTIFICATION_EMAIL;
@@ -697,6 +741,22 @@ try {
   assert.equal(receipt.payment_reference, second.reference);
   assert.equal(receipt.total, 3600);
   assert.deepEqual((await issue()).receipt,receipt);
+  const receiptEmails = [];
+  env.RESEND_API_KEY = "receipt-fixture";
+  env.RESEND_FROM_EMAIL = "3Pees Store <no-reply@example.test>";
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, "https://api.resend.com/emails");
+    receiptEmails.push(JSON.parse(options.body));
+    return new Response(null, { status: 200 });
+  };
+  const emailedReceipt = await call("/api/admin/orders/"+retryOrder.id+"/receipt",{
+    method:"POST",data:{sendEmail:true},
+  });
+  assert.equal(emailedReceipt.emailSent, true);
+  assert.match(receiptEmails[0].html, /Payment reference/);
+  assert.match(receiptEmails[0].html, /Total paid/);
+  delete env.RESEND_API_KEY;
+  delete env.RESEND_FROM_EMAIL;
 } finally { globalThis.fetch = nativeFetch; }
 console.log("PASS: failed payment retry, signed webhook before redirect, wrong amount rejection and stable receipt.");
 

@@ -414,6 +414,22 @@ document.addEventListener("click", event => {
   if (mode) { state.salesMode = mode.dataset.salesMode; render(); }
   else if (metric) { state.salesMetric = metric.dataset.salesMetric; render(); }
 });
+document.addEventListener("click", async event => {
+  const button = event.target.closest("[data-email-sales-report]");
+  if (!button) return;
+  button.disabled = true;
+  try {
+    const result = await api("/api/admin/sales-report/email", {
+      method: "POST",
+      data: { month: button.dataset.emailSalesReport },
+    });
+    toast("Monthly report emailed to " + result.recipient + ".");
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
 function showSalesPoint(event) {
   const point = event.target.closest("[data-sales-point]");
   if (!point) return;
