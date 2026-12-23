@@ -1,10 +1,11 @@
 # Supabase Edge Function deployment
 
-The frontend is plain HTML, CSS and JavaScript on Netlify. The store Supabase
-Edge Function handles the catalogue, owner login, uploads, inventory, orders and
-payments. Netlify forwards /api/* and /media/* to that function using
-netlify.toml. No Netlify function or hosted Node server is required.
-Keeping these paths on the storefront domain preserves secure login cookies.
+The frontend is static HTML, CSS and JavaScript. The store Supabase Edge
+Function handles the catalogue, owner login, uploads, inventory, orders and
+payments. Netlify and Vercel forward `/api/*` and `/media/*` to that function
+using their checked-in routing configuration. cPanel/Apache uses the included
+PHP proxy. Keeping these paths on the storefront domain preserves secure login
+cookies.
 
 ## Supabase
 
@@ -117,9 +118,26 @@ in Supabase to the exact Vercel production domain. Keep database credentials and
 payment keys in Supabase Edge Function secrets. Vercel frontend deployments do
 not deploy Supabase functions.
 
+## cPanel / Apache
+
+Run `npm run build` locally and upload the contents of `dist/site` (including
+the hidden `.htaccess` file and `api-proxy.php`) to the cPanel document root,
+usually `public_html`. The `.htaccess` rules route `/api/*` and `/media/*`
+through the PHP proxy to the Supabase Edge Function, preserving the storefront
+origin for secure cookies and request checks. Enable PHP with the cURL extension
+in cPanel. If the host disables `.htaccess` rewrites, ask the hosting provider
+to enable Apache `mod_rewrite`. The same rules redirect `.html` page URLs to
+clean paths and resolve those paths back to the matching HTML files.
+
+Set `SITE_URL` in Supabase to the exact HTTPS production origin used by cPanel,
+then deploy the Supabase Edge Function and apply required database migrations.
+Check `https://your-domain.example/api/products` directly; it should return a
+JSON catalogue. If it does not, verify that `.htaccess` and `api-proxy.php` were
+uploaded and that PHP cURL is enabled.
+
 ## Verify the published store
 
-1. Open /api/products on the Netlify domain and confirm a JSON catalogue.
+1. Open `/api/products` on the production domain and confirm a JSON catalogue.
 2. Open /admin.html, or use Store administration in the footer.
 3. Sign in with the configured owner's email and password.
 4. Upload and publish an image, create a product, and confirm it appears in the shop.
